@@ -1,0 +1,109 @@
+
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Seven7Market | متجر المواد الغذائية</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:Arial,sans-serif;background:#f7f7f7;color:#292929}
+header{background:white;padding:18px 5%;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #eee}
+.logo{font-size:25px;font-weight:bold;color:#d92332}
+.logo span{color:#292929}
+.cart{background:#d92332;color:white;border:0;border-radius:10px;padding:11px 16px;font-size:15px}
+.hero{background:#d92332;color:white;margin:20px 5%;padding:30px 22px;border-radius:16px}
+.hero h1{font-size:27px;margin:0 0 10px}
+.hero p{margin:0}
+.search{margin:20px 5%}
+.search input{width:100%;padding:15px;border:1px solid #ddd;border-radius:10px;font-size:16px}
+section{margin:25px 5%}
+h2{font-size:21px}
+.categories{display:flex;gap:10px;overflow:auto}
+.category{background:white;padding:16px;border-radius:12px;min-width:105px;text-align:center}
+.products{display:grid;grid-template-columns:repeat(2,1fr);gap:14px}
+.product{background:white;padding:12px;border-radius:13px}
+.product .photo{background:#fff0f0;height:110px;border-radius:10px;display:grid;place-items:center;font-size:48px}
+.product h3{font-size:15px}
+.price{color:#d92332;font-weight:bold}
+.product button{width:100%;background:#d92332;color:white;border:0;padding:11px;border-radius:8px}
+footer{text-align:center;padding:25px;color:#777;background:white}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">Seven7<span>Market</span></div>
+  <button class="cart">السلة 🛒 <b id="count">0</b></button>
+</header>
+
+<div class="hero">
+  <h1>مرحباً بك في Seven7Market</h1>
+  <p>كل ما تحتاجه لمنزلك في مكان واحد ❤️</p>
+</div>
+
+<div class="search">
+  <input id="search" placeholder="ابحث عن المنتجات..." oninput="filterProducts()">
+</div>
+
+<section>
+  <h2>أقسام المتجر</h2>
+  <div class="categories">
+    <div class="category">🥦<br>الخضر</div>
+    <div class="category">🍎<br>الفواكه</div>
+    <div class="category">🥛<br>الحليب</div>
+    <div class="category">🥤<br>المشروبات</div>
+    <div class="category">🍞<br>المخبوزات</div>
+  </div>
+</section>
+
+<section>
+  <h2>منتجاتنا</h2>
+  <div class="products" id="products">
+    <div class="product" data-name="حليب">
+      <div class="photo">🥛</div>
+      <h3>حليب</h3>
+      <p class="price">8 DH</p>
+      <button onclick="addCart()">أضف إلى السلة</button>
+    </div>
+    <div class="product" data-name="زيت">
+      <div class="photo">🫒</div>
+      <h3>زيت</h3>
+      <p class="price">25 DH</p>
+      <button onclick="addCart()">أضف إلى السلة</button>
+    </div>
+    <div class="product" data-name="تفاح">
+      <div class="photo">🍎</div>
+      <h3>تفاح</h3>
+      <p class="price">12 DH</p>
+      <button onclick="addCart()">أضف إلى السلة</button>
+    </div>
+    <div class="product" data-name="خبز">
+      <div class="photo">🥖</div>
+      <h3>خبز</h3>
+      <p class="price">2 DH</p>
+      <button onclick="addCart()">أضف إلى السلة</button>
+    </div>
+  </div>
+</section>
+
+<footer>
+  Seven7Market © 2026
+  <p>التوصيل والاستلام من المتجر – طنجة</p>
+</footer>
+
+<script>
+let count=0;
+function addCart(){
+ count++;
+ document.getElementById('count').textContent=count;
+}
+function filterProducts(){
+ const q=document.getElementById('search').value.trim();
+ document.querySelectorAll('.product').forEach(p=>{
+ p.style.display=p.dataset.name.includes(q)?'block':'none';
+ });
+}
+</script>
+</body>
+</html>
