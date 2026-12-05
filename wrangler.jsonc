@@ -1,0 +1,8 @@
+{
+  "name": "seven7market",
+  "compatibility_date": "2026-12-05",
+  "assets": {
+    "directory": ".",
+    "binding": "ASSETS"
+  }
+}
