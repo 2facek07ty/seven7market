@@ -2,219 +2,553 @@
 <!DOCTYPE html>
 <html lang="ar" dir="rtl">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="theme-color" content="#d92332">
-  <title>Seven7Market | التسوق بسهولة</title>
-  <style>
-    * { box-sizing: border-box; }
-    body {
-      margin: 0;
-      font-family: Arial, sans-serif;
-      background: #f7f8f7;
-      color: #252525;
-    }
-    header {
-      background: white;
-      padding: 15px 5%;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      box-shadow: 0 2px 8px #00000010;
-      position: sticky;
-      top: 0;
-      z-index: 5;
-    }
-    .logo { font-size: 23px; font-weight: bold; color: #d92332; }
-    .logo span { color: #319653; }
-    button {
-      border: 0;
-      border-radius: 9px;
-      padding: 11px 16px;
-      cursor: pointer;
-      font-weight: bold;
-    }
-    .cart-btn { background: #d92332; color: white; }
-    .hero {
-      margin: 22px auto;
-      width: 90%;
-      padding: 35px 22px;
-      border-radius: 18px;
-      background: linear-gradient(120deg,#d92332,#a91625);
-      color: white;
-      text-align: center;
-    }
-    .hero h1 { font-size: 29px; margin: 5px; }
-    .hero p { line-height: 1.8; }
-    .search {
-      display: block;
-      width: 90%;
-      margin: 20px auto;
-      padding: 15px;
-      border: 1px solid #ddd;
-      border-radius: 10px;
-      font-size: 16px;
-    }
-    h2 { margin: 25px 5%; }
-    .categories {
-      display: flex;
-      gap: 10px;
-      padding: 0 5%;
-      overflow-x: auto;
-    }
-    .category {
-      background: white;
-      padding: 13px 18px;
-      border-radius: 12px;
-      white-space: nowrap;
-      border: 1px solid #eee;
-    }
-    .products {
-      display: grid;
-      grid-template-columns: repeat(2,minmax(0,1fr));
-      gap: 13px;
-      padding: 0 5%;
-    }
-    .product {
-      background: white;
-      border-radius: 13px;
-      padding: 15px;
-      text-align: center;
-      box-shadow: 0 2px 8px #00000008;
-    }
-    .product .emoji { font-size: 48px; }
-    .product h3 { font-size: 16px; }
-    .price { color: #319653; font-weight: bold; }
-    .add {
-      background: #d92332;
-      color: white;
-      width: 100%;
-      margin-top: 8px;
-    }
-    footer {
-      margin-top: 35px;
-      background: #252525;
-      color: white;
-      text-align: center;
-      padding: 25px;
-      line-height: 2;
-    }
-    .cart-panel {
-      display: none;
-      background: white;
-      padding: 18px;
-      margin: 15px 5%;
-      border-radius: 12px;
-    }
-    @media(min-width:700px) {
-      .products { grid-template-columns: repeat(4,1fr); }
-    }
-  </style>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#e52332">
+<title>Seven7Market | Seven Market</title>
+<style>
+:root {
+  --red:#e52332;
+  --dark:#242424;
+  --green:#16834b;
+  --light:#f6f7f8;
+  --muted:#777;
+}
+*{box-sizing:border-box}
+body{
+  margin:0;
+  font-family:Arial,Tahoma,sans-serif;
+  background:#fff;
+  color:var(--dark);
+}
+button,input{font:inherit}
+button{cursor:pointer}
+.topbar{
+  background:var(--dark);
+  color:white;
+  text-align:center;
+  padding:9px;
+  font-size:13px;
+}
+header{
+  background:white;
+  padding:16px 5%;
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:18px;
+  border-bottom:1px solid #eee;
+  position:sticky;
+  top:0;
+  z-index:10;
+}
+.logo{
+  display:flex;
+  align-items:center;
+  gap:9px;
+  font-size:23px;
+  font-weight:900;
+  white-space:nowrap;
+}
+.logo-mark{
+  background:var(--red);
+  color:white;
+  padding:9px 11px;
+  border-radius:12px;
+}
+.logo span:last-child{color:var(--red)}
+.search{
+  flex:1;
+  max-width:500px;
+  display:flex;
+  background:var(--light);
+  border-radius:12px;
+  overflow:hidden;
+}
+.search input{
+  width:100%;
+  border:0;
+  background:transparent;
+  padding:13px;
+  outline:none;
+}
+.search button{
+  border:0;
+  background:var(--red);
+  color:white;
+  padding:0 18px;
+}
+.cart-button{
+  background:#fff1f2;
+  border:0;
+  color:var(--red);
+  border-radius:12px;
+  padding:12px 16px;
+  font-weight:bold;
+}
+nav{
+  display:flex;
+  gap:24px;
+  padding:14px 5%;
+  overflow-x:auto;
+  white-space:nowrap;
+  border-bottom:1px solid #eee;
+}
+nav a{
+  color:#444;
+  text-decoration:none;
+  font-size:14px;
+}
+nav a:hover{color:var(--red)}
+main{padding:25px 5% 50px}
+.hero{
+  min-height:300px;
+  border-radius:22px;
+  overflow:hidden;
+  background:
+    linear-gradient(90deg,rgba(0,0,0,.72),rgba(0,0,0,.12)),
+    url("https://images.unsplash.com/photo-1542838132-92c53300491e?w=1400") center/cover;
+  display:flex;
+  align-items:center;
+  padding:35px;
+  color:white;
+}
+.hero-content{max-width:520px}
+.hero h1{
+  font-size:clamp(30px,5vw,48px);
+  margin:0 0 14px;
+}
+.hero p{font-size:17px;line-height:1.8}
+.hero button{
+  background:var(--red);
+  color:white;
+  border:0;
+  padding:14px 24px;
+  border-radius:10px;
+  font-weight:bold;
+  margin-top:10px;
+}
+.features{
+  display:grid;
+  grid-template-columns:repeat(3,1fr);
+  gap:15px;
+  margin:24px 0 35px;
+}
+.feature{
+  background:var(--light);
+  border-radius:14px;
+  padding:17px;
+  text-align:center;
+}
+.feature strong{display:block;margin-bottom:6px}
+.feature small{color:var(--muted)}
+.section-title{
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  margin:35px 0 18px;
+}
+.section-title h2{font-size:23px;margin:0}
+.section-title span{color:var(--red);font-size:13px}
+.categories{
+  display:grid;
+  grid-template-columns:repeat(5,1fr);
+  gap:13px;
+}
+.category{
+  border:1px solid #eee;
+  border-radius:15px;
+  padding:20px 8px;
+  text-align:center;
+  background:white;
+  cursor:pointer;
+  transition:.2s;
+}
+.category:hover,.category.active{
+  border-color:var(--red);
+  background:#fff5f5;
+}
+.category .emoji{font-size:34px;display:block;margin-bottom:10px}
+.category strong{font-size:14px}
+.products{
+  display:grid;
+  grid-template-columns:repeat(4,minmax(0,1fr));
+  gap:17px;
+}
+.product{
+  border:1px solid #eee;
+  border-radius:16px;
+  overflow:hidden;
+  background:white;
+  transition:.2s;
+}
+.product:hover{
+  transform:translateY(-3px);
+  box-shadow:0 8px 25px #0000000d;
+}
+.product img{
+  width:100%;
+  height:175px;
+  object-fit:cover;
+  background:#f5f5f5;
+}
+.product-info{padding:14px}
+.product-info h3{font-size:16px;margin:0 0 9px}
+.product-info p{font-size:12px;color:var(--muted);margin:0 0 12px}
+.price-row{
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  gap:8px;
+}
+.price{font-weight:bold;color:var(--red)}
+.demo-label{
+  display:inline-block;
+  font-size:10px;
+  color:#986400;
+  background:#fff3cd;
+  padding:4px 7px;
+  border-radius:6px;
+  margin-bottom:9px;
+}
+.add{
+  background:var(--green);
+  color:white;
+  border:0;
+  border-radius:8px;
+  padding:9px 12px;
+  font-size:12px;
+}
+.notice{
+  margin-top:25px;
+  background:#fff8e7;
+  color:#775a13;
+  border-radius:12px;
+  padding:14px;
+  font-size:13px;
+  line-height:1.7;
+}
+footer{
+  background:#222;
+  color:white;
+  padding:35px 5%;
+  margin-top:30px;
+}
+.footer-content{
+  display:flex;
+  justify-content:space-between;
+  flex-wrap:wrap;
+  gap:20px;
+}
+footer p{color:#ccc;font-size:13px;line-height:1.8}
+footer a{color:white}
+.cart-panel{
+  display:none;
+  position:fixed;
+  inset:0;
+  background:#0008;
+  z-index:30;
+  justify-content:flex-end;
+}
+.cart-panel.open{display:flex}
+.cart-content{
+  background:white;
+  width:min(420px,100%);
+  height:100%;
+  padding:22px;
+  overflow:auto;
+}
+.cart-head{
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+}
+.close{
+  border:0;
+  background:#eee;
+  border-radius:8px;
+  padding:8px 12px;
+}
+.cart-item{
+  display:flex;
+  justify-content:space-between;
+  gap:10px;
+  border-bottom:1px solid #eee;
+  padding:14px 0;
+  font-size:14px;
+}
+.remove{
+  color:var(--red);
+  border:0;
+  background:none;
+}
+.total{
+  font-size:19px;
+  font-weight:bold;
+  margin-top:20px;
+}
+.empty{color:var(--muted);text-align:center;padding:35px 0}
+@media(max-width:800px){
+  header{flex-wrap:wrap;padding:13px 4%}
+  .logo{font-size:20px}
+  .search{order:3;max-width:none;flex-basis:100%}
+  nav{padding:13px 4%;gap:19px}
+  main{padding:18px 4% 35px}
+  .hero{min-height:270px;padding:23px}
+  .categories{grid-template-columns:repeat(3,1fr)}
+  .products{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+  .product img{height:145px}
+  .features{gap:8px}
+  .feature{padding:12px 5px}
+  .feature small{font-size:11px}
+}
+@media(max-width:380px){
+  .categories{grid-template-columns:repeat(2,1fr)}
+}
+</style>
 </head>
 <body>
 
+<div class="topbar">مرحباً بكم في Seven Market — التسوق أصبح أسهل</div>
+
 <header>
-  <div class="logo">Seven<span>7</span>Market</div>
-  <button class="cart-btn" onclick="showCart()">
-    🛒 السلة (<span id="count">0</span>)
+  <div class="logo">
+    <span class="logo-mark">7</span>
+    <span>Seven<span>Market</span></span>
+  </div>
+
+  <div class="search">
+    <input id="searchInput" type="search" placeholder="ابحث عن منتجك...">
+    <button onclick="searchProducts()">بحث</button>
+  </div>
+
+  <button class="cart-button" onclick="openCart()">
+    🛒 السلة (<span id="cartCount">0</span>)
   </button>
 </header>
 
-<section class="hero">
-  <h1>مرحبا بكم في Seven7Market</h1>
-  <p>كل ما تحتاجه من مواد غذائية في مكان واحد.<br>
-  تسوق بسهولة واستلم طلبك من المتجر أو اطلب التوصيل.</p>
-</section>
+<nav>
+  <a href="#">الرئيسية</a>
+  <a href="#categories">الأقسام</a>
+  <a href="#products">المنتجات</a>
+  <a href="#about">من نحن</a>
+</nav>
 
-<input class="search" id="search"
-  placeholder="🔎 ابحث عن منتج..."
-  oninput="filterProducts()">
+<main>
+  <section class="hero">
+    <div class="hero-content">
+      <h1>كل ما تحتاجه<br>في مكان واحد</h1>
+      <p>اكتشف تجربة تسوق سهلة ومريحة مع Seven Market، واختَر احتياجاتك اليومية بكل بساطة.</p>
+      <button onclick="document.getElementById('products').scrollIntoView({behavior:'smooth'})">
+        اكتشف المنتجات
+      </button>
+    </div>
+  </section>
 
-<h2>أقسام المتجر</h2>
-<div class="categories">
-  <div class="category">🥦 خضر وفواكه</div>
-  <div class="category">🥛 حليب ومشتقاته</div>
-  <div class="category">🥤 مشروبات</div>
-  <div class="category">🍞 مخبوزات</div>
-  <div class="category">🛒 مواد غذائية</div>
-</div>
+  <section class="features">
+    <div class="feature">
+      <strong>🛍️ منتجات متنوعة</strong>
+      <small>احتياجاتك اليومية</small>
+    </div>
+    <div class="feature">
+      <strong>🚚 توصيل أو استلام</strong>
+      <small>خيارات الخدمة قيد التجهيز</small>
+    </div>
+    <div class="feature">
+      <strong>📍 Seven Market</strong>
+      <small>طنجة - المغرب</small>
+    </div>
+  </section>
 
-<h2>منتجاتنا</h2>
-<div class="products" id="products">
+  <section id="categories">
+    <div class="section-title">
+      <h2>تسوق حسب الأقسام</h2>
+      <span>اختر القسم المناسب</span>
+    </div>
 
-  <div class="product" data-name="حليب">
-    <div class="emoji">🥛</div>
-    <h3>حليب</h3>
-    <p class="price">8 دراهم</p>
-    <button class="add" onclick="addToCart('حليب',8)">أضف إلى السلة</button>
+    <div class="categories">
+      <div class="category active" onclick="filterCategory('all',this)">
+        <span class="emoji">🛒</span><strong>الكل</strong>
+      </div>
+      <div class="category" onclick="filterCategory('fruit',this)">
+        <span class="emoji">🍎</span><strong>خضر وفواكه</strong>
+      </div>
+      <div class="category" onclick="filterCategory('dairy',this)">
+        <span class="emoji">🥛</span><strong>حليب ومشتقاته</strong>
+      </div>
+      <div class="category" onclick="filterCategory('drinks',this)">
+        <span class="emoji">🥤</span><strong>مشروبات</strong>
+      </div>
+      <div class="category" onclick="filterCategory('bakery',this)">
+        <span class="emoji">🥖</span><strong>مخبوزات</strong>
+      </div>
+    </div>
+  </section>
+
+  <section id="products">
+    <div class="section-title">
+      <h2>منتجات مختارة</h2>
+      <span>نماذج تجريبية</span>
+    </div>
+
+    <div class="products" id="productGrid">
+
+      <article class="product" data-category="dairy" data-name="حليب">
+        <img src="https://images.unsplash.com/photo-1563636619-e9143da7973b?w=500" alt="حليب">
+        <div class="product-info">
+          <span class="demo-label">سعر تجريبي</span>
+          <h3>حليب طازج</h3>
+          <p>منتج تجريبي — 1 لتر</p>
+          <div class="price-row">
+            <span class="price">8 دراهم</span>
+            <button class="add" onclick="addToCart('حليب طازج',8)">+ أضف</button>
+          </div>
+        </div>
+      </article>
+
+      <article class="product" data-category="all" data-name="زيت">
+        <img src="https://images.unsplash.com/photo-1474979266404-7eaacbcd87c5?w=500" alt="زيت">
+        <div class="product-info">
+          <span class="demo-label">سعر تجريبي</span>
+          <h3>زيت المائدة</h3>
+          <p>منتج تجريبي — 1 لتر</p>
+          <div class="price-row">
+            <span class="price">25 درهماً</span>
+            <button class="add" onclick="addToCart('زيت المائدة',25)">+ أضف</button>
+          </div>
+        </div>
+      </article>
+
+      <article class="product" data-category="fruit" data-name="تفاح">
+        <img src="https://images.unsplash.com/photo-1560806887-1e4cd0b6cbd6?w=500" alt="تفاح">
+        <div class="product-info">
+          <span class="demo-label">سعر تجريبي</span>
+          <h3>تفاح أحمر</h3>
+          <p>منتج تجريبي — 1 كيلو</p>
+          <div class="price-row">
+            <span class="price">12 درهماً</span>
+            <button class="add" onclick="addToCart('تفاح أحمر',12)">+ أضف</button>
+          </div>
+        </div>
+      </article>
+
+      <article class="product" data-category="bakery" data-name="خبز">
+        <img src="https://images.unsplash.com/photo-1509440159596-0249088772ff?w=500" alt="خبز">
+        <div class="product-info">
+          <span class="demo-label">سعر تجريبي</span>
+          <h3>خبز طازج</h3>
+          <p>منتج تجريبي — قطعة</p>
+          <div class="price-row">
+            <span class="price">2 درهم</span>
+            <button class="add" onclick="addToCart('خبز طازج',2)">+ أضف</button>
+          </div>
+        </div>
+      </article>
+
+    </div>
+  </section>
+
+  <div class="notice">
+    ⚠️ ملاحظة: هذه نسخة تجريبية للعرض فقط. المنتجات والأسعار أمثلة مؤقتة وليست أسعار المتجر الحقيقية. نظام إرسال الطلبات والدفع والتوصيل سيتم تجهيزه في مراحل لاحقة.
   </div>
+</main>
 
-  <div class="product" data-name="زيت">
-    <div class="emoji">🫒</div>
-    <h3>زيت</h3>
-    <p class="price">25 درهم</p>
-    <button class="add" onclick="addToCart('زيت',25)">أضف إلى السلة</button>
+<footer id="about">
+  <div class="footer-content">
+    <div>
+      <h2>Seven Market</h2>
+      <p>متجرك اليومي في طنجة.<br>نعمل على تطوير تجربة تسوق سهلة ومريحة.</p>
+    </div>
+    <div>
+      <h3>معلومات المتجر</h3>
+      <p>📍 طنجة، المغرب</p>
+      <p>🌐 Seven7Market</p>
+    </div>
   </div>
-
-  <div class="product" data-name="تفاح">
-    <div class="emoji">🍎</div>
-    <h3>تفاح</h3>
-    <p class="price">12 درهم</p>
-    <button class="add" onclick="addToCart('تفاح',12)">أضف إلى السلة</button>
-  </div>
-
-  <div class="product" data-name="خبز">
-    <div class="emoji">🍞</div>
-    <h3>خبز</h3>
-    <p class="price">2 درهم</p>
-    <button class="add" onclick="addToCart('خبز',2)">أضف إلى السلة</button>
-  </div>
-
-</div>
-
-<div class="cart-panel" id="cart">
-  <h2>🛒 سلة التسوق</h2>
-  <div id="cartItems">السلة فارغة</div>
-  <h3 id="total">المجموع: 0 درهم</h3>
-  <button class="cart-btn" onclick="alert('سيتم تفعيل الطلبات في المرحلة القادمة')">
-    تأكيد الطلب
-  </button>
-</div>
-
-<footer>
-  <strong>Seven7Market</strong><br>
-  التسوق بسهولة في طنجة 🇲🇦<br>
-  التوصيل والاستلام من المتجر
+  <p>© 2026 Seven Market — جميع الحقوق محفوظة</p>
 </footer>
 
-<script>
-  let cart = [];
-  function addToCart(name,price) {
-    cart.push({name,price});
-    document.getElementById('count').textContent = cart.length;
-    renderCart();
-  }
-  function showCart() {
-    const panel = document.getElementById('cart');
-    panel.style.display = panel.style.display === 'block' ? 'none' : 'block';
-    renderCart();
-  }
-  function renderCart() {
-    const items = document.getElementById('cartItems');
-    items.innerHTML = cart.length
-      ? cart.map(item => `<p>${item.name} — ${item.price} درهم</p>`).join('')
-      : 'السلة فارغة';
-    const total = cart.reduce((sum,item) => sum + item.price,0);
-    document.getElementById('total').textContent = 'المجموع: ' + total + ' درهم';
-  }
-  function filterProducts() {
-    const value = document.getElementById('search').value.trim();
-    document.querySelectorAll('.product').forEach(product => {
-      product.style.display =
-        product.dataset.name.includes(value) ? '' : 'none';
-    });
-  }
-</script>
+<div class="cart-panel" id="cartPanel" onclick="outsideClose(event)">
+  <div class="cart-content">
+    <div class="cart-head">
+      <h2>🛒 سلة التسوق</h2>
+      <button class="close" onclick="closeCart()">إغلاق ✕</button>
+    </div>
+    <div id="cartItems"></div>
+    <div class="total" id="cartTotal">المجموع: 0 درهم</div>
+    <p class="notice">السلة تجريبية حالياً. إرسال الطلبات غير مفعل بعد.</p>
+  </div>
+</div>
 
+<script>
+let cart = [];
+
+function addToCart(name,price){
+  const item=cart.find(p=>p.name===name);
+  if(item){item.quantity++;}
+  else{cart.push({name,price,quantity:1});}
+  updateCart();
+  alert('تمت إضافة المنتج إلى السلة');
+}
+
+function updateCart(){
+  const count=cart.reduce((sum,item)=>sum+item.quantity,0);
+  document.getElementById('cartCount').textContent=count;
+
+  const container=document.getElementById('cartItems');
+  if(cart.length===0){
+    container.innerHTML='<div class="empty">السلة فارغة حالياً</div>';
+  }else{
+    container.innerHTML=cart.map((item,index)=>`
+      <div class="cart-item">
+        <div>
+          <strong>${item.name}</strong><br>
+          ${item.price} درهم × ${item.quantity}
+        </div>
+        <button class="remove" onclick="removeItem(${index})">حذف</button>
+      </div>
+    `).join('');
+  }
+
+  const total=cart.reduce((sum,item)=>sum+item.price*item.quantity,0);
+  document.getElementById('cartTotal').textContent='المجموع: '+total+' درهم';
+}
+
+function removeItem(index){
+  cart.splice(index,1);
+  updateCart();
+}
+
+function openCart(){
+  document.getElementById('cartPanel').classList.add('open');
+}
+function closeCart(){
+  document.getElementById('cartPanel').classList.remove('open');
+}
+function outsideClose(event){
+  if(event.target.id==='cartPanel')closeCart();
+}
+
+function filterCategory(category,element){
+  document.querySelectorAll('.category').forEach(c=>c.classList.remove('active'));
+  element.classList.add('active');
+
+  document.querySelectorAll('.product').forEach(product=>{
+    product.style.display=(category==='all'||product.dataset.category===category||product.dataset.category==='all')
+      ?'block':'none';
+  });
+}
+
+function searchProducts(){
+  const query=document.getElementById('searchInput').value.trim().toLowerCase();
+  document.querySelectorAll('.product').forEach(product=>{
+    const name=product.dataset.name.toLowerCase();
+    product.style.display=name.includes(query)?'block':'none';
+  });
+}
+document.getElementById('searchInput').addEventListener('input',searchProducts);
+
+updateCart();
+</script>
 </body>
 </html>
