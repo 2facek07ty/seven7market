@@ -3,27 +3,28 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="theme-color" content="#e52d3b">
-<title>Seven7Market | تسوق بسهولة</title>
+<title>Seven7Market | متجرك اليومي</title>
 <style>
 :root{
   --red:#e52d3b;
   --green:#16834b;
-  --dark:#252525;
+  --dark:#242424;
   --gray:#777;
-  --bg:#f7f8fa;
+  --bg:#f6f7f8;
+  --white:#fff;
 }
 *{box-sizing:border-box}
 body{
   margin:0;
   font-family:Arial,Tahoma,sans-serif;
-  color:var(--dark);
   background:var(--bg);
+  color:var(--dark);
 }
 button,input{font:inherit}
 button{cursor:pointer}
-.top-message{
+.topbar{
   background:var(--green);
   color:white;
   text-align:center;
@@ -44,7 +45,6 @@ header{
   gap:8px;
   font-size:21px;
   font-weight:900;
-  white-space:nowrap;
 }
 .logo-icon{
   background:var(--red);
@@ -72,12 +72,12 @@ header{
   overflow:hidden;
 }
 .search-box input{
+  flex:1;
+  min-width:0;
+  padding:14px;
   border:0;
   background:transparent;
   outline:none;
-  padding:14px;
-  flex:1;
-  min-width:0;
 }
 .search-box button{
   border:0;
@@ -91,25 +91,22 @@ main{
   padding:20px 5% 45px;
 }
 .hero{
-  min-height:245px;
+  min-height:250px;
   border-radius:20px;
   padding:28px;
   color:white;
   display:flex;
   align-items:center;
   background:
-   linear-gradient(90deg,rgba(0,0,0,.72),rgba(0,0,0,.12)),
-   url("https://images.unsplash.com/photo-1542838132-92c53300491e?w=1200") center/cover;
+    linear-gradient(90deg,rgba(0,0,0,.72),rgba(0,0,0,.12)),
+    url("https://images.unsplash.com/photo-1542838132-92c53300491e?w=1200") center/cover;
 }
 .hero-content{max-width:460px}
 .hero h1{
   font-size:clamp(27px,5vw,42px);
   margin:0 0 12px;
 }
-.hero p{
-  line-height:1.8;
-  font-size:15px;
-}
+.hero p{font-size:15px;line-height:1.8}
 .primary-button{
   background:var(--red);
   color:white;
@@ -118,20 +115,17 @@ main{
   padding:13px 20px;
   font-weight:bold;
 }
-.section-heading{
+.heading{
   display:flex;
   justify-content:space-between;
   align-items:center;
   margin:30px 0 16px;
 }
-.section-heading h2{
-  margin:0;
-  font-size:21px;
-}
-.section-heading small{color:var(--gray)}
+.heading h2{font-size:21px;margin:0}
+.heading small{color:var(--gray)}
 .categories{
   display:grid;
-  grid-template-columns:repeat(5,1fr);
+  grid-template-columns:repeat(5,minmax(0,1fr));
   gap:12px;
 }
 .category{
@@ -141,8 +135,9 @@ main{
   padding:16px 5px;
   text-align:center;
   cursor:pointer;
+  transition:.2s;
 }
-.category.active,.category:hover{
+.category:hover,.category.active{
   border-color:var(--red);
   background:#fff5f5;
 }
@@ -154,17 +149,16 @@ main{
 .category strong{font-size:13px}
 .promo{
   margin-top:25px;
+  padding:20px;
   background:#eaf5ed;
   border-radius:16px;
-  padding:18px;
   display:flex;
   justify-content:space-between;
   align-items:center;
-  gap:10px;
 }
-.promo h3{margin:0 0 7px;color:var(--green)}
-.promo p{margin:0;font-size:13px;color:#52685a}
-.promo-icon{font-size:38px}
+.promo h3{color:var(--green);margin:0 0 7px}
+.promo p{font-size:13px;color:#52685a;margin:0}
+.promo-icon{font-size:40px}
 .products{
   display:grid;
   grid-template-columns:repeat(4,minmax(0,1fr));
@@ -209,7 +203,15 @@ main{
   padding:9px 10px;
   font-size:12px;
 }
-.info-note{
+.empty-products{
+  grid-column:1/-1;
+  text-align:center;
+  background:white;
+  border-radius:12px;
+  padding:25px;
+  color:var(--gray);
+}
+.notice{
   background:#fff8e8;
   color:#765d20;
   padding:13px;
@@ -235,7 +237,7 @@ footer p{color:#ccc;font-size:13px;line-height:1.8}
 }
 .cart-panel.open{display:flex}
 .cart-content{
-  width:min(400px,100%);
+  width:min(410px,100%);
   height:100%;
   overflow:auto;
   background:white;
@@ -260,6 +262,18 @@ footer p{color:#ccc;font-size:13px;line-height:1.8}
   padding:14px 0;
   gap:10px;
 }
+.quantity-controls{
+  display:flex;
+  align-items:center;
+  gap:9px;
+  margin-top:7px;
+}
+.quantity-controls button{
+  border:0;
+  background:#f1f2f4;
+  border-radius:7px;
+  padding:5px 10px;
+}
 .remove-button{
   border:0;
   background:none;
@@ -271,8 +285,8 @@ footer p{color:#ccc;font-size:13px;line-height:1.8}
   margin-top:20px;
 }
 .empty-cart{
-  color:var(--gray);
   text-align:center;
+  color:var(--gray);
   padding:35px 0;
 }
 @media(max-width:750px){
@@ -280,21 +294,21 @@ footer p{color:#ccc;font-size:13px;line-height:1.8}
   .search-area{padding:0 4% 13px}
   main{padding:16px 4% 35px}
   .hero{min-height:230px;padding:20px}
-  .categories{grid-template-columns:repeat(3,1fr);gap:9px}
+  .categories{grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}
   .products{grid-template-columns:repeat(2,minmax(0,1fr));gap:11px}
   .product img{height:140px}
-  .section-heading h2{font-size:18px}
+  .heading h2{font-size:18px}
 }
 @media(max-width:360px){
   .logo{font-size:18px}
   .cart-button{font-size:12px;padding:10px}
-  .categories{grid-template-columns:repeat(2,1fr)}
+  .categories{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
 </style>
 </head>
 <body>
 
-<div class="top-message">❤️ مرحباً بكم في Seven Market — تسوق بكل سهولة</div>
+<div class="topbar">❤️ مرحباً بكم في Seven Market — تسوق بكل سهولة</div>
 
 <header>
   <div class="logo">
@@ -302,7 +316,7 @@ footer p{color:#ccc;font-size:13px;line-height:1.8}
     <span class="logo-name">Seven<span>Market</span></span>
   </div>
   <button class="cart-button" onclick="openCart()">
-    🛒 السلة <span id="cartCount">0</span>
+    🛒 السلة (<span id="cartCount">0</span>)
   </button>
 </header>
 
@@ -316,17 +330,18 @@ footer p{color:#ccc;font-size:13px;line-height:1.8}
 <main>
   <section class="hero">
     <div class="hero-content">
-      <h1>تسوق احتياجاتك اليومية بسهولة</h1>
-      <p>كل ما تحتاجه لمنزلك في مكان واحد. اكتشف منتجات Seven Market واستمتع بتجربة تسوق بسيطة.</p>
+      <h1>كل احتياجاتك في مكان واحد</h1>
+      <p>اكتشف تجربة تسوق سهلة ومريحة مع Seven Market. منتجاتك اليومية أصبحت أقرب إليك.</p>
       <button class="primary-button" onclick="goToProducts()">تسوق الآن</button>
     </div>
   </section>
 
   <section>
-    <div class="section-heading">
+    <div class="heading">
       <h2>تسوق حسب القسم</h2>
-      <small>اختر ما تحتاجه</small>
+      <small>اختر القسم المناسب</small>
     </div>
+
     <div class="categories">
       <div class="category active" onclick="filterCategory('all',this)">
         <span class="category-icon">🛒</span>
@@ -334,11 +349,11 @@ footer p{color:#ccc;font-size:13px;line-height:1.8}
       </div>
       <div class="category" onclick="filterCategory('fruit',this)">
         <span class="category-icon">🍎</span>
-        <strong>خضر وفواكه</strong>
+        <strong>الخضر والفواكه</strong>
       </div>
       <div class="category" onclick="filterCategory('dairy',this)">
         <span class="category-icon">🥛</span>
-        <strong>الحليب</strong>
+        <strong>الحليب والألبان</strong>
       </div>
       <div class="category" onclick="filterCategory('drinks',this)">
         <span class="category-icon">🥤</span>
@@ -348,21 +363,41 @@ footer p{color:#ccc;font-size:13px;line-height:1.8}
         <span class="category-icon">🥖</span>
         <strong>المخبوزات</strong>
       </div>
+      <div class="category" onclick="filterCategory('grocery',this)">
+        <span class="category-icon">🍚</span>
+        <strong>المواد الغذائية</strong>
+      </div>
+      <div class="category" onclick="filterCategory('sweets',this)">
+        <span class="category-icon">🍫</span>
+        <strong>الحلويات والشوكولاتة</strong>
+      </div>
+      <div class="category" onclick="filterCategory('cleaning',this)">
+        <span class="category-icon">🧼</span>
+        <strong>مواد التنظيف</strong>
+      </div>
+      <div class="category" onclick="filterCategory('personal',this)">
+        <span class="category-icon">🧴</span>
+        <strong>العناية الشخصية</strong>
+      </div>
+      <div class="category" onclick="filterCategory('canned',this)">
+        <span class="category-icon">🥫</span>
+        <strong>المعلبات</strong>
+      </div>
     </div>
   </section>
 
   <section class="promo">
     <div>
-      <h3>كل احتياجاتك في Seven Market</h3>
-      <p>تصفح الأقسام واكتشف المنتجات المتوفرة</p>
+      <h3>مرحباً بك في Seven Market</h3>
+      <p>تصفح الأقسام واكتشف منتجاتك المفضلة</p>
     </div>
-    <div class="promo-icon">🛍️</div>
+    <span class="promo-icon">🛍️</span>
   </section>
 
   <section id="products">
-    <div class="section-heading">
+    <div class="heading">
       <h2>منتجات مختارة</h2>
-      <small>نماذج مؤقتة</small>
+      <small>أمثلة تجريبية</small>
     </div>
 
     <div class="products" id="productGrid">
@@ -380,7 +415,7 @@ footer p{color:#ccc;font-size:13px;line-height:1.8}
         </div>
       </article>
 
-      <article class="product" data-category="all" data-name="زيت المائدة">
+      <article class="product" data-category="grocery" data-name="زيت المائدة">
         <img src="https://images.unsplash.com/photo-1474979266404-7eaacbcd87c5?w=500" alt="زيت">
         <div class="product-info">
           <span class="demo">سعر تجريبي</span>
@@ -422,8 +457,8 @@ footer p{color:#ccc;font-size:13px;line-height:1.8}
     </div>
   </section>
 
-  <div class="info-note">
-    ملاحظة: هذه نسخة تجريبية. المنتجات والأسعار والصور أمثلة مؤقتة. إرسال الطلبات والدفع والتوصيل سيتم تفعيله في مراحل لاحقة.
+  <div class="notice">
+    هذه نسخة تجريبية. المنتجات والأسعار والصور أمثلة مؤقتة. الطلبات الحقيقية والدفع والتوصيل سيتم تجهيزها في مراحل لاحقة.
   </div>
 </main>
 
@@ -441,7 +476,7 @@ footer p{color:#ccc;font-size:13px;line-height:1.8}
     </div>
     <div id="cartItems"></div>
     <div class="cart-total" id="cartTotal">المجموع: 0 درهم</div>
-    <div class="info-note">السلة تجريبية حالياً، وإرسال الطلبات غير مفعل بعد.</div>
+    <div class="notice">السلة تجريبية حالياً، وإرسال الطلبات غير مفعل بعد.</div>
   </div>
 </div>
 
@@ -456,11 +491,17 @@ function addToCart(name,price){
   alert('تمت إضافة المنتج إلى السلة');
 }
 
+function changeQuantity(index,change){
+  cart[index].quantity+=change;
+  if(cart[index].quantity<=0)cart.splice(index,1);
+  updateCart();
+}
+
 function updateCart(){
-  let count=cart.reduce((sum,item)=>sum+item.quantity,0);
+  const count=cart.reduce((sum,item)=>sum+item.quantity,0);
   document.getElementById('cartCount').textContent=count;
 
-  let box=document.getElementById('cartItems');
+  const box=document.getElementById('cartItems');
   if(cart.length===0){
     box.innerHTML='<div class="empty-cart">السلة فارغة حالياً</div>';
   }else{
@@ -468,14 +509,19 @@ function updateCart(){
       <div class="cart-item">
         <div>
           <strong>${item.name}</strong><br>
-          ${item.price} درهم × ${item.quantity}
+          ${item.price} درهم
+          <div class="quantity-controls">
+            <button onclick="changeQuantity(${index},-1)">−</button>
+            <span>${item.quantity}</span>
+            <button onclick="changeQuantity(${index},1)">+</button>
+          </div>
         </div>
         <button class="remove-button" onclick="removeItem(${index})">حذف</button>
       </div>
     `).join('');
   }
 
-  let total=cart.reduce((sum,item)=>sum+item.price*item.quantity,0);
+  const total=cart.reduce((sum,item)=>sum+item.price*item.quantity,0);
   document.getElementById('cartTotal').textContent='المجموع: '+total+' درهم';
 }
 
@@ -500,15 +546,16 @@ function goToProducts(){
 function filterCategory(category,element){
   document.querySelectorAll('.category').forEach(c=>c.classList.remove('active'));
   element.classList.add('active');
+
   document.querySelectorAll('.product').forEach(product=>{
     product.style.display=
-      category==='all'||product.dataset.category===category||product.dataset.category==='all'
+      category==='all'||product.dataset.category===category
       ?'block':'none';
   });
 }
 
 function searchProducts(){
-  let query=document.getElementById('searchInput').value.trim().toLowerCase();
+  const query=document.getElementById('searchInput').value.trim().toLowerCase();
   document.querySelectorAll('.product').forEach(product=>{
     product.style.display=product.dataset.name.toLowerCase().includes(query)?'block':'none';
   });
