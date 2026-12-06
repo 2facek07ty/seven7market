@@ -1,63 +1,66 @@
-
 <!DOCTYPE html>
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<meta name="theme-color" content="#f7f8fa">
 <title>Seven7Market | متجر Seven Market</title>
 
 <style>
 *{box-sizing:border-box}
-body{margin:0;font-family:Arial,sans-serif;background:#f7f8fa;color:#252525}
+html,body{margin:0;padding:0;width:100%;max-width:100%;overflow-x:hidden}
+body{font-family:Arial,sans-serif;background:#f7f8fa;color:#252525}
 body.drawer-open{overflow:hidden}
-header{background:white;padding:14px 5%;display:flex;align-items:center;justify-content:space-between;gap:12px;box-shadow:0 2px 10px #0000000c;position:sticky;top:0;z-index:20}
+button,input{font-family:inherit;max-width:100%}
+header{width:100%;background:white;padding:14px 5%;display:flex;align-items:center;justify-content:space-between;gap:12px;box-shadow:0 2px 10px #0000000c;position:sticky;top:0;z-index:20}
 .logo{font-size:23px;font-weight:bold;color:#d92735}
 .logo span{color:#25834a}
-.cart-button{background:#d92735;color:white;border:0;padding:11px 15px;border-radius:10px;font-size:15px;cursor:pointer}
-.container{width:92%;max-width:1200px;margin:auto}
-.hero{margin:22px 0;background:linear-gradient(110deg,#176b3b,#2e9b59);color:white;border-radius:18px;padding:30px 22px;min-height:160px;display:flex;align-items:center;justify-content:space-between;gap:15px}
+.cart-button{background:#d92735;color:white;border:0;padding:11px 15px;border-radius:10px;font-size:15px;cursor:pointer;white-space:nowrap}
+.container{width:92%;max-width:1200px;margin:0 auto}
+.hero{width:100%;margin:22px 0;background:linear-gradient(110deg,#176b3b,#2e9b59);color:white;border-radius:18px;padding:30px 22px;min-height:160px;display:flex;align-items:center;justify-content:space-between;gap:15px}
 .hero h1{margin:0 0 10px;font-size:27px}
 .hero p{margin:0;line-height:1.7}
-.hero-icon{font-size:65px}
-.search{width:100%;padding:15px;border:1px solid #ddd;border-radius:12px;font-size:16px;outline:none;margin:5px 0 22px;background:white}
+.hero-icon{font-size:65px;flex-shrink:0}
+.search{display:block;width:100%;max-width:100%;padding:15px;border:1px solid #ddd;border-radius:12px;font-size:16px;outline:none;margin:5px 0 22px;background:white}
 h2{font-size:20px;margin:22px 0 14px}
-.section-heading{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.section-heading{display:flex;align-items:center;justify-content:space-between;gap:10px;min-width:0}
 .section-heading h2{margin:22px 0 14px}
 .section-heading span{font-size:12px;color:#888}
-.layout{display:grid;grid-template-columns:190px 1fr;gap:22px;align-items:start}
-.sidebar{background:white;border-radius:14px;padding:13px;position:sticky;top:85px;box-shadow:0 2px 8px #00000008}
+.layout{display:grid;grid-template-columns:190px minmax(0,1fr);gap:22px;align-items:start;width:100%;min-width:0}
+.layout>section{min-width:0}
+.sidebar{min-width:0;background:white;border-radius:14px;padding:13px;position:sticky;top:85px;box-shadow:0 2px 8px #00000008}
 .sidebar h3{font-size:16px;margin:5px 7px 12px}
-.categories{display:flex;flex-direction:column;gap:6px}
+.categories{display:flex;flex-direction:column;gap:6px;min-width:0}
 .category{background:white;border:1px solid transparent;border-radius:9px;padding:11px 9px;text-align:right;cursor:pointer;font-size:13px;color:#444}
 .category.active{border-color:#d92735;background:#fff5f5;color:#d92735;font-weight:bold}
 .category-icon{display:inline-block;margin-left:8px;font-size:18px;vertical-align:middle}
-.products{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:30px}
-.product{background:white;border-radius:14px;padding:11px;box-shadow:0 2px 9px #00000009;min-width:0}
-.product-image{height:120px;border-radius:10px;background:#f1f4f1;display:flex;justify-content:center;align-items:center;font-size:45px;margin-bottom:10px;overflow:hidden;cursor:pointer}
+.products{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin-bottom:30px;width:100%;min-width:0}
+.product{background:white;border-radius:14px;padding:11px;box-shadow:0 2px 9px #00000009;min-width:0;overflow:hidden}
+.product-image{height:120px;width:100%;max-width:100%;border-radius:10px;background:#f1f4f1;display:flex;justify-content:center;align-items:center;font-size:45px;margin-bottom:10px;overflow:hidden;cursor:pointer}
 .product-image img{width:100%;height:100%;object-fit:contain}
-.product h3{font-size:14px;margin:8px 0;cursor:pointer;line-height:1.5}
-.price{color:#25834a;font-weight:bold;margin:8px 0;font-size:14px}
-.add-button{width:100%;padding:10px;border:0;border-radius:9px;background:#d92735;color:white;cursor:pointer;font-size:14px}
-.empty{grid-column:1/-1;text-align:center;padding:25px;background:white;border-radius:12px;color:#777}
-.new-section,.offers-section{margin:15px 0 25px}
-.new-section .products,.offers-section .products{grid-template-columns:repeat(4,1fr)}
+.product h3{font-size:14px;margin:8px 0;cursor:pointer;line-height:1.5;overflow-wrap:anywhere}
+.price{color:#25834a;font-weight:bold;margin:8px 0;font-size:14px;overflow-wrap:anywhere}
+.add-button{width:100%;max-width:100%;padding:10px;border:0;border-radius:9px;background:#d92735;color:white;cursor:pointer;font-size:14px}
+.empty{grid-column:1/-1;text-align:center;padding:25px;background:white;border-radius:12px;color:#777;min-width:0}
+.new-section,.offers-section{margin:15px 0 25px;min-width:0}
+.new-section .products,.offers-section .products{grid-template-columns:repeat(4,minmax(0,1fr))}
 .tag{display:inline-block;font-size:11px;background:#e8f5ec;color:#25834a;padding:5px 8px;border-radius:20px;margin-bottom:5px}
 .offer-tag{background:#fff0f0;color:#d92735}
 .old-price{text-decoration:line-through;color:#999;font-size:12px;margin-right:5px}
-.notice{background:#fff4df;color:#79551b;padding:13px;border-radius:10px;font-size:13px;line-height:1.6;margin:20px 0}
-footer{text-align:center;padding:25px;color:#777;background:white;margin-top:30px;font-size:13px}
+.notice{background:#fff4df;color:#79551b;padding:13px;border-radius:10px;font-size:13px;line-height:1.6;margin:20px 0;overflow-wrap:anywhere}
+footer{text-align:center;padding:25px;color:#777;background:white;margin-top:30px;font-size:13px;width:100%}
 
-/* سلة جانبية */
+/* سلة المشتريات */
 .drawer-overlay{position:fixed;inset:0;background:#0008;z-index:90;opacity:0;visibility:hidden;transition:.25s}
 .drawer-overlay.show{opacity:1;visibility:visible}
-.cart-drawer{position:fixed;top:0;right:0;width:min(420px,92%);height:100%;background:white;z-index:100;transform:translateX(110%);transition:.3s;display:flex;flex-direction:column;box-shadow:-5px 0 25px #0002}
+.cart-drawer{position:fixed;top:0;right:0;width:min(420px,92vw);max-width:100%;height:100%;background:white;z-index:100;transform:translateX(110%);transition:.3s;display:flex;flex-direction:column;box-shadow:-5px 0 25px #0002}
 .cart-drawer.show{transform:translateX(0)}
-.drawer-header{padding:18px;border-bottom:1px solid #eee;display:flex;align-items:center;justify-content:space-between}
+.drawer-header{padding:18px;border-bottom:1px solid #eee;display:flex;align-items:center;justify-content:space-between;gap:10px}
 .drawer-header h2{margin:0}
-.close-drawer{border:0;background:#eee;border-radius:50%;width:36px;height:36px;font-size:22px;cursor:pointer}
-.drawer-body{padding:15px;overflow:auto;flex:1}
-.cart-item{display:grid;grid-template-columns:1fr auto;gap:8px;padding:13px 0;border-bottom:1px solid #eee}
-.cart-item-name{font-weight:bold;font-size:14px}
+.close-drawer{border:0;background:#eee;border-radius:50%;width:36px;height:36px;font-size:22px;cursor:pointer;flex-shrink:0}
+.drawer-body{padding:15px;overflow:auto;flex:1;min-width:0}
+.cart-item{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;padding:13px 0;border-bottom:1px solid #eee;min-width:0}
+.cart-item-name{font-weight:bold;font-size:14px;overflow-wrap:anywhere}
 .cart-item-price{color:#25834a;font-size:13px;margin-top:5px}
 .quantity{display:flex;align-items:center;gap:9px;margin-top:9px}
 .quantity button{border:0;background:#eee;padding:6px 11px;border-radius:6px;cursor:pointer;font-size:16px}
@@ -75,24 +78,60 @@ footer{text-align:center;padding:25px;color:#777;background:white;margin-top:30p
 .details-image{height:220px;background:#f1f4f1;border-radius:12px;display:flex;align-items:center;justify-content:center;overflow:hidden;font-size:70px;margin-bottom:15px}
 .details-image img{width:100%;height:100%;object-fit:contain}
 .details-box h2{margin:10px 0}
-.details-description{color:#666;line-height:1.8;white-space:pre-wrap;margin:12px 0}
+.details-description{color:#666;line-height:1.8;white-space:pre-wrap;margin:12px 0;overflow-wrap:anywhere}
 
+/* الأجهزة اللوحية */
 @media(max-width:850px){
-.layout{grid-template-columns:1fr;gap:10px}
-.sidebar{position:static;padding:10px}
-.sidebar h3{margin-bottom:8px}
-.categories{flex-direction:row;overflow-x:auto;padding-bottom:5px}
-.category{white-space:nowrap;flex-shrink:0;padding:9px}
-.products,.new-section .products,.offers-section .products{grid-template-columns:repeat(3,1fr)}
-}
-@media(max-width:550px){
 .container{width:94%}
-.products,.new-section .products,.offers-section .products{grid-template-columns:repeat(2,1fr);gap:9px}
-.product{padding:9px}
+.layout{grid-template-columns:minmax(0,1fr);gap:10px}
+.sidebar{position:static;padding:10px;width:100%}
+.sidebar h3{margin-bottom:8px}
+.categories{flex-direction:row;overflow-x:auto;padding:3px 0 8px;max-width:100%;overscroll-behavior-x:contain}
+.category{white-space:nowrap;flex-shrink:0;padding:9px}
+.products,.new-section .products,.offers-section .products{grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+
+/* الهواتف */
+@media(max-width:550px){
+html,body{width:100%;max-width:100%;overflow-x:hidden}
+header{padding:12px 3%;gap:8px}
+.logo{font-size:20px}
+.cart-button{padding:10px 11px;font-size:13px}
+.container{width:94%;max-width:100%;margin:0 auto}
+.hero{padding:20px 14px;min-height:125px;margin:15px 0;border-radius:13px;gap:8px}
+.hero h1{font-size:19px;line-height:1.5}
+.hero p{font-size:13px}
+.hero-icon{font-size:38px}
+.search{padding:13px;font-size:15px;margin-bottom:16px}
+h2{font-size:18px}
+.section-heading{flex-wrap:wrap}
+.section-heading span{font-size:11px}
+.layout{width:100%;grid-template-columns:minmax(0,1fr);gap:10px}
+.sidebar{width:100%;padding:9px}
+.categories{width:100%;overflow-x:auto}
+.products,.new-section .products,.offers-section .products{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+.product{padding:8px;border-radius:11px}
 .product-image{height:105px}
-.hero{padding:22px 16px;min-height:140px}
-.hero h1{font-size:21px}
-.hero-icon{font-size:45px}
+.product h3{font-size:13px}
+.price{font-size:13px}
+.add-button{font-size:13px;padding:9px 5px}
+.new-section,.offers-section{width:100%;min-width:0}
+.notice{font-size:12px}
+.details-overlay{padding:10px}
+.details-box{padding:14px}
+footer{font-size:12px;padding:20px 10px}
+}
+
+/* الشاشات الصغيرة جداً */
+@media(max-width:360px){
+.logo{font-size:18px}
+.cart-button{font-size:12px;padding:9px}
+.container{width:95%}
+.products,.new-section .products,.offers-section .products{gap:7px}
+.product{padding:7px}
+.product-image{height:90px}
+.product h3{font-size:12px}
+.add-button{font-size:12px}
 }
 </style>
 </head>
@@ -119,7 +158,6 @@ footer{text-align:center;padding:25px;color:#777;background:white;margin-top:30p
 <input class="search" id="searchInput" type="search"
 placeholder="🔍 ابحث عن منتج..." oninput="renderProducts()">
 
-<!-- المنتجات الجديدة -->
 <section class="new-section">
 <div class="section-heading">
 <h2>✨ وصل حديثاً</h2>
@@ -128,7 +166,6 @@ placeholder="🔍 ابحث عن منتج..." oninput="renderProducts()">
 <section class="products" id="recentProducts"></section>
 </section>
 
-<!-- العروض -->
 <section class="offers-section" id="offersSection" style="display:none">
 <div class="section-heading">
 <h2>🔥 عروض خاصة</h2>
@@ -195,10 +232,8 @@ placeholder="🔍 ابحث عن منتج..." oninput="renderProducts()">
 
 </main>
 
-<!-- خلفية السلة -->
 <div class="drawer-overlay" id="drawerOverlay" onclick="closeCart()"></div>
 
-<!-- السلة الجانبية -->
 <aside class="cart-drawer" id="cartDrawer">
 <div class="drawer-header">
 <h2>🛒 سلة المشتريات</h2>
@@ -211,7 +246,6 @@ placeholder="🔍 ابحث عن منتج..." oninput="renderProducts()">
 </div>
 </aside>
 
-<!-- تفاصيل المنتج -->
 <div class="details-overlay" id="detailsOverlay" onclick="closeProductDetails(event)">
 <div class="details-box" role="dialog" aria-modal="true" onclick="event.stopPropagation()">
 <button class="details-close" onclick="closeProductDetails()">×</button>
