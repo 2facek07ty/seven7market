@@ -200,7 +200,7 @@ export default {
         }
       }
 
-      // المنتجات مع سعر ومخزون الفرع المحدد
+      // منتجات المتجر: إظهار المنتجات المتوفرة فقط
       if (path === "/api/products" && method === "GET") {
         try {
           const branchParam = url.searchParams.get("branch_id");
@@ -214,21 +214,25 @@ export default {
             SELECT
               p.id,
               p.name,
-              COALESCE(bp.price, p.price) AS price,
+              bp.price AS price,
               p.category,
               p.image,
               p.description,
               bp.stock_quantity,
-              COALESCE(bp.is_available, 1) AS is_available,
+              bp.is_available,
               bp.branch_id
             FROM products p
-            LEFT JOIN branch_products bp
+            INNER JOIN branch_products bp
               ON bp.product_id = p.id
               AND bp.branch_id = COALESCE(
                 ?,
                 (SELECT id FROM branches
-                 WHERE is_active = 1 ORDER BY id LIMIT 1)
+                 WHERE is_active = 1
+                 ORDER BY id
+                 LIMIT 1)
               )
+            WHERE bp.is_available = 1
+              AND bp.stock_quantity > 0
             ORDER BY p.id DESC
           `).bind(branchId).all();
 
@@ -239,6 +243,7 @@ export default {
       }
 
       // منتجات الفرع مع بيانات المنتج
+      // تبقى كل المنتجات ظاهرة هنا للإدارة حتى لو نفد المخزون
       if (path === "/api/branch-products" && method === "GET") {
         try {
           const branchParam = url.searchParams.get("branch_id");
