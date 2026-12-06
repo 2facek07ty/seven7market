@@ -100,6 +100,27 @@ function validProduct(data) {
     (data.description === undefined || typeof data.description === "string");
 }
 
+function validBranchProduct(data) {
+  return data &&
+    Number.isInteger(Number(data.branch_id)) &&
+    Number(data.branch_id) > 0 &&
+    Number.isInteger(Number(data.product_id)) &&
+    Number(data.product_id) > 0 &&
+    typeof data.price === "number" &&
+    Number.isFinite(data.price) &&
+    data.price >= 0 &&
+    Number.isInteger(Number(data.stock_quantity)) &&
+    Number(data.stock_quantity) >= 0 &&
+    (data.is_available === undefined ||
+      [0, 1, true, false].includes(data.is_available));
+}
+
+async function getDefaultBranch(db) {
+  return db.prepare(
+    "SELECT id, name FROM branches WHERE is_active = 1 ORDER BY id LIMIT 1"
+  ).first();
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
@@ -131,7 +152,10 @@ export default {
           const x = new Uint8Array(a);
           const y = new Uint8Array(b);
           let difference = 0;
-          for (let i = 0; i < x.length; i++) difference |= x[i] ^ y[i];
+
+          for (let i = 0; i < x.length; i++) {
+            difference |= x[i] ^ y[i];
+          }
 
           if (difference !== 0) {
             return json({ error: "كلمة المرور غير صحيحة" }, 401);
@@ -163,11 +187,50 @@ export default {
         );
       }
 
-      if (path === "/api/products" && method === "GET") {
+      // قائمة الفروع النشطة
+      if (path === "/api/branches" && method === "GET") {
         try {
           const { results } = await env.DB.prepare(
-            "SELECT id, name, price, category, image, description FROM products ORDER BY id DESC"
+            "SELECT id, name, city, address FROM branches WHERE is_active = 1 ORDER BY id"
           ).all();
+
+          return json(results);
+        } catch {
+          return json({ error: "تعذر قراءة الفروع" }, 500);
+        }
+      }
+
+      // المنتجات مع سعر ومخزون الفرع المحدد
+      if (path === "/api/products" && method === "GET") {
+        try {
+          const branchParam = url.searchParams.get("branch_id");
+          const branchId = branchParam ? Number(branchParam) : null;
+
+          if (branchParam && (!Number.isInteger(branchId) || branchId <= 0)) {
+            return json({ error: "رقم الفرع غير صحيح" }, 400);
+          }
+
+          const { results } = await env.DB.prepare(`
+            SELECT
+              p.id,
+              p.name,
+              COALESCE(bp.price, p.price) AS price,
+              p.category,
+              p.image,
+              p.description,
+              bp.stock_quantity,
+              COALESCE(bp.is_available, 1) AS is_available,
+              bp.branch_id
+            FROM products p
+            LEFT JOIN branch_products bp
+              ON bp.product_id = p.id
+              AND bp.branch_id = COALESCE(
+                ?,
+                (SELECT id FROM branches
+                 WHERE is_active = 1 ORDER BY id LIMIT 1)
+              )
+            ORDER BY p.id DESC
+          `).bind(branchId).all();
 
           return json(results);
         } catch {
@@ -175,6 +238,43 @@ export default {
         }
       }
 
+      // منتجات الفرع مع بيانات المنتج
+      if (path === "/api/branch-products" && method === "GET") {
+        try {
+          const branchParam = url.searchParams.get("branch_id");
+          const branch = branchParam
+            ? { id: Number(branchParam) }
+            : await getDefaultBranch(env.DB);
+
+          if (!branch || !Number.isInteger(branch.id) || branch.id <= 0) {
+            return json({ error: "الفرع غير موجود" }, 404);
+          }
+
+          const { results } = await env.DB.prepare(`
+            SELECT
+              bp.id,
+              bp.branch_id,
+              bp.product_id,
+              p.name,
+              p.category,
+              p.image,
+              p.description,
+              bp.price,
+              bp.stock_quantity,
+              bp.is_available
+            FROM branch_products bp
+            JOIN products p ON p.id = bp.product_id
+            WHERE bp.branch_id = ?
+            ORDER BY bp.id DESC
+          `).bind(branch.id).all();
+
+          return json(results);
+        } catch {
+          return json({ error: "تعذر قراءة منتجات الفرع" }, 500);
+        }
+      }
+
+      // جميع عمليات التعديل تحتاج إلى تسجيل دخول
       if (["POST", "PUT", "DELETE"].includes(method)) {
         if (request.headers.get("Origin") !== url.origin) {
           return json({ error: "طلب غير مسموح" }, 403);
@@ -185,6 +285,7 @@ export default {
         }
 
         try {
+          // إضافة منتج مركزي وربطه بالفرع الأول النشط
           if (path === "/api/products" && method === "POST") {
             const data = await request.json();
 
@@ -192,10 +293,16 @@ export default {
               return json({ error: "بيانات المنتج غير صحيحة" }, 400);
             }
 
-            const result = await env.DB.prepare(
-              `INSERT INTO products (name, price, category, image, description)
-               VALUES (?, ?, ?, ?, ?)`
-            ).bind(
+            const branch = await getDefaultBranch(env.DB);
+
+            if (!branch) {
+              return json({ error: "لا يوجد فرع نشط" }, 400);
+            }
+
+            const result = await env.DB.prepare(`
+              INSERT INTO products (name, price, category, image, description)
+              VALUES (?, ?, ?, ?, ?)
+            `).bind(
               data.name.trim(),
               data.price,
               data.category.trim(),
@@ -203,41 +310,155 @@ export default {
               data.description || ""
             ).run();
 
+            const productId = result.meta.last_row_id;
+
+            await env.DB.prepare(`
+              INSERT INTO branch_products
+                (branch_id, product_id, price, stock_quantity, is_available)
+              VALUES (?, ?, ?, 0, 1)
+              ON CONFLICT(branch_id, product_id)
+              DO UPDATE SET price = excluded.price
+            `).bind(branch.id, productId, data.price).run();
+
             return json({
               success: true,
-              id: result.meta.last_row_id
+              id: productId,
+              branch_id: branch.id
             }, 201);
           }
 
-          const match = path.match(/^\/api\/products\/(\d+)$/);
+          // تعديل بيانات المنتج وسعره في الفرع الافتراضي
+          const productMatch = path.match(/^\/api\/products\/(\d+)$/);
 
-          if (match && method === "PUT") {
+          if (productMatch && method === "PUT") {
             const data = await request.json();
 
             if (!validProduct(data)) {
               return json({ error: "بيانات المنتج غير صحيحة" }, 400);
             }
 
-            await env.DB.prepare(
-              `UPDATE products
-               SET name = ?, price = ?, category = ?, image = ?, description = ?
-               WHERE id = ?`
-            ).bind(
+            const productId = Number(productMatch[1]);
+            const branch = await getDefaultBranch(env.DB);
+
+            if (!branch) {
+              return json({ error: "لا يوجد فرع نشط" }, 400);
+            }
+
+            const existing = await env.DB.prepare(
+              "SELECT id FROM products WHERE id = ?"
+            ).bind(productId).first();
+
+            if (!existing) {
+              return json({ error: "المنتج غير موجود" }, 404);
+            }
+
+            await env.DB.prepare(`
+              UPDATE products
+              SET name = ?, category = ?, image = ?, description = ?
+              WHERE id = ?
+            `).bind(
               data.name.trim(),
-              data.price,
               data.category.trim(),
               data.image || "",
               data.description || "",
-              Number(match[1])
+              productId
+            ).run();
+
+            await env.DB.prepare(`
+              INSERT INTO branch_products
+                (branch_id, product_id, price, stock_quantity, is_available)
+              VALUES (?, ?, ?, 0, 1)
+              ON CONFLICT(branch_id, product_id)
+              DO UPDATE SET price = excluded.price
+            `).bind(branch.id, productId, data.price).run();
+
+            return json({ success: true });
+          }
+
+          // حذف المنتج وروابطه بالفروع
+          if (productMatch && method === "DELETE") {
+            const productId = Number(productMatch[1]);
+
+            await env.DB.prepare(
+              "DELETE FROM branch_products WHERE product_id = ?"
+            ).bind(productId).run();
+
+            await env.DB.prepare(
+              "DELETE FROM products WHERE id = ?"
+            ).bind(productId).run();
+
+            return json({ success: true });
+          }
+
+          // إضافة المنتج إلى فرع أو تحديث سعره ومخزونه
+          if (path === "/api/branch-products" && method === "POST") {
+            const data = await request.json();
+
+            if (!validBranchProduct(data)) {
+              return json({ error: "بيانات المنتج والفرع غير صحيحة" }, 400);
+            }
+
+            const result = await env.DB.prepare(`
+              INSERT INTO branch_products
+                (branch_id, product_id, price, stock_quantity, is_available)
+              VALUES (?, ?, ?, ?, ?)
+              ON CONFLICT(branch_id, product_id)
+              DO UPDATE SET
+                price = excluded.price,
+                stock_quantity = excluded.stock_quantity,
+                is_available = excluded.is_available
+            `).bind(
+              Number(data.branch_id),
+              Number(data.product_id),
+              data.price,
+              Number(data.stock_quantity),
+              data.is_available === undefined
+                ? 1
+                : Number(Boolean(data.is_available))
+            ).run();
+
+            return json({ success: true, changes: result.meta.changes });
+          }
+
+          // تعديل سعر ومخزون رابط منتج بفرع
+          const branchProductMatch = path.match(
+            /^\/api\/branch-products\/(\d+)$/
+          );
+
+          if (branchProductMatch && method === "PUT") {
+            const data = await request.json();
+
+            if (
+              !data ||
+              typeof data.price !== "number" ||
+              !Number.isFinite(data.price) ||
+              data.price < 0 ||
+              !Number.isInteger(Number(data.stock_quantity)) ||
+              Number(data.stock_quantity) < 0 ||
+              ![0, 1, true, false].includes(data.is_available)
+            ) {
+              return json({ error: "بيانات السعر أو المخزون غير صحيحة" }, 400);
+            }
+
+            await env.DB.prepare(`
+              UPDATE branch_products
+              SET price = ?, stock_quantity = ?, is_available = ?
+              WHERE id = ?
+            `).bind(
+              data.price,
+              Number(data.stock_quantity),
+              Number(Boolean(data.is_available)),
+              Number(branchProductMatch[1])
             ).run();
 
             return json({ success: true });
           }
 
-          if (match && method === "DELETE") {
+          // إزالة منتج من فرع دون حذف المنتج المركزي
+          if (branchProductMatch && method === "DELETE") {
             await env.DB.prepare(
-              "DELETE FROM products WHERE id = ?"
-            ).bind(Number(match[1])).run();
+              "DELETE FROM branch_products WHERE id = ?"
+            ).bind(Number(branchProductMatch[1])).run();
 
             return json({ success: true });
           }
