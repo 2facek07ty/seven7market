@@ -1,0 +1,210 @@
+
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>إدارة SEVEN MARKET</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f4f5f7;font-family:Arial,sans-serif;color:#222}
+header{background:#c90024;color:white;padding:20px;text-align:center}
+main{max-width:750px;margin:25px auto;padding:15px}
+.card{background:white;padding:20px;border-radius:14px;margin-bottom:18px;box-shadow:0 2px 10px #00000010}
+h2{margin-top:0}
+input,button{width:100%;padding:13px;margin:7px 0;border-radius:8px;font-size:16px}
+input{border:1px solid #ddd}
+button{border:0;background:#c90024;color:white;font-weight:bold;cursor:pointer}
+button.secondary{background:#333}
+button.delete{background:#777}
+.product{border-bottom:1px solid #eee;padding:12px 0}
+.product button{width:auto;padding:9px 15px;margin-left:5px}
+.hidden{display:none}
+#message{padding:10px;color:#c90024}
+</style>
+</head>
+<body>
+<header>
+<h1>SEVEN MARKET</h1>
+<p>لوحة إدارة المتجر</p>
+</header>
+
+<main>
+<section class="card" id="login">
+<h2>تسجيل دخول الإدارة</h2>
+<input id="password" type="password" placeholder="كلمة مرور الإدارة">
+<button onclick="login()">دخول</button>
+<div id="loginMessage"></div>
+</section>
+
+<section id="dashboard" class="hidden">
+<div class="card">
+<h2 id="formTitle">إضافة منتج جديد</h2>
+<input id="name" placeholder="اسم المنتج">
+<input id="price" type="number" min="0" step="0.01" placeholder="السعر بالدرهم">
+<input id="category" placeholder="القسم (مثال: drinks)">
+<input id="image" placeholder="رابط صورة المنتج (اختياري)">
+<input id="description" placeholder="وصف المنتج (اختياري)">
+<button onclick="saveProduct()">حفظ المنتج</button>
+<button class="secondary" onclick="resetForm()">إلغاء التعديل</button>
+<div id="message"></div>
+</div>
+
+<div class="card">
+<h2>المنتجات</h2>
+<div id="products">جار تحميل المنتجات...</div>
+</div>
+
+<button class="secondary" onclick="logout()">تسجيل الخروج</button>
+</section>
+</main>
+
+<script>
+let editingId = null;
+
+async function api(url, options = {}) {
+  const response = await fetch(url, {
+    ...options,
+    credentials: "same-origin",
+    headers: {
+      ...(options.body ? {"Content-Type":"application/json"} : {}),
+      ...(options.headers || {})
+    }
+  });
+
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(data.error || "حدث خطأ");
+  return data;
+}
+
+async function login() {
+  const password = document.getElementById("password").value;
+  const message = document.getElementById("loginMessage");
+  message.textContent = "جار التحقق...";
+
+  try {
+    await api("/api/login", {
+      method:"POST",
+      body:JSON.stringify({password})
+    });
+    document.getElementById("login").classList.add("hidden");
+    document.getElementById("dashboard").classList.remove("hidden");
+    document.getElementById("password").value = "";
+    loadProducts();
+  } catch(error) {
+    message.textContent = error.message;
+  }
+}
+
+async function loadProducts() {
+  const box = document.getElementById("products");
+  box.textContent = "جار تحميل المنتجات...";
+  try {
+    const products = await api("/api/products");
+    box.innerHTML = "";
+
+    if (!products.length) {
+      box.textContent = "لا توجد منتجات حالياً.";
+      return;
+    }
+
+    products.forEach(p => {
+      const item = document.createElement("div");
+      item.className = "product";
+
+      const title = document.createElement("strong");
+      title.textContent = p.name + " — " + p.price + " درهم";
+
+      const details = document.createElement("p");
+      details.textContent = "القسم: " + p.category;
+
+      const edit = document.createElement("button");
+      edit.textContent = "تعديل";
+      edit.onclick = () => editProduct(p);
+
+      const remove = document.createElement("button");
+      remove.textContent = "حذف";
+      remove.className = "delete";
+      remove.onclick = () => deleteProduct(p.id);
+
+      item.append(title, details, edit, remove);
+      box.appendChild(item);
+    });
+  } catch(error) {
+    box.textContent = error.message;
+  }
+}
+
+async function saveProduct() {
+  const data = {
+    name:document.getElementById("name").value.trim(),
+    price:Number(document.getElementById("price").value),
+    category:document.getElementById("category").value.trim(),
+    image:document.getElementById("image").value.trim(),
+    description:document.getElementById("description").value.trim()
+  };
+
+  if (!data.name || !data.category ||
+      document.getElementById("price").value === "" ||
+      !Number.isFinite(data.price) || data.price < 0) {
+    document.getElementById("message").textContent =
+      "يرجى إدخال اسم المنتج والسعر والقسم بشكل صحيح.";
+    return;
+  }
+
+  try {
+    await api(
+      editingId ? "/api/products/" + editingId : "/api/products",
+      {
+        method: editingId ? "PUT" : "POST",
+        body: JSON.stringify(data)
+      }
+    );
+
+    document.getElementById("message").textContent = "تم حفظ المنتج بنجاح";
+    resetForm();
+    loadProducts();
+  } catch(error) {
+    document.getElementById("message").textContent = error.message;
+  }
+}
+
+function editProduct(p) {
+  editingId = p.id;
+  document.getElementById("formTitle").textContent = "تعديل المنتج";
+  document.getElementById("name").value = p.name;
+  document.getElementById("price").value = p.price;
+  document.getElementById("category").value = p.category;
+  document.getElementById("image").value = p.image || "";
+  document.getElementById("description").value = p.description || "";
+  window.scrollTo({top:0,behavior:"smooth"});
+}
+
+async function deleteProduct(id) {
+  if (!confirm("هل تريد حذف هذا المنتج؟")) return;
+  try {
+    await api("/api/products/" + id, {method:"DELETE"});
+    loadProducts();
+  } catch(error) {
+    alert(error.message);
+  }
+}
+
+function resetForm() {
+  editingId = null;
+  document.getElementById("formTitle").textContent = "إضافة منتج جديد";
+  ["name","price","category","image","description"].forEach(id => {
+    document.getElementById(id).value = "";
+  });
+}
+
+async function logout() {
+  try {
+    await api("/api/logout", {method:"POST"});
+  } catch(error) {}
+  document.getElementById("dashboard").classList.add("hidden");
+  document.getElementById("login").classList.remove("hidden");
+}
+</script>
+</body>
+</html>
