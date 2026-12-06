@@ -1,3 +1,4 @@
+
 const SESSION_COOKIE = "seven_admin_session";
 const SESSION_DURATION = 8 * 60 * 60;
 
@@ -330,6 +331,302 @@ export default {
           return json(results);
         } catch {
           return json({ error: "تعذر قراءة منتجات الفرع" }, 500);
+        }
+      }
+
+      // استقبال طلبات الزبائن دون تسجيل دخول الإدارة
+      if (path === "/api/orders" && method === "POST") {
+        if (request.headers.get("Origin") !== url.origin) {
+          return json({ error: "طلب غير مسموح" }, 403);
+        }
+
+        let createdOrderId = null;
+
+        try {
+          const data = await request.json();
+
+          const customerName = typeof data.customer_name === "string"
+            ? data.customer_name.trim()
+            : "";
+
+          const phone = typeof data.phone === "string"
+            ? data.phone.trim()
+            : "";
+
+          const address = typeof data.address === "string"
+            ? data.address.trim()
+            : "";
+
+          const notes = typeof data.notes === "string"
+            ? data.notes.trim()
+            : "";
+
+          const deliveryMethod = data.delivery_method;
+
+          if (
+            customerName.length < 2 ||
+            customerName.length > 100 ||
+            phone.length < 6 ||
+            phone.length > 30 ||
+            !["delivery", "pickup"].includes(deliveryMethod) ||
+            (deliveryMethod === "delivery" &&
+              (address.length < 5 || address.length > 300)) ||
+            notes.length > 500 ||
+            !Array.isArray(data.items) ||
+            data.items.length < 1 ||
+            data.items.length > 50
+          ) {
+            return json({ error: "يرجى التحقق من معلومات الطلب" }, 400);
+          }
+
+          const branch = await getDefaultBranch(env.DB);
+
+          if (!branch) {
+            return json({ error: "لا يوجد فرع متاح حالياً" }, 400);
+          }
+
+          // دمج المنتجات المكررة والتحقق من الكميات
+          const quantities = new Map();
+
+          for (const item of data.items) {
+            const productId = Number(item.product_id);
+            const quantity = Number(item.quantity);
+
+            if (
+              !Number.isInteger(productId) ||
+              productId <= 0 ||
+              !Number.isInteger(quantity) ||
+              quantity <= 0 ||
+              quantity > 99
+            ) {
+              return json({ error: "بيانات المنتجات غير صحيحة" }, 400);
+            }
+
+            quantities.set(
+              productId,
+              (quantities.get(productId) || 0) + quantity
+            );
+
+            if (quantities.get(productId) > 99) {
+              return json({ error: "الكمية المطلوبة كبيرة جداً" }, 400);
+            }
+          }
+
+          // قراءة الأسعار والمخزون من قاعدة البيانات
+          const orderItems = [];
+          let subtotal = 0;
+
+          for (const [productId, quantity] of quantities) {
+            const product = await env.DB.prepare(`
+              SELECT
+                p.id,
+                p.name,
+                bp.price,
+                bp.stock_quantity,
+                bp.is_available,
+                bp.is_offer,
+                bp.offer_price,
+                bp.offer_ends_at
+              FROM products p
+              JOIN branch_products bp
+                ON bp.product_id = p.id
+              WHERE p.id = ?
+                AND bp.branch_id = ?
+              LIMIT 1
+            `).bind(productId, branch.id).first();
+
+            if (!product) {
+              return json({
+                error: "أحد المنتجات لم يعد متاحاً"
+              }, 409);
+            }
+
+            if (
+              Number(product.is_available) !== 1 ||
+              Number(product.stock_quantity) < quantity
+            ) {
+              return json({
+                error: `الكمية غير متوفرة للمنتج: ${product.name}`
+              }, 409);
+            }
+
+            let unitPrice = Number(product.price);
+
+            const offerActive =
+              Number(product.is_offer) === 1 &&
+              Number(product.offer_price) > 0 &&
+              Number(product.offer_price) < unitPrice &&
+              (
+                !product.offer_ends_at ||
+                new Date(product.offer_ends_at).getTime() > Date.now()
+              );
+
+            if (offerActive) {
+              unitPrice = Number(product.offer_price);
+            }
+
+            const lineTotal = Math.round(
+              unitPrice * quantity * 100
+            ) / 100;
+
+            subtotal = Math.round(
+              (subtotal + lineTotal) * 100
+            ) / 100;
+
+            orderItems.push({
+              product_id: product.id,
+              product_name: product.name,
+              unit_price: unitPrice,
+              quantity,
+              line_total: lineTotal
+            });
+          }
+
+          // رقم خاص بالطلب
+          const orderNumber =
+            "SM-" +
+            Date.now() +
+            "-" +
+            crypto.randomUUID().slice(0, 6).toUpperCase();
+
+          // رسوم التوصيل مؤقتاً صفر
+          const deliveryFee = 0;
+          const total = Math.round(
+            (subtotal + deliveryFee) * 100
+          ) / 100;
+
+          const orderResult = await env.DB.prepare(`
+            INSERT INTO orders (
+              order_number,
+              branch_id,
+              customer_name,
+              phone,
+              address,
+              delivery_method,
+              notes,
+              subtotal,
+              delivery_fee,
+              total
+            )
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+          `).bind(
+            orderNumber,
+            branch.id,
+            customerName,
+            phone,
+            deliveryMethod === "delivery" ? address : "",
+            deliveryMethod,
+            notes,
+            subtotal,
+            deliveryFee,
+            total
+          ).run();
+
+          createdOrderId = orderResult.meta.last_row_id;
+
+          // خصم المخزون وحفظ تفاصيل الطلب في عملية مجمعة
+          const statements = [];
+
+          for (const item of orderItems) {
+            statements.push(
+              env.DB.prepare(`
+                UPDATE branch_products
+                SET stock_quantity = stock_quantity - ?
+                WHERE branch_id = ?
+                  AND product_id = ?
+                  AND is_available = 1
+                  AND stock_quantity >= ?
+              `).bind(
+                item.quantity,
+                branch.id,
+                item.product_id,
+                item.quantity
+              )
+            );
+
+            statements.push(
+              env.DB.prepare(`
+                INSERT INTO order_items (
+                  order_id,
+                  product_id,
+                  product_name,
+                  unit_price,
+                  quantity,
+                  line_total
+                )
+                VALUES (?, ?, ?, ?, ?, ?)
+              `).bind(
+                createdOrderId,
+                item.product_id,
+                item.product_name,
+                item.unit_price,
+                item.quantity,
+                item.line_total
+              )
+            );
+          }
+
+          const results = await env.DB.batch(statements);
+
+          // التأكد من نجاح خصم جميع الكميات
+          const successfulUpdates = [];
+
+          for (let i = 0; i < orderItems.length; i++) {
+            if (results[i * 2].meta.changes === 1) {
+              successfulUpdates.push(orderItems[i]);
+            }
+          }
+
+          if (successfulUpdates.length !== orderItems.length) {
+            const rollbackStatements = successfulUpdates.map(item =>
+              env.DB.prepare(`
+                UPDATE branch_products
+                SET stock_quantity = stock_quantity + ?
+                WHERE branch_id = ? AND product_id = ?
+              `).bind(
+                item.quantity,
+                branch.id,
+                item.product_id
+              )
+            );
+
+            rollbackStatements.push(
+              env.DB.prepare(
+                "DELETE FROM orders WHERE id = ?"
+              ).bind(createdOrderId)
+            );
+
+            await env.DB.batch(rollbackStatements);
+            createdOrderId = null;
+
+            return json({
+              error: "تغير المخزون أثناء الطلب. يرجى المحاولة من جديد"
+            }, 409);
+          }
+
+          return json({
+            success: true,
+            message: "تم إرسال طلبك بنجاح",
+            order_number: orderNumber,
+            total,
+            status: "new"
+          }, 201);
+
+        } catch (error) {
+          // تنظيف الطلب إذا فشلت عملية حفظ التفاصيل
+          if (createdOrderId !== null) {
+            try {
+              await env.DB.prepare(
+                "DELETE FROM orders WHERE id = ?"
+              ).bind(createdOrderId).run();
+            } catch {
+              // لا نكشف تفاصيل الخطأ للزبون
+            }
+          }
+
+          return json({
+            error: "تعذر إرسال الطلب حالياً. حاول مرة أخرى"
+          }, 500);
         }
       }
 
