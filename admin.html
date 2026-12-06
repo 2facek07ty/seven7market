@@ -4,32 +4,40 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>إدارة SEVEN MARKET</title>
+<title>SEVEN MARKET TANGER - الإدارة</title>
 <style>
 *{box-sizing:border-box}
 body{margin:0;background:#f4f5f7;font-family:Arial,sans-serif;color:#222}
 header{background:#c90024;color:white;padding:20px;text-align:center}
-main{max-width:750px;margin:25px auto;padding:15px}
+main{max-width:850px;margin:25px auto;padding:15px}
 .card{background:white;padding:20px;border-radius:14px;margin-bottom:18px;box-shadow:0 2px 10px #00000010}
-h2{margin-top:0}
-input,button{width:100%;padding:13px;margin:7px 0;border-radius:8px;font-size:16px}
-input{border:1px solid #ddd}
+h2{margin-top:0;font-size:20px}
+input,button,select{width:100%;padding:13px;margin:7px 0;border-radius:8px;font-size:16px}
+input,select{border:1px solid #ddd;background:white}
 button{border:0;background:#c90024;color:white;font-weight:bold;cursor:pointer}
 button.secondary{background:#333}
 button.delete{background:#777}
-.product{border-bottom:1px solid #eee;padding:12px 0}
-.product button{width:auto;padding:9px 15px;margin-left:5px}
+button.small{width:auto;padding:9px 15px;font-size:14px}
+.product{border:1px solid #eee;border-radius:10px;padding:14px;margin:12px 0}
+.product strong{font-size:17px}
+.product p{color:#666;margin:7px 0}
+.fields{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .hidden{display:none}
-#message{padding:10px;color:#c90024}
+#message,#loginMessage{padding:10px;color:#c90024}
+.success{color:green!important}
+.status{font-size:13px;color:#666}
+@media(max-width:550px){.fields{grid-template-columns:1fr}}
 </style>
 </head>
 <body>
+
 <header>
-<h1>SEVEN MARKET</h1>
+<h1>SEVEN MARKET TANGER</h1>
 <p>لوحة إدارة المتجر</p>
 </header>
 
 <main>
+
 <section class="card" id="login">
 <h2>تسجيل دخول الإدارة</h2>
 <input id="password" type="password" placeholder="كلمة مرور الإدارة">
@@ -38,29 +46,41 @@ button.delete{background:#777}
 </section>
 
 <section id="dashboard" class="hidden">
+
 <div class="card">
-<h2 id="formTitle">إضافة منتج جديد</h2>
+<h2>اختيار الفرع</h2>
+<select id="branchSelect" onchange="loadProducts()">
+<option value="">جار تحميل الفروع...</option>
+</select>
+<div class="status">الأسعار والمخزون خاصان بالفرع المختار.</div>
+</div>
+
+<div class="card">
+<h2>إضافة منتج جديد</h2>
 <input id="name" placeholder="اسم المنتج">
+<div class="fields">
 <input id="price" type="number" min="0" step="0.01" placeholder="السعر بالدرهم">
+<input id="stock" type="number" min="0" step="1" placeholder="الكمية في المخزون" value="0">
+</div>
 <input id="category" placeholder="القسم (مثال: drinks)">
 <input id="image" placeholder="رابط صورة المنتج (اختياري)">
 <input id="description" placeholder="وصف المنتج (اختياري)">
-<button onclick="saveProduct()">حفظ المنتج</button>
-<button class="secondary" onclick="resetForm()">إلغاء التعديل</button>
+<button onclick="saveProduct()">إضافة المنتج إلى الفرع</button>
 <div id="message"></div>
 </div>
 
 <div class="card">
-<h2>المنتجات</h2>
+<h2>منتجات الفرع والمخزون</h2>
 <div id="products">جار تحميل المنتجات...</div>
 </div>
 
 <button class="secondary" onclick="logout()">تسجيل الخروج</button>
+
 </section>
 </main>
 
 <script>
-let editingId = null;
+let branches = [];
 
 async function api(url, options = {}) {
   const response = await fetch(url, {
@@ -87,24 +107,63 @@ async function login() {
       method:"POST",
       body:JSON.stringify({password})
     });
+
     document.getElementById("login").classList.add("hidden");
     document.getElementById("dashboard").classList.remove("hidden");
     document.getElementById("password").value = "";
-    loadProducts();
+
+    await loadBranches();
   } catch(error) {
     message.textContent = error.message;
   }
 }
 
+async function loadBranches() {
+  const select = document.getElementById("branchSelect");
+
+  try {
+    branches = await api("/api/branches");
+    select.innerHTML = "";
+
+    if (!branches.length) {
+      select.innerHTML = '<option value="">لا توجد فروع نشطة</option>';
+      return;
+    }
+
+    branches.forEach(branch => {
+      const option = document.createElement("option");
+      option.value = branch.id;
+      option.textContent = branch.name + " - " + branch.city;
+      select.appendChild(option);
+    });
+
+    await loadProducts();
+  } catch(error) {
+    select.innerHTML = '<option value="">تعذر تحميل الفروع</option>';
+    document.getElementById("products").textContent = error.message;
+  }
+}
+
 async function loadProducts() {
   const box = document.getElementById("products");
+  const branchId = document.getElementById("branchSelect").value;
+
+  if (!branchId) {
+    box.textContent = "اختر فرعاً أولاً.";
+    return;
+  }
+
   box.textContent = "جار تحميل المنتجات...";
+
   try {
-    const products = await api("/api/products");
+    const products = await api(
+      "/api/branch-products?branch_id=" + encodeURIComponent(branchId)
+    );
+
     box.innerHTML = "";
 
     if (!products.length) {
-      box.textContent = "لا توجد منتجات حالياً.";
+      box.textContent = "لا توجد منتجات مرتبطة بهذا الفرع حالياً.";
       return;
     }
 
@@ -113,29 +172,107 @@ async function loadProducts() {
       item.className = "product";
 
       const title = document.createElement("strong");
-      title.textContent = p.name + " — " + p.price + " درهم";
+      title.textContent = p.name;
 
-      const details = document.createElement("p");
-      details.textContent = "القسم: " + p.category;
+      const category = document.createElement("p");
+      category.textContent = "القسم: " + p.category;
 
-      const edit = document.createElement("button");
-      edit.textContent = "تعديل";
-      edit.onclick = () => editProduct(p);
+      const fields = document.createElement("div");
+      fields.className = "fields";
+
+      const price = document.createElement("input");
+      price.type = "number";
+      price.min = "0";
+      price.step = "0.01";
+      price.value = p.price;
+      price.placeholder = "السعر بالدرهم";
+
+      const stock = document.createElement("input");
+      stock.type = "number";
+      stock.min = "0";
+      stock.step = "1";
+      stock.value = p.stock_quantity;
+      stock.placeholder = "الكمية";
+
+      const available = document.createElement("select");
+      const yes = document.createElement("option");
+      yes.value = "1";
+      yes.textContent = "متوفر للبيع";
+
+      const no = document.createElement("option");
+      no.value = "0";
+      no.textContent = "متوقف عن البيع";
+
+      available.append(yes, no);
+      available.value = String(p.is_available);
+
+      const save = document.createElement("button");
+      save.className = "small";
+      save.textContent = "حفظ السعر والمخزون";
+
+      save.onclick = async () => {
+        const newPrice = Number(price.value);
+        const newStock = Number(stock.value);
+
+        if (price.value === "" || !Number.isFinite(newPrice) || newPrice < 0 ||
+            stock.value === "" || !Number.isInteger(newStock) || newStock < 0) {
+          alert("يرجى إدخال سعر وكمية صحيحين.");
+          return;
+        }
+
+        save.disabled = true;
+        save.textContent = "جار الحفظ...";
+
+        try {
+          await api("/api/branch-products/" + p.id, {
+            method:"PUT",
+            body:JSON.stringify({
+              price:newPrice,
+              stock_quantity:newStock,
+              is_available:Number(available.value)
+            })
+          });
+
+          save.textContent = "تم الحفظ";
+          await loadProducts();
+        } catch(error) {
+          alert(error.message);
+          save.disabled = false;
+          save.textContent = "حفظ السعر والمخزون";
+        }
+      };
 
       const remove = document.createElement("button");
-      remove.textContent = "حذف";
-      remove.className = "delete";
-      remove.onclick = () => deleteProduct(p.id);
+      remove.className = "small delete";
+      remove.textContent = "إزالة من هذا الفرع";
 
-      item.append(title, details, edit, remove);
+      remove.onclick = async () => {
+        if (!confirm("هل تريد إزالة هذا المنتج من الفرع؟ لن يُحذف من الكتالوج المركزي.")) return;
+
+        try {
+          await api("/api/branch-products/" + p.id, {
+            method:"DELETE"
+          });
+          await loadProducts();
+        } catch(error) {
+          alert(error.message);
+        }
+      };
+
+      fields.append(price, stock);
+      item.append(title, category, fields, available, save, remove);
       box.appendChild(item);
     });
+
   } catch(error) {
     box.textContent = error.message;
   }
 }
 
 async function saveProduct() {
+  const message = document.getElementById("message");
+  const branchId = Number(document.getElementById("branchSelect").value);
+
   const data = {
     name:document.getElementById("name").value.trim(),
     price:Number(document.getElementById("price").value),
@@ -144,67 +281,65 @@ async function saveProduct() {
     description:document.getElementById("description").value.trim()
   };
 
-  if (!data.name || !data.category ||
+  const stockValue = document.getElementById("stock").value;
+  const stock = Number(stockValue);
+
+  if (!branchId || !data.name || !data.category ||
       document.getElementById("price").value === "" ||
-      !Number.isFinite(data.price) || data.price < 0) {
-    document.getElementById("message").textContent =
-      "يرجى إدخال اسم المنتج والسعر والقسم بشكل صحيح.";
+      !Number.isFinite(data.price) || data.price < 0 ||
+      stockValue === "" || !Number.isInteger(stock) || stock < 0) {
+    message.textContent = "يرجى إدخال اسم المنتج والقسم والسعر والكمية بشكل صحيح.";
     return;
   }
 
+  message.textContent = "جار إضافة المنتج...";
+
   try {
-    await api(
-      editingId ? "/api/products/" + editingId : "/api/products",
-      {
-        method: editingId ? "PUT" : "POST",
-        body: JSON.stringify(data)
-      }
-    );
+    // إنشاء المنتج في الكتالوج المركزي
+    const result = await api("/api/products", {
+      method:"POST",
+      body:JSON.stringify(data)
+    });
 
-    document.getElementById("message").textContent = "تم حفظ المنتج بنجاح";
-    resetForm();
-    loadProducts();
+    // ربط المنتج بالفرع المختار وتحديد سعره ومخزونه
+    await api("/api/branch-products", {
+      method:"POST",
+      body:JSON.stringify({
+        branch_id:branchId,
+        product_id:result.id,
+        price:data.price,
+        stock_quantity:stock,
+        is_available:1
+      })
+    });
+
+    message.textContent = "تمت إضافة المنتج وربطه بالفرع بنجاح.";
+    message.classList.add("success");
+
+    ["name","price","stock","category","image","description"].forEach(id => {
+      document.getElementById(id).value = "";
+    });
+
+    document.getElementById("stock").value = "0";
+    await loadProducts();
+
   } catch(error) {
-    document.getElementById("message").textContent = error.message;
+    message.classList.remove("success");
+    message.textContent = "حدث خطأ: " + error.message +
+      ". إذا أُنشئ المنتج ولم يكتمل ربطه، تحقق من المنتجات قبل إعادة المحاولة.";
   }
-}
-
-function editProduct(p) {
-  editingId = p.id;
-  document.getElementById("formTitle").textContent = "تعديل المنتج";
-  document.getElementById("name").value = p.name;
-  document.getElementById("price").value = p.price;
-  document.getElementById("category").value = p.category;
-  document.getElementById("image").value = p.image || "";
-  document.getElementById("description").value = p.description || "";
-  window.scrollTo({top:0,behavior:"smooth"});
-}
-
-async function deleteProduct(id) {
-  if (!confirm("هل تريد حذف هذا المنتج؟")) return;
-  try {
-    await api("/api/products/" + id, {method:"DELETE"});
-    loadProducts();
-  } catch(error) {
-    alert(error.message);
-  }
-}
-
-function resetForm() {
-  editingId = null;
-  document.getElementById("formTitle").textContent = "إضافة منتج جديد";
-  ["name","price","category","image","description"].forEach(id => {
-    document.getElementById(id).value = "";
-  });
 }
 
 async function logout() {
   try {
     await api("/api/logout", {method:"POST"});
   } catch(error) {}
+
   document.getElementById("dashboard").classList.add("hidden");
   document.getElementById("login").classList.remove("hidden");
+  document.getElementById("loginMessage").textContent = "";
 }
+
 </script>
 </body>
 </html>
