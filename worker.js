@@ -5,10 +5,7 @@ const SESSION_DURATION = 8 * 60 * 60;
 function json(data, status = 200, headers = {}) {
   return Response.json(data, {
     status,
-    headers: {
-      "Cache-Control": "no-store",
-      ...headers
-    }
+    headers: { "Cache-Control": "no-store", ...headers }
   });
 }
 
@@ -178,11 +175,7 @@ export default {
         }
       }
 
-      if (
-        method === "POST" ||
-        method === "PUT" ||
-        method === "DELETE"
-      ) {
+      if (["POST", "PUT", "DELETE"].includes(method)) {
         if (request.headers.get("Origin") !== url.origin) {
           return json({ error: "طلب غير مسموح" }, 403);
         }
