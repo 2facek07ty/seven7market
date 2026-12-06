@@ -5,10 +5,11 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Seven7Market | متجر Seven Market</title>
+
 <style>
 *{box-sizing:border-box}
 body{margin:0;font-family:Arial,sans-serif;background:#f7f8fa;color:#252525}
-header{background:#fff;padding:15px 5%;display:flex;align-items:center;justify-content:space-between;gap:12px;box-shadow:0 2px 10px #0000000c;position:sticky;top:0;z-index:10}
+header{background:white;padding:15px 5%;display:flex;align-items:center;justify-content:space-between;gap:12px;box-shadow:0 2px 10px #0000000c;position:sticky;top:0;z-index:10}
 .logo{font-size:23px;font-weight:bold;color:#d92735}
 .logo span{color:#25834a}
 .cart-button{background:#d92735;color:white;border:0;padding:11px 15px;border-radius:10px;font-size:15px;cursor:pointer}
@@ -26,8 +27,9 @@ h2{font-size:21px;margin:20px 0 15px}
 .category strong{font-size:13px}
 .products{display:grid;grid-template-columns:repeat(4,1fr);gap:15px;margin-bottom:30px}
 .product{background:white;border-radius:14px;padding:12px;box-shadow:0 2px 9px #00000009}
-.product-image{height:115px;border-radius:10px;background:#f1f4f1;display:flex;justify-content:center;align-items:center;font-size:48px;margin-bottom:10px;overflow:hidden}
-.product h3{font-size:15px;margin:8px 0}
+.product-image{height:115px;border-radius:10px;background:#f1f4f1;display:flex;justify-content:center;align-items:center;font-size:48px;margin-bottom:10px;overflow:hidden;cursor:pointer}
+.product-image img{width:100%;height:100%;object-fit:contain}
+.product h3{font-size:15px;margin:8px 0;cursor:pointer}
 .price{color:#25834a;font-weight:bold;margin:8px 0}
 .add-button{width:100%;padding:10px;border:0;border-radius:9px;background:#d92735;color:white;cursor:pointer;font-size:14px}
 .empty{grid-column:1/-1;text-align:center;padding:30px;background:white;border-radius:12px;color:#777}
@@ -38,15 +40,29 @@ h2{font-size:21px;margin:20px 0 15px}
 .total{font-size:19px;font-weight:bold;margin-top:18px;color:#25834a}
 .notice{background:#fff4df;color:#79551b;padding:13px;border-radius:10px;font-size:13px;line-height:1.6;margin:20px 0}
 footer{text-align:center;padding:25px;color:#777;background:white;margin-top:30px;font-size:13px}
+
+/* نافذة تفاصيل المنتج */
+.details-overlay{display:none;position:fixed;inset:0;background:#0009;z-index:100;align-items:center;justify-content:center;padding:18px}
+.details-overlay.show{display:flex}
+.details-box{background:white;width:100%;max-width:420px;border-radius:18px;padding:18px;position:relative;max-height:90vh;overflow:auto}
+.details-close{position:absolute;left:12px;top:10px;border:0;background:#eee;border-radius:50%;width:36px;height:36px;font-size:22px;cursor:pointer}
+.details-image{height:220px;background:#f1f4f1;border-radius:12px;display:flex;align-items:center;justify-content:center;overflow:hidden;font-size:70px;margin-bottom:15px}
+.details-image img{width:100%;height:100%;object-fit:contain}
+.details-box h2{margin:10px 0}
+.details-description{color:#666;line-height:1.8;white-space:pre-wrap;margin:12px 0}
+
 @media(max-width:700px){
 .categories{grid-template-columns:repeat(3,1fr);gap:8px}
 .products{grid-template-columns:repeat(2,1fr);gap:10px}
 .hero h1{font-size:22px}
 .hero-icon{font-size:45px}
 }
-@media(max-width:360px){.categories{grid-template-columns:repeat(2,1fr)}}
+@media(max-width:360px){
+.categories{grid-template-columns:repeat(2,1fr)}
+}
 </style>
 </head>
+
 <body>
 
 <header>
@@ -57,6 +73,7 @@ footer{text-align:center;padding:25px;color:#777;background:white;margin-top:30p
 </header>
 
 <main class="container">
+
 <section class="hero">
 <div>
 <h1>مرحبا بكم في Seven Market</h1>
@@ -71,39 +88,51 @@ placeholder="🔍 ابحث عن منتج..." oninput="renderProducts()">
 <h2>تسوق حسب الأقسام</h2>
 
 <section class="categories" id="categories">
+
 <div class="category active" onclick="filterCategory('all',this)">
 <span class="category-icon">🛍️</span><strong>جميع المنتجات</strong>
 </div>
+
 <div class="category" onclick="filterCategory('school',this)">
 <span class="category-icon">🎒</span><strong>الأدوات المدرسية</strong>
 </div>
+
 <div class="category" onclick="filterCategory('dairy',this)">
 <span class="category-icon">🥛</span><strong>حليب وألبان</strong>
 </div>
+
 <div class="category" onclick="filterCategory('drinks',this)">
 <span class="category-icon">🥤</span><strong>مشروبات</strong>
 </div>
+
 <div class="category" onclick="filterCategory('bakery',this)">
 <span class="category-icon">🥖</span><strong>مخبوزات</strong>
 </div>
+
 <div class="category" onclick="filterCategory('grocery',this)">
 <span class="category-icon">🛒</span><strong>مواد غذائية</strong>
 </div>
+
 <div class="category" onclick="filterCategory('sweets',this)">
 <span class="category-icon">🍫</span><strong>حلويات وشوكولاتة</strong>
 </div>
+
 <div class="category" onclick="filterCategory('cleaning',this)">
 <span class="category-icon">🧹</span><strong>مواد التنظيف</strong>
 </div>
+
 <div class="category" onclick="filterCategory('personal',this)">
 <span class="category-icon">🧴</span><strong>العناية الشخصية</strong>
 </div>
+
 <div class="category" onclick="filterCategory('canned',this)">
 <span class="category-icon">🥫</span><strong>المعلبات</strong>
 </div>
+
 <div class="category" onclick="filterCategory('birthday',this)">
 <span class="category-icon">🎂</span><strong>لوازم عيد الميلاد</strong>
 </div>
+
 </section>
 
 <section class="cart-panel" id="cartPanel">
@@ -117,162 +146,324 @@ placeholder="🔍 ابحث عن منتج..." oninput="renderProducts()">
 <section class="products" id="products"></section>
 
 <div class="notice">
-ملاحظة: المنتجات والأسعار ستظهر من قاعدة بيانات المتجر، وسنضيف المنتجات الحقيقية لاحقاً.
+ملاحظة: المنتجات والأسعار تظهر من قاعدة بيانات المتجر.
 </div>
+
 </main>
+
+<!-- نافذة تفاصيل المنتج -->
+<div class="details-overlay" id="detailsOverlay" onclick="closeProductDetails(event)">
+<div class="details-box" role="dialog" aria-modal="true" aria-labelledby="detailsName" onclick="event.stopPropagation()">
+
+<button class="details-close" onclick="closeProductDetails()" aria-label="إغلاق">×</button>
+
+<div class="details-image" id="detailsImage"></div>
+
+<h2 id="detailsName"></h2>
+
+<div class="price" id="detailsPrice"></div>
+
+<p class="details-description" id="detailsDescription"></p>
+
+<button class="add-button" id="detailsAddButton">أضف إلى السلة +</button>
+
+</div>
+</div>
 
 <footer>Seven7Market © 2026 — جميع الحقوق محفوظة</footer>
 
 <script>
+
 let products = [];
 let selectedCategory = "all";
 let cart = [];
 
 const icons = {
-dairy:"🥛", drinks:"🥤", bakery:"🥖", grocery:"🛒",
-school:"🎒", sweets:"🍫", cleaning:"🧹",
-personal:"🧴", canned:"🥫", birthday:"🎂"
+dairy:"🥛",
+drinks:"🥤",
+bakery:"🥖",
+grocery:"🛒",
+school:"🎒",
+sweets:"🍫",
+cleaning:"🧹",
+personal:"🧴",
+canned:"🥫",
+birthday:"🎂"
 };
 
 function escapeHTML(value){
 return String(value ?? "").replace(/[&<>"']/g, char => ({
-"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
+"&":"&amp;",
+"<":"&lt;",
+">":"&gt;",
+'"':"&quot;",
+"'":"&#39;"
 })[char]);
 }
 
 async function loadProducts(){
+
 const container = document.getElementById("products");
 container.innerHTML = '<div class="empty">جاري تحميل المنتجات...</div>';
 
 try{
+
 const response = await fetch("/api/products",{cache:"no-store"});
+
 if(!response.ok) throw new Error("API error");
 
 const data = await response.json();
+
 if(!Array.isArray(data)) throw new Error("Invalid data");
 
 products = data;
 renderProducts();
+
 }catch(error){
+
 container.innerHTML = '<div class="empty">تعذر تحميل المنتجات. حاول تحديث الصفحة.</div>';
+
 }
+
 }
 
 function filterCategory(category,element){
+
 selectedCategory = category;
+
 document.querySelectorAll(".category").forEach(item=>{
 item.classList.remove("active");
 });
+
 element.classList.add("active");
+
 renderProducts();
+
 }
 
 function renderProducts(){
+
 const search = document.getElementById("searchInput").value.trim().toLowerCase();
 const container = document.getElementById("products");
 
 const filtered = products.filter(product=>{
+
 const matchesCategory = selectedCategory === "all" || product.category === selectedCategory;
+
 const matchesSearch = String(product.name).toLowerCase().includes(search);
+
 return matchesCategory && matchesSearch;
+
 });
 
 container.innerHTML = "";
 
 if(filtered.length === 0){
+
 container.innerHTML = '<div class="empty">لا توجد منتجات حالياً ❤️</div>';
 return;
+
 }
 
 filtered.forEach(product=>{
+
 const id = Number(product.id);
 const price = Number(product.price) || 0;
 const name = escapeHTML(product.name);
 const icon = icons[product.category] || "🛍️";
+
 const image = product.image
-? `<img src="${escapeHTML(product.image)}" alt="${name}" style="width:100%;height:100%;object-fit:contain">`
+? `<img src="${escapeHTML(product.image)}" alt="${name}">`
 : icon;
 
 container.innerHTML += `
 <article class="product">
-<div class="product-image">${image}</div>
-<h3>${name}</h3>
+
+<div class="product-image"
+onclick="openProductDetails(${id})"
+role="button"
+tabindex="0"
+onkeydown="if(event.key==='Enter'||event.key===' ')openProductDetails(${id})">
+${image}
+</div>
+
+<h3 onclick="openProductDetails(${id})">${name}</h3>
+
 <div class="price">${price.toFixed(2)} درهم</div>
-<button class="add-button" onclick="addToCart(${id})">أضف إلى السلة +</button>
-</article>`;
+
+<button class="add-button" onclick="addToCart(${id})">
+أضف إلى السلة +
+</button>
+
+</article>
+`;
+
 });
+
+}
+
+/* فتح تفاصيل المنتج */
+function openProductDetails(id){
+
+const product = products.find(item=>Number(item.id)===Number(id));
+
+if(!product) return;
+
+const icon = icons[product.category] || "🛍️";
+
+const image = product.image
+? '<img src="' + escapeHTML(product.image) + '" alt="' + escapeHTML(product.name) + '">'
+: icon;
+
+document.getElementById("detailsImage").innerHTML = image;
+
+document.getElementById("detailsName").textContent = product.name || "";
+
+document.getElementById("detailsPrice").textContent =
+(Number(product.price)||0).toFixed(2) + " درهم";
+
+document.getElementById("detailsDescription").textContent =
+product.description || "لا توجد تفاصيل إضافية لهذا المنتج حالياً.";
+
+document.getElementById("detailsAddButton").onclick = ()=>{
+addToCart(Number(product.id));
+closeProductDetails();
+};
+
+document.getElementById("detailsOverlay").classList.add("show");
+
+}
+
+/* إغلاق تفاصيل المنتج */
+function closeProductDetails(event){
+
+if(event && event.target.id !== "detailsOverlay") return;
+
+document.getElementById("detailsOverlay").classList.remove("show");
+
 }
 
 function addToCart(id){
+
 const product = products.find(item=>Number(item.id)===id);
+
 if(!product) return;
 
 const item = cart.find(item=>Number(item.id)===id);
+
 if(item){
+
 item.quantity++;
+
 }else{
+
 cart.push({...product,quantity:1});
+
 }
+
 renderCart();
+
 }
 
 function changeQuantity(id,amount){
+
 const item = cart.find(item=>Number(item.id)===id);
+
 if(!item) return;
 
 item.quantity += amount;
+
 if(item.quantity<=0){
+
 cart = cart.filter(item=>Number(item.id)!==id);
+
 }
+
 renderCart();
+
 }
 
 function removeFromCart(id){
+
 cart = cart.filter(item=>Number(item.id)!==id);
+
 renderCart();
+
 }
 
 function renderCart(){
+
 const container = document.getElementById("cartItems");
+
 const count = cart.reduce((sum,item)=>sum+item.quantity,0);
+
 const total = cart.reduce((sum,item)=>sum+(Number(item.price)||0)*item.quantity,0);
 
 document.getElementById("cartCount").textContent = count;
+
 document.getElementById("cartTotal").textContent = total.toFixed(2);
+
 container.innerHTML = "";
 
 if(cart.length===0){
+
 container.innerHTML = "<p>السلة فارغة حالياً.</p>";
+
 return;
+
 }
 
 cart.forEach(item=>{
+
 const id = Number(item.id);
+
 container.innerHTML += `
+
 <div class="cart-item">
+
 <div>${escapeHTML(item.name)}</div>
+
 <div>${Number(item.price).toFixed(2)} درهم</div>
+
 <div class="quantity">
+
 <button onclick="changeQuantity(${id},-1)">−</button>
+
 <strong>${item.quantity}</strong>
+
 <button onclick="changeQuantity(${id},1)">+</button>
+
 </div>
+
 <button class="remove" onclick="removeFromCart(${id})">حذف</button>
-</div>`;
+
+</div>
+
+`;
+
 });
+
 }
 
 function toggleCart(){
+
 const panel = document.getElementById("cartPanel");
+
 panel.style.display = panel.style.display==="block" ? "none" : "block";
+
 renderCart();
+
 if(panel.style.display==="block"){
+
 panel.scrollIntoView({behavior:"smooth",block:"start"});
+
 }
+
 }
 
 renderCart();
 loadProducts();
+
 </script>
 
 </body>
