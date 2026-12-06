@@ -1,4 +1,3 @@
-
 const SESSION_COOKIE = "seven_admin_session";
 const SESSION_DURATION = 8 * 60 * 60;
 
@@ -115,6 +114,53 @@ function validBranchProduct(data) {
       [0, 1, true, false].includes(data.is_available));
 }
 
+function validOfferData(data) {
+  const isOffer = data.is_offer === 1 ||
+    data.is_offer === true ||
+    data.is_offer === "1";
+
+  const isNew = data.is_new_featured === 1 ||
+    data.is_new_featured === true ||
+    data.is_new_featured === "1";
+
+  let offerPrice = null;
+  let offerEndsAt = null;
+
+  if (isOffer) {
+    offerPrice = Number(data.offer_price);
+
+    if (
+      !Number.isFinite(offerPrice) ||
+      offerPrice <= 0 ||
+      offerPrice >= data.price
+    ) {
+      return { valid: false };
+    }
+
+    if (data.offer_ends_at) {
+      if (typeof data.offer_ends_at !== "string") {
+        return { valid: false };
+      }
+
+      const date = new Date(data.offer_ends_at);
+
+      if (Number.isNaN(date.getTime())) {
+        return { valid: false };
+      }
+
+      offerEndsAt = date.toISOString();
+    }
+  }
+
+  return {
+    valid: true,
+    is_offer: isOffer ? 1 : 0,
+    offer_price: isOffer ? offerPrice : null,
+    offer_ends_at: isOffer ? offerEndsAt : null,
+    is_new_featured: isNew ? 1 : 0
+  };
+}
+
 async function getDefaultBranch(db) {
   return db.prepare(
     "SELECT id, name FROM branches WHERE is_active = 1 ORDER BY id LIMIT 1"
@@ -187,7 +233,7 @@ export default {
         );
       }
 
-      // قائمة الفروع النشطة
+      // الفروع النشطة
       if (path === "/api/branches" && method === "GET") {
         try {
           const { results } = await env.DB.prepare(
@@ -200,7 +246,7 @@ export default {
         }
       }
 
-      // منتجات المتجر: إظهار المنتجات المتوفرة فقط
+      // منتجات المتجر
       if (path === "/api/products" && method === "GET") {
         try {
           const branchParam = url.searchParams.get("branch_id");
@@ -218,9 +264,14 @@ export default {
               p.category,
               p.image,
               p.description,
+              p.created_at,
               bp.stock_quantity,
               bp.is_available,
-              bp.branch_id
+              bp.branch_id,
+              bp.is_offer,
+              bp.offer_price,
+              bp.offer_ends_at,
+              bp.is_new_featured
             FROM products p
             INNER JOIN branch_products bp
               ON bp.product_id = p.id
@@ -242,8 +293,7 @@ export default {
         }
       }
 
-      // منتجات الفرع مع بيانات المنتج
-      // تبقى كل المنتجات ظاهرة هنا للإدارة حتى لو نفد المخزون
+      // منتجات الفرع للإدارة
       if (path === "/api/branch-products" && method === "GET") {
         try {
           const branchParam = url.searchParams.get("branch_id");
@@ -266,7 +316,11 @@ export default {
               p.description,
               bp.price,
               bp.stock_quantity,
-              bp.is_available
+              bp.is_available,
+              bp.is_offer,
+              bp.offer_price,
+              bp.offer_ends_at,
+              bp.is_new_featured
             FROM branch_products bp
             JOIN products p ON p.id = bp.product_id
             WHERE bp.branch_id = ?
@@ -290,7 +344,7 @@ export default {
         }
 
         try {
-          // إضافة منتج مركزي وربطه بالفرع الأول النشط
+          // إضافة منتج جديد
           if (path === "/api/products" && method === "POST") {
             const data = await request.json();
 
@@ -332,7 +386,7 @@ export default {
             }, 201);
           }
 
-          // تعديل بيانات المنتج وسعره في الفرع الافتراضي
+          // تعديل بيانات المنتج الأساسية
           const productMatch = path.match(/^\/api\/products\/(\d+)$/);
 
           if (productMatch && method === "PUT") {
@@ -380,7 +434,7 @@ export default {
             return json({ success: true });
           }
 
-          // حذف المنتج وروابطه بالفروع
+          // حذف منتج بالكامل
           if (productMatch && method === "DELETE") {
             const productId = Number(productMatch[1]);
 
@@ -395,7 +449,7 @@ export default {
             return json({ success: true });
           }
 
-          // إضافة المنتج إلى فرع أو تحديث سعره ومخزونه
+          // إضافة منتج إلى فرع أو تحديثه
           if (path === "/api/branch-products" && method === "POST") {
             const data = await request.json();
 
@@ -403,15 +457,37 @@ export default {
               return json({ error: "بيانات المنتج والفرع غير صحيحة" }, 400);
             }
 
+            const offer = validOfferData({
+              ...data,
+              price: data.price
+            });
+
+            if (!offer.valid) {
+              return json({ error: "بيانات العرض غير صحيحة" }, 400);
+            }
+
             const result = await env.DB.prepare(`
-              INSERT INTO branch_products
-                (branch_id, product_id, price, stock_quantity, is_available)
-              VALUES (?, ?, ?, ?, ?)
+              INSERT INTO branch_products (
+                branch_id,
+                product_id,
+                price,
+                stock_quantity,
+                is_available,
+                is_offer,
+                offer_price,
+                offer_ends_at,
+                is_new_featured
+              )
+              VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
               ON CONFLICT(branch_id, product_id)
               DO UPDATE SET
                 price = excluded.price,
                 stock_quantity = excluded.stock_quantity,
-                is_available = excluded.is_available
+                is_available = excluded.is_available,
+                is_offer = excluded.is_offer,
+                offer_price = excluded.offer_price,
+                offer_ends_at = excluded.offer_ends_at,
+                is_new_featured = excluded.is_new_featured
             `).bind(
               Number(data.branch_id),
               Number(data.product_id),
@@ -419,13 +495,17 @@ export default {
               Number(data.stock_quantity),
               data.is_available === undefined
                 ? 1
-                : Number(Boolean(data.is_available))
+                : Number(Boolean(data.is_available)),
+              offer.is_offer,
+              offer.offer_price,
+              offer.offer_ends_at,
+              offer.is_new_featured
             ).run();
 
             return json({ success: true, changes: result.meta.changes });
           }
 
-          // تعديل سعر ومخزون رابط منتج بفرع
+          // تعديل السعر والمخزون والعروض
           const branchProductMatch = path.match(
             /^\/api\/branch-products\/(\d+)$/
           );
@@ -445,16 +525,39 @@ export default {
               return json({ error: "بيانات السعر أو المخزون غير صحيحة" }, 400);
             }
 
-            await env.DB.prepare(`
+            const offer = validOfferData(data);
+
+            if (!offer.valid) {
+              return json({
+                error: "تحقق من سعر العرض وتاريخ انتهائه"
+              }, 400);
+            }
+
+            const result = await env.DB.prepare(`
               UPDATE branch_products
-              SET price = ?, stock_quantity = ?, is_available = ?
+              SET
+                price = ?,
+                stock_quantity = ?,
+                is_available = ?,
+                is_offer = ?,
+                offer_price = ?,
+                offer_ends_at = ?,
+                is_new_featured = ?
               WHERE id = ?
             `).bind(
               data.price,
               Number(data.stock_quantity),
               Number(Boolean(data.is_available)),
+              offer.is_offer,
+              offer.offer_price,
+              offer.offer_ends_at,
+              offer.is_new_featured,
               Number(branchProductMatch[1])
             ).run();
+
+            if (!result.meta.changes) {
+              return json({ error: "المنتج غير موجود في هذا الفرع" }, 404);
+            }
 
             return json({ success: true });
           }
@@ -469,8 +572,10 @@ export default {
           }
 
           return json({ error: "المسار غير موجود" }, 404);
-        } catch {
-          return json({ error: "حدث خطأ أثناء تنفيذ العملية" }, 500);
+        } catch (error) {
+          return json({
+            error: "حدث خطأ أثناء تنفيذ العملية"
+          }, 500);
         }
       }
 
