@@ -38,12 +38,18 @@ button.small{width:auto;padding:10px 14px;font-size:14px;min-height:42px}
 .available{background:#e4f7eb;color:#137333}
 .out{background:#fff0d8;color:#9a5700}
 .stopped{background:#ffe3e6;color:#b00020}
+.offer-badge{background:#ffe3e6;color:#b00020}
+.new-badge{background:#e5f0ff;color:#1456a0}
 .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:9px;margin-bottom:15px}
 .stat{background:#f8f8f8;border-radius:10px;text-align:center;padding:12px 5px}
 .stat strong{display:block;font-size:23px;margin-bottom:5px}
 .stat span{font-size:12px;color:#666}
 .product-actions{display:flex;gap:8px;flex-wrap:wrap}
 .product-actions button{flex:1}
+.check-row{display:flex;align-items:center;gap:9px;padding:8px 0;font-size:14px}
+.check-row input{width:21px;height:21px;margin:0;flex-shrink:0;accent-color:#c90024}
+.offer-panel{background:#fff8f8;border:1px solid #f3d5d9;padding:12px;border-radius:10px;margin:10px 0}
+.offer-panel h3{margin:0 0 7px;font-size:16px}
 @media(max-width:550px){
  main{margin:10px auto;padding:9px}
  .card{padding:14px}
@@ -129,7 +135,8 @@ button.small{width:auto;padding:10px 14px;font-size:14px;min-height:42px}
 </div>
 
 <div class="card">
-<h2>منتجات الفرع والمخزون</h2>
+<h2>منتجات الفرع والمخزون والعروض</h2>
+<div class="status">يمكنك تعديل السعر والمخزون، وتفعيل العروض، واختيار المنتجات التي تظهر في «وصل حديثاً».</div>
 <input id="productSearch" placeholder="ابحث عن منتج..." oninput="filterProducts()">
 <div id="products">جار تحميل المنتجات...</div>
 </div>
@@ -334,6 +341,25 @@ function filterProducts() {
   renderProducts(filtered);
 }
 
+function dateToLocalInput(value) {
+  if (!value) return "";
+
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "";
+
+  const local = new Date(date.getTime() - date.getTimezoneOffset() * 60000);
+  return local.toISOString().slice(0, 16);
+}
+
+function localInputToISO(value) {
+  if (!value) return null;
+
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return null;
+
+  return date.toISOString();
+}
+
 function renderProducts(products) {
   const box = document.getElementById("products");
   box.innerHTML = "";
@@ -370,10 +396,25 @@ function renderProducts(products) {
     badge.textContent = status.text;
 
     titleBox.append(title, badge);
+
+    if (Number(p.is_offer) === 1) {
+      const offerBadge = document.createElement("span");
+      offerBadge.className = "badge offer-badge";
+      offerBadge.textContent = "عرض خاص";
+      titleBox.appendChild(offerBadge);
+    }
+
+    if (Number(p.is_new_featured) === 1) {
+      const newBadge = document.createElement("span");
+      newBadge.className = "badge new-badge";
+      newBadge.textContent = "وصل حديثاً";
+      titleBox.appendChild(newBadge);
+    }
+
     top.appendChild(titleBox);
 
     const category = document.createElement("p");
-    category.textContent = "القسم: " + p.category;
+    category.textContent = "القسم: " + (p.category || "بدون قسم");
 
     const fields = document.createElement("div");
     fields.className = "fields";
@@ -383,7 +424,7 @@ function renderProducts(products) {
     price.min = "0";
     price.step = "0.01";
     price.value = p.price;
-    price.placeholder = "السعر بالدرهم";
+    price.placeholder = "السعر الأصلي بالدرهم";
 
     const stock = document.createElement("input");
     stock.type = "number";
@@ -405,13 +446,72 @@ function renderProducts(products) {
     available.append(yes, no);
     available.value = String(p.is_available);
 
+    fields.append(price, stock);
+
+    const offerPanel = document.createElement("div");
+    offerPanel.className = "offer-panel";
+
+    const offerTitle = document.createElement("h3");
+    offerTitle.textContent = "العرض الخاص";
+
+    const offerToggleLabel = document.createElement("label");
+    offerToggleLabel.className = "check-row";
+
+    const offerToggle = document.createElement("input");
+    offerToggle.type = "checkbox";
+    offerToggle.checked = Number(p.is_offer) === 1;
+
+    const offerToggleText = document.createElement("span");
+    offerToggleText.textContent = "تفعيل العرض لهذا المنتج";
+
+    offerToggleLabel.append(offerToggle, offerToggleText);
+
+    const offerPrice = document.createElement("input");
+    offerPrice.type = "number";
+    offerPrice.min = "0";
+    offerPrice.step = "0.01";
+    offerPrice.placeholder = "ثمن العرض بالدرهم";
+    offerPrice.value = p.offer_price ?? "";
+
+    const offerEnd = document.createElement("input");
+    offerEnd.type = "datetime-local";
+    offerEnd.value = dateToLocalInput(p.offer_ends_at);
+    offerEnd.setAttribute("aria-label", "تاريخ انتهاء العرض");
+
+    const offerHint = document.createElement("div");
+    offerHint.className = "status";
+    offerHint.textContent = "يجب أن يكون ثمن العرض أقل من السعر الأصلي، مع تحديد تاريخ الانتهاء.";
+
+    offerPanel.append(
+      offerTitle,
+      offerToggleLabel,
+      offerPrice,
+      offerEnd,
+      offerHint
+    );
+
+    const newLabel = document.createElement("label");
+    newLabel.className = "check-row";
+
+    const newToggle = document.createElement("input");
+    newToggle.type = "checkbox";
+    newToggle.checked = Number(p.is_new_featured) === 1;
+
+    const newText = document.createElement("span");
+    newText.textContent = "إظهار هذا المنتج في قسم وصل حديثاً";
+
+    newLabel.append(newToggle, newText);
+
     const save = document.createElement("button");
     save.className = "small";
-    save.textContent = "حفظ السعر والمخزون";
+    save.textContent = "حفظ التعديلات";
 
     save.onclick = async () => {
       const newPrice = Number(price.value);
       const newStock = Number(stock.value);
+      const isOffer = offerToggle.checked;
+      const specialPrice = offerPrice.value === "" ? null : Number(offerPrice.value);
+      const offerEndISO = localInputToISO(offerEnd.value);
 
       if (
         price.value === "" ||
@@ -425,6 +525,28 @@ function renderProducts(products) {
         return;
       }
 
+      if (isOffer) {
+        if (
+          specialPrice === null ||
+          !Number.isFinite(specialPrice) ||
+          specialPrice < 0 ||
+          specialPrice >= newPrice
+        ) {
+          alert("ثمن العرض يجب أن يكون صحيحاً وأقل من السعر الأصلي.");
+          return;
+        }
+
+        if (!offerEnd.value || !offerEndISO) {
+          alert("يرجى تحديد تاريخ ووقت انتهاء العرض.");
+          return;
+        }
+
+        if (new Date(offerEndISO).getTime() <= Date.now()) {
+          alert("تاريخ انتهاء العرض يجب أن يكون في المستقبل.");
+          return;
+        }
+      }
+
       save.disabled = true;
       save.textContent = "جار الحفظ...";
 
@@ -434,7 +556,11 @@ function renderProducts(products) {
           body:JSON.stringify({
             price:newPrice,
             stock_quantity:newStock,
-            is_available:Number(available.value)
+            is_available:Number(available.value),
+            is_offer:isOffer ? 1 : 0,
+            offer_price:isOffer ? specialPrice : null,
+            offer_ends_at:isOffer ? offerEndISO : null,
+            is_new_featured:newToggle.checked ? 1 : 0
           })
         });
 
@@ -443,7 +569,7 @@ function renderProducts(products) {
       } catch(error) {
         alert(error.message);
         save.disabled = false;
-        save.textContent = "حفظ السعر والمخزون";
+        save.textContent = "حفظ التعديلات";
       }
     };
 
@@ -464,13 +590,20 @@ function renderProducts(products) {
       }
     };
 
-    fields.append(price, stock);
-
     const actions = document.createElement("div");
     actions.className = "product-actions";
     actions.append(save, remove);
 
-    item.append(top, category, fields, available, actions);
+    item.append(
+      top,
+      category,
+      fields,
+      available,
+      offerPanel,
+      newLabel,
+      actions
+    );
+
     box.appendChild(item);
   });
 }
@@ -542,7 +675,11 @@ async function saveProduct() {
         product_id:result.id,
         price:data.price,
         stock_quantity:stock,
-        is_available:1
+        is_available:1,
+        is_offer:0,
+        offer_price:null,
+        offer_ends_at:null,
+        is_new_featured:0
       })
     });
 
