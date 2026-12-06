@@ -26,6 +26,7 @@ button.small{width:auto;padding:9px 15px;font-size:14px}
 #message,#loginMessage{padding:10px;color:#c90024}
 .success{color:green!important}
 .status{font-size:13px;color:#666}
+#imagePreview{display:none;max-width:180px;max-height:180px;object-fit:contain;border-radius:10px;margin:10px 0}
 @media(max-width:550px){.fields{grid-template-columns:1fr}}
 </style>
 </head>
@@ -57,15 +58,28 @@ button.small{width:auto;padding:9px 15px;font-size:14px}
 
 <div class="card">
 <h2>إضافة منتج جديد</h2>
+
 <input id="name" placeholder="اسم المنتج">
+
 <div class="fields">
 <input id="price" type="number" min="0" step="0.01" placeholder="السعر بالدرهم">
 <input id="stock" type="number" min="0" step="1" placeholder="الكمية في المخزون" value="0">
 </div>
+
 <input id="category" placeholder="القسم (مثال: drinks)">
-<input id="image" placeholder="رابط صورة المنتج (اختياري)">
+
+<label for="imageFile">اختيار صورة من الهاتف:</label>
+<input id="imageFile" type="file" accept="image/jpeg,image/png,image/webp">
+
+<img id="imagePreview" alt="معاينة صورة المنتج">
+
+<div class="status">الصيغ المدعومة: JPG وPNG وWebP. الحد الأقصى 5 ميغابايت.</div>
+
+<input id="image" placeholder="أو ضع رابط صورة المنتج يدوياً">
+
 <input id="description" placeholder="وصف المنتج (اختياري)">
-<button onclick="saveProduct()">إضافة المنتج إلى الفرع</button>
+
+<button id="saveProductButton" onclick="saveProduct()">إضافة المنتج إلى الفرع</button>
 <div id="message"></div>
 </div>
 
@@ -80,7 +94,72 @@ button.small{width:auto;padding:9px 15px;font-size:14px}
 </main>
 
 <script>
+const CLOUDINARY_CLOUD_NAME = "tkivtsht";
+const CLOUDINARY_UPLOAD_PRESET = "sevenmarket";
+
 let branches = [];
+let previewUrl = null;
+
+const imageFileInput = document.getElementById("imageFile");
+const imagePreview = document.getElementById("imagePreview");
+
+imageFileInput.addEventListener("change", () => {
+  const file = imageFileInput.files[0];
+
+  if (previewUrl) {
+    URL.revokeObjectURL(previewUrl);
+    previewUrl = null;
+  }
+
+  imagePreview.style.display = "none";
+
+  if (!file) return;
+
+  const allowedTypes = ["image/jpeg", "image/png", "image/webp"];
+
+  if (!allowedTypes.includes(file.type)) {
+    alert("اختر صورة بصيغة JPG أو PNG أو WebP.");
+    imageFileInput.value = "";
+    return;
+  }
+
+  if (file.size > 5 * 1024 * 1024) {
+    alert("حجم الصورة يجب ألا يتجاوز 5 ميغابايت.");
+    imageFileInput.value = "";
+    return;
+  }
+
+  previewUrl = URL.createObjectURL(file);
+  imagePreview.src = previewUrl;
+  imagePreview.style.display = "block";
+});
+
+async function uploadImage(file) {
+  const formData = new FormData();
+
+  formData.append("file", file);
+  formData.append("upload_preset", CLOUDINARY_UPLOAD_PRESET);
+
+  const response = await fetch(
+    "https://api.cloudinary.com/v1_1/" +
+    CLOUDINARY_CLOUD_NAME +
+    "/image/upload",
+    {
+      method: "POST",
+      body: formData
+    }
+  );
+
+  const result = await response.json();
+
+  if (!response.ok || !result.secure_url) {
+    throw new Error(
+      result.error?.message || "تعذر رفع الصورة إلى Cloudinary"
+    );
+  }
+
+  return result.secure_url;
+}
 
 async function api(url, options = {}) {
   const response = await fetch(url, {
@@ -195,6 +274,7 @@ async function loadProducts() {
       stock.placeholder = "الكمية";
 
       const available = document.createElement("select");
+
       const yes = document.createElement("option");
       yes.value = "1";
       yes.textContent = "متوفر للبيع";
@@ -271,6 +351,7 @@ async function loadProducts() {
 
 async function saveProduct() {
   const message = document.getElementById("message");
+  const saveButton = document.getElementById("saveProductButton");
   const branchId = Number(document.getElementById("branchSelect").value);
 
   const data = {
@@ -283,6 +364,7 @@ async function saveProduct() {
 
   const stockValue = document.getElementById("stock").value;
   const stock = Number(stockValue);
+  const selectedFile = imageFileInput.files[0];
 
   if (!branchId || !data.name || !data.category ||
       document.getElementById("price").value === "" ||
@@ -292,16 +374,33 @@ async function saveProduct() {
     return;
   }
 
-  message.textContent = "جار إضافة المنتج...";
+  if (selectedFile) {
+    const allowedTypes = ["image/jpeg", "image/png", "image/webp"];
+
+    if (!allowedTypes.includes(selectedFile.type) ||
+        selectedFile.size > 5 * 1024 * 1024) {
+      message.textContent = "الصورة غير صالحة أو حجمها أكبر من 5 ميغابايت.";
+      return;
+    }
+  }
+
+  saveButton.disabled = true;
 
   try {
-    // إنشاء المنتج في الكتالوج المركزي
+    if (selectedFile) {
+      message.textContent = "جار رفع الصورة إلى Cloudinary...";
+
+      data.image = await uploadImage(selectedFile);
+      document.getElementById("image").value = data.image;
+    }
+
+    message.textContent = "جار إضافة المنتج...";
+
     const result = await api("/api/products", {
       method:"POST",
       body:JSON.stringify(data)
     });
 
-    // ربط المنتج بالفرع المختار وتحديد سعره ومخزونه
     await api("/api/branch-products", {
       method:"POST",
       body:JSON.stringify({
@@ -313,12 +412,20 @@ async function saveProduct() {
       })
     });
 
-    message.textContent = "تمت إضافة المنتج وربطه بالفرع بنجاح.";
+    message.textContent = "تمت إضافة المنتج وصورته بنجاح.";
     message.classList.add("success");
 
     ["name","price","stock","category","image","description"].forEach(id => {
       document.getElementById(id).value = "";
     });
+
+    imageFileInput.value = "";
+    imagePreview.style.display = "none";
+
+    if (previewUrl) {
+      URL.revokeObjectURL(previewUrl);
+      previewUrl = null;
+    }
 
     document.getElementById("stock").value = "0";
     await loadProducts();
@@ -326,7 +433,9 @@ async function saveProduct() {
   } catch(error) {
     message.classList.remove("success");
     message.textContent = "حدث خطأ: " + error.message +
-      ". إذا أُنشئ المنتج ولم يكتمل ربطه، تحقق من المنتجات قبل إعادة المحاولة.";
+      ". تحقق من المنتجات قبل إعادة المحاولة.";
+  } finally {
+    saveButton.disabled = false;
   }
 }
 
@@ -339,7 +448,6 @@ async function logout() {
   document.getElementById("login").classList.remove("hidden");
   document.getElementById("loginMessage").textContent = "";
 }
-
 </script>
 </body>
 </html>
