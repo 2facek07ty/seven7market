@@ -334,6 +334,43 @@ export default {
         }
       }
 
+      // عرض الطلبات في لوحة الإدارة فقط
+      if (path === "/api/orders" && method === "GET") {
+        if (!(await verifySession(request, env.ADMIN_PASSWORD))) {
+          return json({ error: "يجب تسجيل الدخول أولاً" }, 401);
+        }
+
+        try {
+          const branch = await getDefaultBranch(env.DB);
+
+          if (!branch) {
+            return json({ error: "لا يوجد فرع نشط" }, 404);
+          }
+
+          const { results } = await env.DB.prepare(`
+            SELECT *
+            FROM orders
+            WHERE branch_id = ?
+            ORDER BY id DESC
+            LIMIT 100
+          `).bind(branch.id).all();
+
+          for (const order of results) {
+            const items = await env.DB.prepare(`
+              SELECT product_name, unit_price, quantity, line_total
+              FROM order_items
+              WHERE order_id = ?
+            `).bind(order.id).all();
+
+            order.items = items.results;
+          }
+
+          return json(results);
+        } catch {
+          return json({ error: "تعذر تحميل الطلبات" }, 500);
+        }
+      }
+
       // استقبال طلبات الزبائن دون تسجيل دخول الإدارة
       if (path === "/api/orders" && method === "POST") {
         if (request.headers.get("Origin") !== url.origin) {
@@ -385,7 +422,6 @@ export default {
             return json({ error: "لا يوجد فرع متاح حالياً" }, 400);
           }
 
-          // دمج المنتجات المكررة والتحقق من الكميات
           const quantities = new Map();
 
           for (const item of data.items) {
@@ -412,7 +448,6 @@ export default {
             }
           }
 
-          // قراءة الأسعار والمخزون من قاعدة البيانات
           const orderItems = [];
           let subtotal = 0;
 
@@ -482,14 +517,12 @@ export default {
             });
           }
 
-          // رقم خاص بالطلب
           const orderNumber =
             "SM-" +
             Date.now() +
             "-" +
             crypto.randomUUID().slice(0, 6).toUpperCase();
 
-          // رسوم التوصيل مؤقتاً صفر
           const deliveryFee = 0;
           const total = Math.round(
             (subtotal + deliveryFee) * 100
@@ -524,7 +557,6 @@ export default {
 
           createdOrderId = orderResult.meta.last_row_id;
 
-          // خصم المخزون وحفظ تفاصيل الطلب في عملية مجمعة
           const statements = [];
 
           for (const item of orderItems) {
@@ -568,7 +600,6 @@ export default {
 
           const results = await env.DB.batch(statements);
 
-          // التأكد من نجاح خصم جميع الكميات
           const successfulUpdates = [];
 
           for (let i = 0; i < orderItems.length; i++) {
@@ -612,10 +643,13 @@ export default {
             status: "new"
           }, 201);
 
-        } catch (error) {
-          // تنظيف الطلب إذا فشلت عملية حفظ التفاصيل
+        } catch {
           if (createdOrderId !== null) {
             try {
+              await env.DB.prepare(
+                "DELETE FROM order_items WHERE order_id = ?"
+              ).bind(createdOrderId).run();
+
               await env.DB.prepare(
                 "DELETE FROM orders WHERE id = ?"
               ).bind(createdOrderId).run();
@@ -641,6 +675,48 @@ export default {
         }
 
         try {
+          // تحديث حالة الطلب
+          const orderStatusMatch = path.match(
+            /^\/api\/orders\/(\d+)\/status$/
+          );
+
+          if (orderStatusMatch && method === "PUT") {
+            const data = await request.json();
+
+            const allowedStatuses = [
+              "new",
+              "preparing",
+              "out_for_delivery",
+              "completed"
+            ];
+
+            if (!data || !allowedStatuses.includes(data.status)) {
+              return json({ error: "حالة الطلب غير صحيحة" }, 400);
+            }
+
+            const branch = await getDefaultBranch(env.DB);
+
+            if (!branch) {
+              return json({ error: "لا يوجد فرع نشط" }, 404);
+            }
+
+            const result = await env.DB.prepare(`
+              UPDATE orders
+              SET status = ?
+              WHERE id = ? AND branch_id = ?
+            `).bind(
+              data.status,
+              Number(orderStatusMatch[1]),
+              branch.id
+            ).run();
+
+            if (!result.meta.changes) {
+              return json({ error: "الطلب غير موجود" }, 404);
+            }
+
+            return json({ success: true });
+          }
+
           // إضافة منتج جديد
           if (path === "/api/products" && method === "POST") {
             const data = await request.json();
@@ -731,9 +807,22 @@ export default {
             return json({ success: true });
           }
 
-          // حذف منتج بالكامل
+          // حذف منتج بالكامل مع حماية الطلبات السابقة
           if (productMatch && method === "DELETE") {
             const productId = Number(productMatch[1]);
+
+            const usedInOrders = await env.DB.prepare(`
+              SELECT id
+              FROM order_items
+              WHERE product_id = ?
+              LIMIT 1
+            `).bind(productId).first();
+
+            if (usedInOrders) {
+              return json({
+                error: "لا يمكن حذف منتج مرتبط بطلب سابق. يمكنك إخفاؤه من الفرع بدلاً من حذفه."
+              }, 409);
+            }
 
             await env.DB.prepare(
               "DELETE FROM branch_products WHERE product_id = ?"
@@ -869,7 +958,7 @@ export default {
           }
 
           return json({ error: "المسار غير موجود" }, 404);
-        } catch (error) {
+        } catch {
           return json({
             error: "حدث خطأ أثناء تنفيذ العملية"
           }, 500);
