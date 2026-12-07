@@ -12,27 +12,22 @@
 html,body{margin:0;padding:0;width:100%;max-width:100%;overflow-x:hidden}
 body{font-family:Arial,sans-serif;background:#f7f8fa;color:#252525}
 body.drawer-open{overflow:hidden}
-button,input{font-family:inherit;max-width:100%}
+button,input,select,textarea{font-family:inherit;max-width:100%}
 button:disabled{opacity:.5;cursor:not-allowed}
-
 header{width:100%;background:white;padding:14px 5%;display:flex;align-items:center;justify-content:space-between;gap:12px;box-shadow:0 2px 10px #0000000c;position:sticky;top:0;z-index:20}
 .logo{font-size:23px;font-weight:bold;color:#d92735}
 .logo span{color:#25834a}
 .cart-button{background:#d92735;color:white;border:0;padding:11px 15px;border-radius:10px;font-size:15px;cursor:pointer;white-space:nowrap}
-
 .container{width:92%;max-width:1200px;margin:0 auto}
 .hero{width:100%;margin:22px 0;background:linear-gradient(110deg,#176b3b,#2e9b59);color:white;border-radius:18px;padding:30px 22px;min-height:160px;display:flex;align-items:center;justify-content:space-between;gap:15px}
 .hero h1{margin:0 0 10px;font-size:27px}
 .hero p{margin:0;line-height:1.7}
 .hero-icon{font-size:65px;flex-shrink:0}
-
 .search{display:block;width:100%;max-width:100%;padding:15px;border:1px solid #ddd;border-radius:12px;font-size:16px;outline:none;margin:5px 0 22px;background:white}
-
 h2{font-size:20px;margin:22px 0 14px}
 .section-heading{display:flex;align-items:center;justify-content:space-between;gap:10px;min-width:0}
 .section-heading h2{margin:22px 0 14px}
 .section-heading span{font-size:12px;color:#888}
-
 .layout{display:grid;grid-template-columns:190px minmax(0,1fr);gap:22px;align-items:start;width:100%;min-width:0}
 .layout>section{min-width:0}
 .sidebar{min-width:0;background:white;border-radius:14px;padding:13px;position:sticky;top:85px;box-shadow:0 2px 8px #00000008}
@@ -41,7 +36,6 @@ h2{font-size:20px;margin:22px 0 14px}
 .category{background:white;border:1px solid transparent;border-radius:9px;padding:11px 9px;text-align:right;cursor:pointer;font-size:13px;color:#444}
 .category.active{border-color:#d92735;background:#fff5f5;color:#d92735;font-weight:bold}
 .category-icon{display:inline-block;margin-left:8px;font-size:18px;vertical-align:middle}
-
 .products{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin-bottom:30px;width:100%;min-width:0}
 .product{background:white;border-radius:14px;padding:11px;box-shadow:0 2px 9px #00000009;min-width:0;overflow:hidden}
 .product-image{height:120px;width:100%;max-width:100%;border-radius:10px;background:#f1f4f1;display:flex;justify-content:center;align-items:center;font-size:45px;margin-bottom:10px;overflow:hidden;cursor:pointer}
@@ -50,7 +44,6 @@ h2{font-size:20px;margin:22px 0 14px}
 .price{color:#25834a;font-weight:bold;margin:8px 0;font-size:14px;overflow-wrap:anywhere}
 .add-button{width:100%;max-width:100%;padding:10px;border:0;border-radius:9px;background:#d92735;color:white;cursor:pointer;font-size:14px}
 .empty{grid-column:1/-1;text-align:center;padding:25px;background:white;border-radius:12px;color:#777;min-width:0}
-
 .new-section,.offers-section{margin:15px 0 25px;min-width:0}
 .new-section .products,.offers-section .products{grid-template-columns:repeat(4,minmax(0,1fr))}
 .tag{display:inline-block;font-size:11px;background:#e8f5ec;color:#25834a;padding:5px 8px;border-radius:20px;margin-bottom:5px}
@@ -369,7 +362,6 @@ function productCard(product) {
 
   return `
   <article class="product">
-
     <div class="product-image" onclick="openProductDetails(${id})">
       ${getImage(product)}
     </div>
@@ -394,7 +386,6 @@ function productCard(product) {
     ${available
       ? `<button class="add-button" onclick="addToCart(${id})">أضف إلى السلة +</button>`
       : '<button class="add-button" disabled>غير متوفر حالياً</button>'}
-
   </article>`;
 }
 
@@ -420,7 +411,6 @@ async function loadProducts() {
     products = data;
 
     syncCartWithProducts();
-
     renderProducts();
     renderRecentProducts();
     renderOffers();
@@ -736,7 +726,6 @@ function renderCart() {
 
     return `
     <div class="cart-item">
-
       <div>
         <div class="cart-item-name">
           ${escapeHTML(item.name)}
@@ -751,9 +740,7 @@ function renderCart() {
 
         <div class="quantity">
           <button onclick="changeQuantity(${id},-1)">−</button>
-
           <strong>${item.quantity}</strong>
-
           <button
             onclick="changeQuantity(${id},1)"
             ${cannotIncrease ? "disabled" : ""}>
@@ -765,7 +752,6 @@ function renderCart() {
       <button class="remove" onclick="removeFromCart(${id})">
         حذف ✕
       </button>
-
     </div>`;
   }).join("");
 }
@@ -790,16 +776,162 @@ function closeCart() {
   document.body.classList.remove("drawer-open");
 }
 
+/* نموذج إتمام وإرسال الطلب */
 function checkoutMessage() {
-  alert(
-    "مرحلة إرسال الطلب ستُفعّل في التحديث القادم. سلتك محفوظة حالياً."
-  );
+  if (!cart.length) {
+    alert("السلة فارغة. أضف المنتجات أولاً.");
+    return;
+  }
+
+  const unavailable = cart.some(item => {
+    const current = products.find(
+      product => Number(product.id) === Number(item.id)
+    );
+    return !current || !isAvailable(current);
+  });
+
+  if (unavailable) {
+    alert("يوجد منتج غير متوفر في السلة. راجع السلة أولاً.");
+    return;
+  }
+
+  closeCart();
+
+  const previousModal = document.getElementById("checkoutModal");
+  if (previousModal) previousModal.remove();
+
+  const modal = document.createElement("div");
+  modal.id = "checkoutModal";
+  modal.style.cssText = "position:fixed;inset:0;background:#0009;z-index:300;display:flex;align-items:center;justify-content:center;padding:12px;overflow:auto;";
+
+  modal.innerHTML = `
+    <div style="background:white;width:100%;max-width:440px;max-height:95vh;overflow:auto;border-radius:16px;padding:20px;font-family:Arial,sans-serif">
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <h2 style="margin:0 0 15px">إتمام الطلب 🛍️</h2>
+        <button type="button" id="closeCheckout" style="border:0;background:#eee;border-radius:50%;width:35px;height:35px;font-size:22px">×</button>
+      </div>
+
+      <form id="checkoutForm">
+        <label>الاسم الكامل</label>
+        <input name="customer_name" required minlength="2" maxlength="100" autocomplete="name" placeholder="أدخل اسمك" style="width:100%;padding:13px;margin:7px 0 14px;border:1px solid #ddd;border-radius:9px;font-size:15px">
+
+        <label>رقم الهاتف</label>
+        <input name="phone" type="tel" required minlength="6" maxlength="30" autocomplete="tel" placeholder="06XXXXXXXX" style="width:100%;padding:13px;margin:7px 0 14px;border:1px solid #ddd;border-radius:9px;font-size:15px">
+
+        <label>طريقة استلام الطلب</label>
+        <select name="delivery_method" id="deliveryMethod" style="width:100%;padding:13px;margin:7px 0 14px;border:1px solid #ddd;border-radius:9px;font-size:15px">
+          <option value="delivery">التوصيل إلى العنوان</option>
+          <option value="pickup">الاستلام من المتجر</option>
+        </select>
+
+        <div id="addressField">
+          <label>عنوان التوصيل</label>
+          <textarea name="address" id="deliveryAddress" required minlength="5" maxlength="300" autocomplete="street-address" placeholder="المدينة، الحي، الشارع، رقم المنزل..." style="width:100%;padding:13px;margin:7px 0 14px;border:1px solid #ddd;border-radius:9px;font-size:15px;min-height:85px"></textarea>
+        </div>
+
+        <label>ملاحظات إضافية (اختياري)</label>
+        <textarea name="notes" maxlength="500" placeholder="أي ملاحظة حول الطلب..." style="width:100%;padding:13px;margin:7px 0 14px;border:1px solid #ddd;border-radius:9px;font-size:15px;min-height:65px"></textarea>
+
+        <div style="background:#f7f8fa;padding:12px;border-radius:9px;margin:5px 0 15px">
+          <div>عدد المنتجات: ${cart.reduce((sum, item) => sum + item.quantity, 0)}</div>
+          <strong style="color:#25834a">المجموع التقريبي: ${cart.reduce((sum, item) => sum + getProductPrice(item) * item.quantity, 0).toFixed(2)} درهم</strong>
+          <div style="font-size:12px;color:#777;margin-top:5px">سيتم تأكيد المجموع النهائي بعد مراجعة الطلب.</div>
+        </div>
+
+        <div id="checkoutError" role="alert" style="color:#c90024;font-size:13px;margin-bottom:10px"></div>
+        <button type="submit" id="submitOrder" style="width:100%;padding:14px;background:#25834a;color:white;border:0;border-radius:10px;font-size:16px">تأكيد وإرسال الطلب</button>
+      </form>
+    </div>
+  `;
+
+  document.body.appendChild(modal);
+
+  const form = document.getElementById("checkoutForm");
+  const method = document.getElementById("deliveryMethod");
+  const address = document.getElementById("deliveryAddress");
+  const addressField = document.getElementById("addressField");
+  const submitButton = document.getElementById("submitOrder");
+  const errorBox = document.getElementById("checkoutError");
+
+  document.getElementById("closeCheckout").onclick = () => modal.remove();
+
+  modal.addEventListener("click", event => {
+    if (event.target === modal) modal.remove();
+  });
+
+  method.addEventListener("change", () => {
+    const isDelivery = method.value === "delivery";
+    addressField.style.display = isDelivery ? "block" : "none";
+    address.required = isDelivery;
+  });
+
+  form.addEventListener("submit", async event => {
+    event.preventDefault();
+
+    if (!form.reportValidity()) return;
+
+    submitButton.disabled = true;
+    submitButton.textContent = "جاري إرسال الطلب...";
+    errorBox.textContent = "";
+
+    const formData = new FormData(form);
+
+    const order = {
+      customer_name: String(formData.get("customer_name") || "").trim(),
+      phone: String(formData.get("phone") || "").trim(),
+      delivery_method: method.value,
+      address: method.value === "delivery" ? address.value.trim() : "",
+      notes: String(formData.get("notes") || "").trim(),
+      items: cart.map(item => ({
+        product_id: Number(item.id),
+        quantity: Number(item.quantity)
+      }))
+    };
+
+    try {
+      const response = await fetch("/api/orders", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify(order)
+      });
+
+      const result = await response.json();
+
+      if (!response.ok || !result.success) {
+        throw new Error(result.error || "تعذر إرسال الطلب.");
+      }
+
+      cart = [];
+      saveCart();
+      renderCart();
+      modal.remove();
+
+      alert(
+        "تم إرسال طلبك بنجاح ❤️\nرقم الطلب: " +
+        result.order_number
+      );
+
+      await loadProducts();
+
+    } catch (error) {
+      errorBox.textContent =
+        error.message || "حدث خطأ. حاول مرة أخرى.";
+
+      submitButton.disabled = false;
+      submitButton.textContent = "إعادة إرسال الطلب";
+    }
+  });
 }
 
 document.addEventListener("keydown", event => {
   if (event.key === "Escape") {
     closeCart();
     closeProductDetails();
+
+    const checkout = document.getElementById("checkoutModal");
+    if (checkout) checkout.remove();
   }
 });
 
