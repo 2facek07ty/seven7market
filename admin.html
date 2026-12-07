@@ -110,6 +110,26 @@ button.small{width:auto;padding:10px 14px;font-size:14px;min-height:42px}
 
 <div class="card">
 <h2>إضافة منتج جديد</h2>
+ 
+<div class="card" id="ordersCard">
+  <h2>طلبات الزبائن</h2>
+  <div class="stats">
+    <div class="stat">
+      <strong id="ordersCount">0</strong>
+      <span>إجمالي الطلبات</span>
+    </div>
+    <div class="stat">
+      <strong id="newOrdersCount">0</strong>
+      <span>طلبات جديدة</span>
+    </div>
+    <div class="stat">
+      <strong id="completedOrdersCount">0</strong>
+      <span>طلبات مكتملة</span>
+    </div>
+  </div>
+  <button class="secondary" onclick="loadOrders()">تحديث الطلبات</button>
+  <div id="ordersList">جار تحميل الطلبات...</div>
+</div>
 
 <input id="name" placeholder="اسم المنتج">
 
