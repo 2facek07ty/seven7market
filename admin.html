@@ -739,6 +739,351 @@ async function logout() {
   document.getElementById("login").classList.remove("hidden");
   document.getElementById("loginMessage").textContent = "";
 }
+ 
+/* =========================================
+   SEVEN MARKET TANGER - إدارة الطلبات
+   ألصق هذا الجزء قبل </script> الأخيرة
+========================================= */
+
+let ordersPollTimer = null;
+let knownOrderIds = new Set();
+let ordersFirstLoad = true;
+
+const ordersStyle = document.createElement("style");
+ordersStyle.textContent = `
+  .order-card {
+    background:#fff;
+    border:1px solid #e5e7eb;
+    border-radius:12px;
+    padding:14px;
+    margin:12px 0;
+    box-shadow:0 2px 7px rgba(0,0,0,.04);
+  }
+  .order-head {
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    flex-wrap:wrap;
+    gap:8px;
+    border-bottom:1px solid #eee;
+    padding-bottom:10px;
+    margin-bottom:10px;
+  }
+  .order-number {font-weight:bold;color:#c90024}
+  .order-meta {line-height:1.9;font-size:14px}
+  .order-items {
+    background:#f7f7f7;
+    padding:10px;
+    border-radius:8px;
+    margin:10px 0;
+    line-height:1.9;
+  }
+  .order-total {
+    font-size:18px;
+    font-weight:bold;
+    color:#c90024;
+    margin:10px 0;
+  }
+  .order-actions {
+    display:flex;
+    gap:8px;
+    flex-wrap:wrap;
+    margin-top:10px;
+  }
+  .order-actions select {
+    flex:1;
+    min-width:150px;
+    padding:10px;
+    border:1px solid #ccc;
+    border-radius:8px;
+    background:white;
+  }
+  .order-actions button {
+    background:#c90024;
+    color:white;
+    border:0;
+    border-radius:8px;
+    padding:10px 16px;
+    cursor:pointer;
+  }
+  #ordersNotice {
+    display:none;
+    background:#fff3cd;
+    color:#664d03;
+    border:1px solid #ffecb5;
+    border-radius:9px;
+    padding:12px;
+    margin:12px 0;
+    font-weight:bold;
+  }
+  .order-status {
+    display:inline-block;
+    padding:5px 9px;
+    border-radius:20px;
+    background:#eee;
+    font-size:12px;
+  }
+`;
+document.head.appendChild(ordersStyle);
+
+function orderText(value) {
+  return value === null || value === undefined || value === ""
+    ? "—"
+    : String(value);
+}
+
+function orderDate(value) {
+  if (!value) return "غير محدد";
+  const date = new Date(value);
+  if (isNaN(date.getTime())) return orderText(value);
+  return date.toLocaleString("ar-MA");
+}
+
+function orderStatusName(status) {
+  const names = {
+    new: "طلب جديد",
+    preparing: "قيد التحضير",
+    out_for_delivery: "خرج للتوصيل",
+    completed: "مكتمل"
+  };
+  return names[status] || orderText(status);
+}
+
+function showOrdersNotice(message) {
+  const notice = document.getElementById("ordersNotice");
+  if (!notice) return;
+  notice.textContent = message;
+  notice.style.display = "block";
+}
+
+async function loadOrders(initial = false) {
+  const list = document.getElementById("ordersList");
+  if (!list) return;
+
+  try {
+    const response = await fetch("/api/orders", {
+      method: "GET",
+      credentials: "same-origin",
+      cache: "no-store"
+    });
+
+    if (response.status === 401 || response.status === 403) {
+      return;
+    }
+
+    if (!response.ok) {
+      throw new Error("تعذر تحميل الطلبات");
+    }
+
+    const result = await response.json();
+
+    const orders = Array.isArray(result)
+      ? result
+      : (result.orders || result.data || []);
+
+    const newOrders = orders.filter(order =>
+      !knownOrderIds.has(String(order.id))
+    );
+
+    if (!ordersFirstLoad && newOrders.length > 0) {
+      showOrdersNotice(
+        "🔔 وصل " + newOrders.length + " طلب جديد إلى المتجر!"
+      );
+    }
+
+    orders.forEach(order => {
+      knownOrderIds.add(String(order.id));
+    });
+
+    ordersFirstLoad = false;
+    renderOrders(orders);
+
+    const newCount = orders.filter(o => o.status === "new").length;
+    const completedCount = orders.filter(o => o.status === "completed").length;
+
+    const count = document.getElementById("ordersCount");
+    const newCountElement = document.getElementById("newOrdersCount");
+    const completedElement = document.getElementById("completedOrdersCount");
+
+    if (count) count.textContent = orders.length;
+    if (newCountElement) newCountElement.textContent = newCount;
+    if (completedElement) completedElement.textContent = completedCount;
+
+  } catch (error) {
+    console.error("Orders error:", error);
+    list.textContent = "وقع مشكل أثناء تحميل الطلبات. حاول تحديث الصفحة.";
+  }
+}
+
+function renderOrders(orders) {
+  const list = document.getElementById("ordersList");
+  if (!list) return;
+
+  list.replaceChildren();
+
+  if (!orders.length) {
+    const empty = document.createElement("p");
+    empty.textContent = "لا توجد طلبات حالياً.";
+    list.appendChild(empty);
+    return;
+  }
+
+  orders.forEach(order => {
+    const card = document.createElement("div");
+    card.className = "order-card";
+
+    const head = document.createElement("div");
+    head.className = "order-head";
+
+    const number = document.createElement("span");
+    number.className = "order-number";
+    number.textContent = "طلب رقم: " + orderText(order.order_number || order.id);
+
+    const status = document.createElement("span");
+    status.className = "order-status";
+    status.textContent = orderStatusName(order.status);
+
+    head.append(number, status);
+    card.appendChild(head);
+
+    const meta = document.createElement("div");
+    meta.className = "order-meta";
+
+    const details = [
+      ["الزبون", order.customer_name],
+      ["الهاتف", order.phone],
+      ["العنوان", order.address],
+      ["طريقة الاستلام", order.delivery_method === "pickup" ? "استلام من المتجر" : "توصيل"],
+      ["التاريخ", orderDate(order.created_at)],
+      ["ملاحظات", order.notes]
+    ];
+
+    details.forEach(([label, value]) => {
+      const line = document.createElement("div");
+      line.textContent = label + ": " + orderText(value);
+      meta.appendChild(line);
+    });
+
+    card.appendChild(meta);
+
+    const itemsBox = document.createElement("div");
+    itemsBox.className = "order-items";
+
+    const itemsTitle = document.createElement("strong");
+    itemsTitle.textContent = "المنتجات:";
+    itemsBox.appendChild(itemsTitle);
+
+    const items = Array.isArray(order.items)
+      ? order.items
+      : (Array.isArray(order.order_items) ? order.order_items : []);
+
+    if (!items.length) {
+      const noItems = document.createElement("div");
+      noItems.textContent = "تفاصيل المنتجات غير متوفرة.";
+      itemsBox.appendChild(noItems);
+    } else {
+      items.forEach(item => {
+        const line = document.createElement("div");
+        const productName = item.product_name || item.name || item.product_id || "منتج";
+        const quantity = item.quantity || 1;
+        const price = item.price ?? item.unit_price ?? "";
+        line.textContent =
+          orderText(productName) + " × " + quantity +
+          (price !== "" ? " — " + price + " درهم" : "");
+        itemsBox.appendChild(line);
+      });
+    }
+
+    card.appendChild(itemsBox);
+
+    const total = document.createElement("div");
+    total.className = "order-total";
+    total.textContent = "المجموع: " + orderText(order.total) + " درهم";
+    card.appendChild(total);
+
+    const actions = document.createElement("div");
+    actions.className = "order-actions";
+
+    const select = document.createElement("select");
+
+    const statuses = [
+      ["new", "طلب جديد"],
+      ["preparing", "قيد التحضير"],
+      ["out_for_delivery", "خرج للتوصيل"],
+      ["completed", "مكتمل"]
+    ];
+
+    statuses.forEach(([value, label]) => {
+      const option = document.createElement("option");
+      option.value = value;
+      option.textContent = label;
+      if (order.status === value) option.selected = true;
+      select.appendChild(option);
+    });
+
+    const saveButton = document.createElement("button");
+    saveButton.type = "button";
+    saveButton.textContent = "حفظ الحالة";
+
+    saveButton.addEventListener("click", async () => {
+      saveButton.disabled = true;
+      saveButton.textContent = "جارٍ الحفظ...";
+
+      try {
+        const response = await fetch(
+          "/api/orders/" + encodeURIComponent(order.id) + "/status",
+          {
+            method: "PUT",
+            credentials: "same-origin",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ status: select.value })
+          }
+        );
+
+        if (!response.ok) {
+          throw new Error("تعذر تحديث الحالة");
+        }
+
+        showOrdersNotice("تم تحديث حالة الطلب بنجاح.");
+        await loadOrders();
+
+      } catch (error) {
+        alert("لم يتم تحديث حالة الطلب. حاول مرة أخرى.");
+        console.error(error);
+      } finally {
+        saveButton.disabled = false;
+        saveButton.textContent = "حفظ الحالة";
+      }
+    });
+
+    actions.append(select, saveButton);
+    card.appendChild(actions);
+    list.appendChild(card);
+  });
+}
+
+/* إضافة تنبيه داخل قسم الطلبات */
+(function prepareOrdersSection() {
+  const list = document.getElementById("ordersList");
+  if (!list) return;
+
+  if (!document.getElementById("ordersNotice")) {
+    const notice = document.createElement("div");
+    notice.id = "ordersNotice";
+    list.parentNode.insertBefore(notice, list);
+  }
+
+  /* تحميل الطلبات تلقائياً بعد تسجيل الدخول */
+  loadOrders(true);
+
+  if (ordersPollTimer) clearInterval(ordersPollTimer);
+
+  ordersPollTimer = setInterval(() => {
+    loadOrders();
+  }, 15000);
+})();
+</script>
+
 </script>
 
 </body>
