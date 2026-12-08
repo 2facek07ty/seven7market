@@ -451,7 +451,7 @@ export default {
       }
 
       // أرشفة الطلب أو استرجاعه: صلاحية المدير فقط
-      const orderArchiveMatch = path.match(/^\\/api\\/orders\\/(\\d+)\\/(archive|restore)$/);
+      const orderArchiveMatch = path.match(/^\/api\/orders\/(\d+)\/(archive|restore)$/);
       if (orderArchiveMatch && method === "PUT") {
         if (!(await verifySession(request, env.ADMIN_PASSWORD))) {
           return json({ error: "هذه العملية متاحة للمدير فقط" }, 403);
