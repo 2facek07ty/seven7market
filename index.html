@@ -619,6 +619,7 @@ header{
 .category-card:hover,.category-card.active{transform:translateY(-2px);border-color:#e8bdc6;box-shadow:0 10px 24px #c9002410}
 .category-card-art{position:relative;display:grid;place-items:center;flex:0 0 66px;width:66px;height:66px;border-radius:14px;background:linear-gradient(145deg,#fff0f3,#f8f5f5);overflow:hidden}
 .category-card-art span{position:relative;z-index:1;font-size:32px;filter:drop-shadow(0 4px 5px #00000012)}
+.category-card-art img{width:100%;height:100%;object-fit:cover;position:absolute;inset:0}
 .category-card-art i{position:absolute;width:48px;height:48px;border-radius:50%;background:#fff;opacity:.65;right:-15px;bottom:-20px}
 .category-card-info{display:flex;flex-direction:column;gap:6px;min-width:0}
 .category-card-info strong{font-size:13px;color:#26252a;line-height:1.5}
@@ -866,9 +867,15 @@ function renderCategoryCards() {
   grid.innerHTML = visible.map(category => {
     const count = categoryProductCount(category);
     const active = selectedCategory === category ? " active" : "";
+    const imageProduct = products.find(product =>
+      product.category === category && product.image && catalogAvailable(product)
+    );
+    const categoryArtwork = imageProduct
+      ? `<img src="${escapeHTML(imageProduct.image)}" alt="" loading="lazy" decoding="async">`
+      : `<span>${icons[category] || "🛍️"}</span><i></i>`;
     return `
       <button type="button" class="category-card${active}" onclick="filterCategory('${category}',this)" aria-pressed="${selectedCategory === category}">
-        <span class="category-card-art"><span>${icons[category] || "🛍️"}</span><i></i></span>
+        <span class="category-card-art">${categoryArtwork}</span>
         <span class="category-card-info"><strong>${escapeHTML(categoryNames[category])}</strong><small>${count} ${count === 1 ? "منتج" : "منتجات"}</small></span>
         <span class="category-card-arrow">←</span>
       </button>`;
