@@ -3,13 +3,13 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#c90024">
+<meta name="theme-color" content="#D71920">
 <title>SEVEN MARKET TANGER - الإدارة</title>
 
 <style>
 *{box-sizing:border-box}
 body{margin:0;background:#f4f5f7;font-family:Arial,sans-serif;color:#222}
-header{background:#c90024;color:white;padding:18px;text-align:center}
+header{background:#D71920;color:white;padding:18px;text-align:center}
 header h1{margin:0;font-size:23px}
 header p{margin:7px 0 0}
 main{max-width:850px;margin:20px auto;padding:12px}
@@ -17,7 +17,7 @@ main{max-width:850px;margin:20px auto;padding:12px}
 h2{margin-top:0;font-size:19px}
 input,button,select{width:100%;padding:13px;margin:7px 0;border-radius:9px;font-size:16px}
 input,select{border:1px solid #ddd;background:white;min-width:0}
-button{border:0;background:#c90024;color:white;font-weight:bold;cursor:pointer;min-height:46px}
+button{border:0;background:#D71920;color:white;font-weight:bold;cursor:pointer;min-height:46px}
 button:disabled{opacity:.55;cursor:wait}
 button.secondary{background:#333}
 button.delete{background:#777}
@@ -30,7 +30,7 @@ button.small{width:auto;padding:10px 14px;font-size:14px;min-height:42px}
 .fields{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .hidden{display:none!important}
 .status{font-size:13px;color:#666;line-height:1.6}
-#message,#loginMessage{padding:10px;color:#c90024}
+#message,#loginMessage{padding:10px;color:#D71920}
 .success{color:green!important}
 #imagePreview{display:none;max-width:180px;max-height:180px;object-fit:contain;border-radius:10px;margin:10px 0}
 .badge{display:inline-block;padding:6px 10px;border-radius:20px;font-size:12px;font-weight:bold;margin:5px 0}
@@ -38,7 +38,7 @@ button.small{width:auto;padding:10px 14px;font-size:14px;min-height:42px}
 .out{background:#fff0d8;color:#9a5700}
 .stopped{background:#ffe3e6;color:#b00020}
 .offer-badge{background:#ffe3e6;color:#b00020}
-.new-badge{background:#e5f0ff;color:#1456a0}
+.new-badge{background:#e5f0ff;color:#9F151B}
 .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:9px;margin-bottom:15px}
 .stat{background:#f8f8f8;border-radius:10px;text-align:center;padding:12px 5px}
 .stat strong{display:block;font-size:23px;margin-bottom:5px}
@@ -46,23 +46,23 @@ button.small{width:auto;padding:10px 14px;font-size:14px;min-height:42px}
 .product-actions{display:flex;gap:8px;flex-wrap:wrap}
 .product-actions button{flex:1}
 .check-row{display:flex;align-items:center;gap:9px;padding:8px 0;font-size:14px}
-.check-row input{width:21px;height:21px;margin:0;flex-shrink:0;accent-color:#c90024}
+.check-row input{width:21px;height:21px;margin:0;flex-shrink:0;accent-color:#D71920}
 .offer-panel{background:#fff8f8;border:1px solid #f3d5d9;padding:12px;border-radius:10px;margin:10px 0}
 .offer-panel h3{margin:0 0 7px;font-size:16px}
 
 /* الطلبات */
 .order-card{background:#fff;border:1px solid #e5e7eb;border-radius:12px;padding:14px;margin:12px 0}
 .order-head{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;border-bottom:1px solid #eee;padding-bottom:10px;margin-bottom:10px}
-.order-number{font-weight:bold;color:#c90024}
+.order-number{font-weight:bold;color:#D71920}
 .order-meta{line-height:1.9;font-size:14px;overflow-wrap:anywhere}
 .order-items{background:#f7f7f7;padding:10px;border-radius:8px;margin:10px 0;line-height:1.9}
-.order-total{font-size:18px;font-weight:bold;color:#c90024;margin:10px 0}
+.order-total{font-size:18px;font-weight:bold;color:#D71920;margin:10px 0}
 .order-actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px}
 .order-actions select{flex:1;min-width:150px;margin:0;padding:10px}
 .order-actions button{width:auto;flex:0 0 auto;margin:0;padding:10px 16px}
 #ordersNotice{display:none;background:#fff3cd;color:#664d03;border:1px solid #ffecb5;border-radius:9px;padding:12px;margin:12px 0;font-weight:bold}
 .order-status{display:inline-block;padding:6px 10px;border-radius:20px;background:#eee;font-size:12px;font-weight:bold}
-.order-status.status-new{background:#e5f0ff;color:#1456a0}
+.order-status.status-new{background:#e5f0ff;color:#9F151B}
 .order-status.status-preparing{background:#fff3cd;color:#805b00}
 .order-status.status-ready_for_pickup{background:#e4f7eb;color:#137333}
 .order-status.status-out_for_delivery{background:#e8e2ff;color:#5534a5}
@@ -70,13 +70,13 @@ button.small{width:auto;padding:10px 14px;font-size:14px;min-height:42px}
 .order-status.status-cancelled{background:#ffe3e6;color:#b00020}
 .order-filter{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
 .order-filter button{width:auto;flex:1;margin:0;background:#eef1f5;color:#333;padding:9px;font-size:13px}
-.order-filter button.active{background:#c90024;color:#fff}
+.order-filter button.active{background:#D71920;color:#fff}
 .order-actions select{background:#fff}
 .admin-nav{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin:12px 0 16px}
-.club-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:12px 0}.club-stat{background:#f4f7fb;border-radius:10px;padding:12px;text-align:center}.club-stat strong{display:block;font-size:22px;color:#1769aa;margin-bottom:5px}.club-stat span{font-size:12px;color:#555}.club-member{border:1px solid #e4e8ee;border-radius:10px;padding:12px;margin:9px 0;background:#fff;color:#222;font-weight:normal;cursor:pointer;text-align:right}.club-member.selected{border:2px solid #1769aa;background:#f3f8ff}.club-member small{display:block;color:#666;margin-top:5px}.club-note{background:#fff8e8;border:1px solid #f2dfb0;border-radius:9px;padding:10px;font-size:13px;line-height:1.7}.club-history-row{border-bottom:1px solid #eee;padding:10px 0;font-size:14px;line-height:1.8}
+.club-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:12px 0}.club-stat{background:#f4f7fb;border-radius:10px;padding:12px;text-align:center}.club-stat strong{display:block;font-size:22px;color:#D71920;margin-bottom:5px}.club-stat span{font-size:12px;color:#555}.club-member{border:1px solid #e4e8ee;border-radius:10px;padding:12px;margin:9px 0;background:#fff;color:#222;font-weight:normal;cursor:pointer;text-align:right}.club-member.selected{border:2px solid #D71920;background:#f3f8ff}.club-member small{display:block;color:#666;margin-top:5px}.club-note{background:#fff8e8;border:1px solid #f2dfb0;border-radius:9px;padding:10px;font-size:13px;line-height:1.7}.club-history-row{border-bottom:1px solid #eee;padding:10px 0;font-size:14px;line-height:1.8}
 @media(max-width:550px){.admin-nav{grid-template-columns:repeat(2,1fr)}.club-stats{grid-template-columns:repeat(2,1fr)}}
 .admin-nav button{margin:0;padding:11px 5px;background:#e9edf2;color:#333;font-size:14px}
-.admin-nav button.active{background:#c90024;color:#fff}
+.admin-nav button.active{background:#D71920;color:#fff}
 .stock-edit{display:flex;gap:8px;align-items:center;margin-top:12px}
 .stock-edit input{margin:0;max-width:120px}
 .stock-edit button{margin:0;flex:1}
@@ -85,44 +85,41 @@ button.small{width:auto;padding:10px 14px;font-size:14px;min-height:42px}
 .product-card p{margin:5px 0;color:#555}
 
 /* قائمة منتجات مدمجة */
-.inventory-product{display:grid;grid-template-columns:54px minmax(0,1fr) auto;align-items:center;gap:8px 12px;padding:9px 10px;margin:6px 0;border:1px solid #e8ebef;border-radius:10px;background:#fff}
-.inventory-product>img{width:50px!important;height:50px!important;max-width:50px!important;object-fit:contain;border-radius:8px;background:#f7f8fa;grid-row:1 / span 2}
-.inventory-product h3{font-size:14px;margin:0 0 3px;line-height:1.4}
-.inventory-product p{font-size:12px;line-height:1.5;margin:1px 0;color:#626b75}
-.inventory-product .stock-edit{grid-column:2 / 4;display:flex;gap:6px;margin:0;align-items:center}
-.inventory-product .stock-edit input{max-width:100px;padding:7px 9px;margin:0;font-size:13px}
-.inventory-product .stock-edit button{width:auto;min-height:34px;padding:7px 12px;margin:0;font-size:12px}
+.inventory-product{display:grid;grid-template-columns:58px minmax(0,1fr);align-items:center;gap:8px 12px;padding:12px;margin:9px 0;border:1px solid #e8e8e8;border-radius:12px;background:#fff}
+.inventory-product>img{width:56px!important;height:56px!important;max-width:56px!important;object-fit:contain;border-radius:9px;background:#f7f7f7;grid-row:1}
+.inventory-product .inventory-details{min-width:0}
+.inventory-product h3{font-size:16px;margin:0 0 5px;line-height:1.45;color:#202124}
+.inventory-product p{font-size:13px;line-height:1.55;margin:2px 0;color:#626262}
+.inventory-product .stock-edit{grid-column:1 / -1;display:flex;gap:8px;margin:2px 0 0;align-items:center;border-top:1px solid #eeeeee;padding-top:9px}
+.inventory-product .stock-edit input{max-width:120px;padding:9px 10px;margin:0;font-size:14px}
+.inventory-product .stock-edit button{width:auto;min-height:40px;padding:9px 15px;margin:0;font-size:13px}
 
-/* ضغط أقسام SEVEN CLUB والطلبات */
-[data-view="club"]>.product-card{padding:11px;margin:8px 0;border-radius:10px}
-[data-view="club"]>.product-card h3{font-size:15px;margin:0 0 7px}
-.club-member{padding:8px 10px;margin:5px 0;border-radius:8px;line-height:1.4}
-.club-member strong{font-size:13px}
-.club-member small{font-size:11px;margin-top:3px;line-height:1.5}
-.club-history-row{padding:7px 0;font-size:12px;line-height:1.6}
-.club-note{padding:8px;font-size:12px;line-height:1.55}
-.order-card{padding:10px;margin:7px 0;border-radius:10px}
-.order-head{gap:5px;padding-bottom:7px;margin-bottom:7px}
-.order-card h3{font-size:15px;margin:5px 0}
-.order-card h4{font-size:13px;margin:6px 0}
-.order-card>p{font-size:12px;line-height:1.5;margin:3px 0;overflow-wrap:anywhere}
-.order-items{padding:7px 9px;margin:6px 0;font-size:12px;line-height:1.55}
-.order-items ul{margin:3px 0;padding-right:18px}
-.order-total{font-size:15px;margin:6px 0}
-.order-actions{gap:6px;margin-top:7px}
-.order-actions select{padding:8px;font-size:13px}
-.order-actions button{padding:8px 12px;min-height:38px;font-size:13px}
+/* أحجام متوسطة ومريحة لأقسام الطلبات وSEVEN CLUB */
+[data-view="club"]>.product-card{padding:16px;margin:12px 0;border-radius:12px}
+[data-view="club"]>.product-card h3{font-size:16px;margin:0 0 10px}
+.club-member{padding:11px 13px;margin:8px 0;border-radius:10px;line-height:1.55}
+.club-member strong{font-size:14px}
+.club-member small{font-size:12px;margin-top:4px;line-height:1.6}
+.club-history-row{padding:10px 0;font-size:13px;line-height:1.7}
+.club-note{padding:11px;font-size:13px;line-height:1.7}
+.order-card{padding:14px;margin:11px 0;border-radius:12px}
+.order-head{gap:8px;padding-bottom:10px;margin-bottom:10px}
+.order-card h3{font-size:17px;margin:7px 0}
+.order-card h4{font-size:15px;margin:8px 0}
+.order-card>p{font-size:14px;line-height:1.7;margin:5px 0;overflow-wrap:anywhere}
+.order-items{padding:10px 12px;margin:9px 0;font-size:14px;line-height:1.75}
+.order-items ul{margin:5px 0;padding-right:20px}
+.order-total{font-size:18px;margin:9px 0}
+.order-actions{gap:8px;margin-top:10px}
+.order-actions select{padding:10px;font-size:14px}
+.order-actions button{padding:10px 15px;min-height:42px;font-size:14px}
 @media(max-width:550px){
- [data-view="club"]>.product-card{padding:9px;margin:6px 0}
- .order-card{padding:9px;margin:6px 0}
- .order-card>p{font-size:11px}
- .order-items{padding:6px 8px}
-}
-@media(max-width:550px){
- .inventory-product{grid-template-columns:46px minmax(0,1fr);gap:5px 9px;padding:8px;margin:5px 0}
- .inventory-product>img{width:42px!important;height:42px!important;max-width:42px!important}
- .inventory-product .stock-edit{grid-column:1 / -1;padding-top:5px;border-top:1px solid #f0f1f3}
- .inventory-product .stock-edit input{max-width:95px}
+ .inventory-product{grid-template-columns:52px minmax(0,1fr);gap:7px 10px;padding:11px;margin:8px 0}
+ .inventory-product>img{width:50px!important;height:50px!important;max-width:50px!important}
+ .inventory-product h3{font-size:15px}
+ .inventory-product p{font-size:12px}
+ .inventory-product .stock-edit{grid-column:1 / -1;padding-top:9px}
+ .inventory-product .stock-edit input{max-width:110px}
 }
 
 @media(max-width:550px){
@@ -641,6 +638,9 @@ function renderProducts(products = allProducts) {
     const card = document.createElement("div");
     card.className = "inventory-product";
 
+    const details = document.createElement("div");
+    details.className = "inventory-details";
+
     const name = document.createElement("h3");
     name.textContent = product.name || "منتج بدون اسم";
 
@@ -648,19 +648,13 @@ function renderProducts(products = allProducts) {
     price.textContent =
       "الثمن: " + Number(product.price || 0) + " درهم";
 
-    const stock = document.createElement("p");
-    stock.textContent =
-      "المخزون: " + Number(product.stock_quantity ?? product.stock ?? 0);
-
     const category = document.createElement("p");
     category.textContent =
-      "الصنف: " + (product.category || "عام");
+      "الصنف: " + (product.category || "عام") +
+      " · الحالة: " + getProductStatus(product);
 
-    const status = document.createElement("p");
-    status.textContent =
-      "الحالة: " + getProductStatus(product);
-
-    card.append(name, price, stock, category, status);
+    details.append(name, price, category);
+    card.appendChild(details);
 
     const stockEditor = document.createElement("div");
     stockEditor.className = "stock-edit";
@@ -685,8 +679,8 @@ function renderProducts(products = allProducts) {
       image.src = product.image;
       image.alt = product.name || "صورة المنتج";
       image.loading = "lazy";
-      image.style.maxWidth = "100px";
-      image.style.height = "100px";
+      image.style.maxWidth = "56px";
+      image.style.height = "56px";
       image.style.objectFit = "contain";
       card.prepend(image);
     }
