@@ -61,7 +61,17 @@ button.small{width:auto;padding:10px 14px;font-size:14px;min-height:42px}
 .order-actions select{flex:1;min-width:150px;margin:0;padding:10px}
 .order-actions button{width:auto;flex:0 0 auto;margin:0;padding:10px 16px}
 #ordersNotice{display:none;background:#fff3cd;color:#664d03;border:1px solid #ffecb5;border-radius:9px;padding:12px;margin:12px 0;font-weight:bold}
-.order-status{display:inline-block;padding:5px 9px;border-radius:20px;background:#eee;font-size:12px}
+.order-status{display:inline-block;padding:6px 10px;border-radius:20px;background:#eee;font-size:12px;font-weight:bold}
+.order-status.status-new{background:#e5f0ff;color:#1456a0}
+.order-status.status-preparing{background:#fff3cd;color:#805b00}
+.order-status.status-ready_for_pickup{background:#e4f7eb;color:#137333}
+.order-status.status-out_for_delivery{background:#e8e2ff;color:#5534a5}
+.order-status.status-completed{background:#e4f7eb;color:#137333}
+.order-status.status-cancelled{background:#ffe3e6;color:#b00020}
+.order-filter{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
+.order-filter button{width:auto;flex:1;margin:0;background:#eef1f5;color:#333;padding:9px;font-size:13px}
+.order-filter button.active{background:#c90024;color:#fff}
+.order-actions select{background:#fff}
 .admin-nav{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:12px 0 16px}
 .admin-nav button{margin:0;padding:11px 5px;background:#e9edf2;color:#333;font-size:14px}
 .admin-nav button.active{background:#c90024;color:#fff}
@@ -137,6 +147,12 @@ button.small{width:auto;padding:10px 14px;font-size:14px;min-height:42px}
 </div>
 </div>
 <div id="ordersNotice" role="status" aria-live="polite"></div>
+<div class="order-filter" aria-label="تصفية الطلبات">
+<button type="button" class="active" data-order-filter="all" onclick="filterOrders('all')">الكل</button>
+<button type="button" data-order-filter="active" onclick="filterOrders('active')">الجارية</button>
+<button type="button" data-order-filter="completed" onclick="filterOrders('completed')">مكتملة</button>
+<button type="button" data-order-filter="cancelled" onclick="filterOrders('cancelled')">ملغاة</button>
+</div>
 <button class="secondary" onclick="loadOrders()">تحديث الطلبات</button>
 <div id="ordersList">سجّل الدخول لعرض الطلبات.</div>
 <div class="status">تحديث تلقائي للطلبات كل 15 ثانية.</div>
@@ -208,6 +224,8 @@ let allProducts = [];
 let ordersPollTimer = null;
 let knownOrderIds = new Set();
 let ordersFirstLoad = true;
+let cachedOrders = [];
+let currentOrderFilter = "all";
 
 const imageFileInput = document.getElementById("imageFile");
 const imagePreview = document.getElementById("imagePreview");
@@ -634,8 +652,11 @@ function orderStatusName(status) {
   const names = {
     new: "طلب جديد",
     preparing: "قيد التحضير",
+    ready_for_pickup: "جاهز للاستلام",
     out_for_delivery: "خرج للتوصيل",
-    completed: "مكتمل"
+    completed: "مكتمل",
+    cancelled: "ملغى",
+    cancelling: "جارٍ الإلغاء"
   };
 
   return names[status] || status || "غير معروف";
@@ -680,6 +701,7 @@ async function loadOrders(silent = false) {
     const result = await api("/api/orders");
 
     const orders = Array.isArray(result) ? result : [];
+    cachedOrders = orders;
 
     if (ordersFirstLoad) {
       knownOrderIds = new Set(orders.map(order => String(order.id)));
@@ -729,6 +751,14 @@ async function loadOrders(silent = false) {
   }
 }
 
+function filterOrders(filter) {
+  currentOrderFilter = filter;
+  document.querySelectorAll("[data-order-filter]").forEach(button => {
+    button.classList.toggle("active", button.dataset.orderFilter === filter);
+  });
+  renderOrders(cachedOrders);
+}
+
 function renderOrders(orders) {
   const container = document.getElementById("ordersList");
 
@@ -736,14 +766,25 @@ function renderOrders(orders) {
 
   container.replaceChildren();
 
-  if (!orders.length) {
+  const filteredOrders = orders.filter(order => {
+    if (currentOrderFilter === "active") {
+      return !["completed", "cancelled"].includes(order.status);
+    }
+    if (currentOrderFilter === "completed") return order.status === "completed";
+    if (currentOrderFilter === "cancelled") return order.status === "cancelled";
+    return true;
+  });
+
+  if (!filteredOrders.length) {
     const empty = document.createElement("p");
-    empty.textContent = "لا توجد طلبات حالياً.";
+    empty.textContent = orders.length
+      ? "لا توجد طلبات في هذا التصنيف."
+      : "لا توجد طلبات حالياً.";
     container.appendChild(empty);
     return;
   }
 
-  orders.forEach(order => {
+  filteredOrders.forEach(order => {
     const card = document.createElement("div");
     card.className = "order-card";
 
@@ -798,14 +839,18 @@ function renderOrders(orders) {
     const status = document.createElement("p");
     status.textContent =
       "الحالة الحالية: " + orderStatusName(order.status);
+    status.className = "order-status status-" + (order.status || "new");
 
     const select = document.createElement("select");
-
+    const isPickup = order.delivery_method === "pickup";
     const statuses = [
       ["new", "طلب جديد"],
       ["preparing", "قيد التحضير"],
-      ["out_for_delivery", "خرج للتوصيل"],
-      ["completed", "مكتمل"]
+      ...(isPickup
+        ? [["ready_for_pickup", "جاهز للاستلام"]]
+        : [["out_for_delivery", "خرج للتوصيل"]]),
+      ["completed", "مكتمل"],
+      ["cancelled", "ملغى"]
     ];
 
     statuses.forEach(([value, label]) => {
@@ -816,10 +861,18 @@ function renderOrders(orders) {
     });
 
     select.value = order.status || "new";
+    if (["completed", "cancelled"].includes(order.status)) {
+      select.disabled = true;
+    }
 
     const updateButton = document.createElement("button");
     updateButton.type = "button";
-    updateButton.textContent = "تحديث حالة الطلب";
+    updateButton.textContent = order.status === "cancelled"
+      ? "تم إلغاء الطلب"
+      : "حفظ حالة الطلب";
+    if (["completed", "cancelled"].includes(order.status)) {
+      updateButton.disabled = true;
+    }
 
     updateButton.addEventListener("click", async () => {
       updateButton.disabled = true;
@@ -835,7 +888,9 @@ function renderOrders(orders) {
           }
         );
 
-        alert("تم تحديث حالة الطلب.");
+        alert(select.value === "cancelled"
+          ? "تم إلغاء الطلب وإرجاع الكميات إلى المخزون."
+          : "تم تحديث حالة الطلب.");
         await loadOrders(true);
 
       } catch (error) {
