@@ -109,9 +109,12 @@ footer{text-align:center;padding:26px 15px 30px;color:#85858c;background:white;m
 .drawer-header h2{margin:0;font-size:19px}
 .close-drawer{border:0;background:#f1f1f2;border-radius:50%;width:36px;height:36px;font-size:22px;cursor:pointer;flex-shrink:0}
 .drawer-body{padding:15px;overflow:auto;flex:1;min-width:0}
-.cart-item{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;padding:13px 0;border-bottom:1px solid #eee;min-width:0}
-.cart-item-name{font-weight:bold;font-size:14px;overflow-wrap:anywhere}
-.cart-item-price{color:var(--red);font-size:13px;margin-top:5px}
+.cart-item{display:grid;grid-template-columns:64px minmax(0,1fr) auto;gap:11px;padding:13px 0;border-bottom:1px solid #eee;min-width:0;align-items:start}
+.cart-item-thumb{width:64px;height:64px;border:1px solid #eee;border-radius:10px;background:#f7f7f8;display:flex;align-items:center;justify-content:center;overflow:hidden;font-size:25px}
+.cart-item-thumb img{width:100%;height:100%;object-fit:contain;padding:4px}
+.cart-item-name{font-weight:bold;font-size:13px;overflow-wrap:anywhere;line-height:1.5}
+.cart-item-price{color:var(--muted);font-size:11px;margin-top:5px}
+.cart-item-subtotal{color:var(--red);font-size:12px;font-weight:bold;margin-top:5px}
 .quantity{display:flex;align-items:center;gap:9px;margin-top:9px}
 .quantity button{border:0;background:#f0f0f1;padding:6px 11px;border-radius:6px;cursor:pointer;font-size:16px}
 .remove{border:0;background:transparent;color:var(--red);cursor:pointer;font-size:12px}
@@ -949,6 +952,7 @@ function renderCart() {
     const available = isAvailable(item);
     const price = getProductPrice(item);
     const stock = Number(item.stock_quantity);
+    const lineTotal = price * item.quantity;
 
     const cannotIncrease =
       !available ||
@@ -956,36 +960,29 @@ function renderCart() {
 
     return `
     <div class="cart-item">
+      <div class="cart-item-thumb">${getImage(item)}</div>
       <div>
         <div class="cart-item-name">
           ${escapeHTML(item.name)}${item.variant_label ? " · " + escapeHTML(item.variant_label) : ""}
         </div>
-
-        <div class="cart-item-price">
-          ${price.toFixed(2)} درهم للواحد
-          ${!available
-            ? '<br><span style="color:#c90024">غير متوفر حالياً</span>'
-            : ''}
-        </div>
-
+        <div class="cart-item-price">${price.toFixed(2)} درهم للواحد</div>
+        <div class="cart-item-subtotal">المجموع: ${lineTotal.toFixed(2)} درهم</div>
+        ${!available ? '<div class="cart-item-price" style="color:#c90024">غير متوفر حالياً</div>' : ''}
         <div class="quantity">
-          <button onclick="changeQuantity(${id},-1)">−</button>
+          <button onclick="changeQuantity(${id},-1)" aria-label="تقليل الكمية">−</button>
           <strong>${item.quantity}</strong>
           <button
             onclick="changeQuantity(${id},1)"
-            ${cannotIncrease ? "disabled" : ""}>
+            ${cannotIncrease ? "disabled" : ""}
+            aria-label="زيادة الكمية">
             +
           </button>
         </div>
       </div>
-
-      <button class="remove" onclick="removeFromCart(${id})">
-        حذف ✕
-      </button>
+      <button class="remove" onclick="removeFromCart(${id})">حذف ✕</button>
     </div>`;
   }).join("");
 }
-
 function openCart() {
   document.getElementById("cartDrawer")
     .classList.add("show");
