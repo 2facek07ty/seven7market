@@ -97,7 +97,9 @@ function validProduct(data) {
     data.category.trim().length > 0 &&
     data.category.length <= 60 &&
     (data.image === undefined || typeof data.image === "string") &&
-    (data.description === undefined || typeof data.description === "string");
+    (data.description === undefined || typeof data.description === "string") &&
+    (data.stock === undefined ||
+      (Number.isInteger(Number(data.stock)) && Number(data.stock) >= 0));
 }
 
 function validBranchProduct(data) {
@@ -747,10 +749,17 @@ export default {
             await env.DB.prepare(`
               INSERT INTO branch_products
                 (branch_id, product_id, price, stock_quantity, is_available)
-              VALUES (?, ?, ?, 0, 1)
+              VALUES (?, ?, ?, ?, 1)
               ON CONFLICT(branch_id, product_id)
-              DO UPDATE SET price = excluded.price
-            `).bind(branch.id, productId, data.price).run();
+              DO UPDATE SET
+                price = excluded.price,
+                stock_quantity = excluded.stock_quantity
+            `).bind(
+              branch.id,
+              productId,
+              data.price,
+              Number(data.stock || 0)
+            ).run();
 
             return json({
               success: true,
