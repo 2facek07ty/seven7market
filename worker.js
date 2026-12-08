@@ -704,6 +704,42 @@ export default {
         }
 
         try {
+          if (path === "/api/club/members" && method === "POST") {
+            await ensureClubTables(env.DB);
+            const data = await request.json();
+            const firstName = typeof data.first_name === "string" ? data.first_name.trim() : "";
+            const phone = typeof data.phone === "string" ? data.phone.replace(/[\s-]/g, "") : "";
+            if (firstName.length < 2 || firstName.length > 60 || phone.length < 8 || phone.length > 20) return json({ error: "تحقق من الاسم الأول ورقم الهاتف" }, 400);
+            const membershipNo = "SC-" + crypto.randomUUID().replace(/-/g, "").slice(0, 10).toUpperCase();
+            try {
+              const result = await env.DB.prepare("INSERT INTO club_members (membership_no,first_name,phone,show_leaderboard) VALUES (?,?,?,?)").bind(membershipNo,firstName,phone,data.show_leaderboard === true ? 1 : 0).run();
+              return json({ success:true, id:result.meta.last_row_id, membership_no:membershipNo }, 201);
+            } catch { return json({ error: "رقم الهاتف مسجل من قبل أو تعذر إنشاء العضوية" }, 409); }
+          }
+
+          if (path === "/api/club/purchases" && method === "POST") {
+            await ensureClubTables(env.DB);
+            const data = await request.json();
+            const memberId = Number(data.member_id);
+            const branchId = Number(data.branch_id);
+            const amount = Number(data.amount);
+            const invoiceRef = typeof data.invoice_ref === "string" ? data.invoice_ref.trim() : "";
+            const staffName = typeof data.staff_name === "string" ? data.staff_name.trim() : "";
+            if (!Number.isInteger(memberId) || memberId <= 0 || !Number.isInteger(branchId) || branchId <= 0 || !Number.isFinite(amount) || amount <= 0 || amount > 1000000 || invoiceRef.length < 2 || invoiceRef.length > 80 || staffName.length < 2 || staffName.length > 80) return json({ error: "تحقق من العضو والفرع والمبلغ ورقم الفاتورة واسم العامل" }, 400);
+            const member = await env.DB.prepare("SELECT id FROM club_members WHERE id=? AND is_active=1").bind(memberId).first();
+            const branch = await env.DB.prepare("SELECT id FROM branches WHERE id=? AND is_active=1").bind(branchId).first();
+            if (!member || !branch) return json({ error: "العضو أو الفرع غير موجود" }, 404);
+            const amountCents = Math.round(amount * 100);
+            const points = Math.floor(amountCents / 1000);
+            try {
+              await env.DB.batch([
+                env.DB.prepare("INSERT INTO club_transactions (member_id,branch_id,invoice_ref,amount_cents,points_earned,transaction_type,staff_name) VALUES (?,?,?,?,?,'purchase',?)").bind(memberId,branchId,invoiceRef,amountCents,points,staffName),
+                env.DB.prepare("UPDATE club_members SET points_balance=points_balance+?, lifetime_earned=lifetime_earned+? WHERE id=?").bind(points,points,memberId)
+              ]);
+              return json({ success:true, points_earned:points, amount:amount, message:"تم تسجيل الشراء وإضافة النقاط" }, 201);
+            } catch { return json({ error: "رقم الفاتورة مستخدم من قبل أو تعذر تسجيل العملية" }, 409); }
+          }
+
           // تحديث حالة الطلب
           const orderStatusMatch = path.match(
             /^\/api\/orders\/(\d+)\/status$/
