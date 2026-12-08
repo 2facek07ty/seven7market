@@ -105,6 +105,7 @@ button.small{width:auto;padding:10px 14px;font-size:14px;min-height:42px}
 @media(max-width:550px){.add-product-section{padding:11px}.variant-row{padding:34px 9px 10px}.variant-row-title{right:10px}}
 
 .variant-row input{min-width:0;margin:0}
+.product-edit-panel{grid-column:1/-1;background:#fff8f8;border:1px solid #f0cbd0;border-radius:10px;padding:12px;margin-top:8px}.product-edit-panel label{display:block;font-size:13px;font-weight:bold;margin:8px 0 4px}.product-edit-panel input{margin:4px 0;padding:10px;font-size:14px}.product-edit-actions{display:flex;gap:8px}.product-edit-actions button{margin:4px 0}.variant-image-preview{width:64px;height:64px;object-fit:contain;background:#fff;border:1px solid #eee;border-radius:8px;grid-column:1/-1}
 .variant-row .variant-label{grid-column:1/-1}
 .variant-row .variant-image{grid-column:1/-1}
 .variant-row .remove-variant{grid-column:1/-1;background:#f4e9eb;color:#a9001e;margin:0}
@@ -816,6 +817,15 @@ function renderProducts(products = allProducts) {
     stockEditor.append(stockInput, stockButton);
     card.appendChild(stockEditor);
 
+    const editButton = document.createElement("button");
+    editButton.type = "button";
+    editButton.className = "secondary";
+    editButton.textContent = "تعديل المعلومات";
+    editButton.style.gridColumn = "1 / -1";
+    editButton.style.margin = "2px 0 0";
+    editButton.addEventListener("click", () => openProductEditor(product, card));
+    card.appendChild(editButton);
+
     if (product.image) {
       const image = document.createElement("img");
       image.src = product.image;
@@ -829,6 +839,83 @@ function renderProducts(products = allProducts) {
 
     container.appendChild(card);
   });
+}
+
+function openProductEditor(product, card) {
+  const old = card.querySelector(".product-edit-panel");
+  if (old) { old.remove(); return; }
+  const panel = document.createElement("div");
+  panel.className = "product-edit-panel";
+  const makeField = (labelText, key, value, type = "text") => {
+    const wrap = document.createElement("label");
+    wrap.textContent = labelText;
+    const input = document.createElement("input");
+    input.type = type;
+    input.dataset.edit = key;
+    input.value = value ?? "";
+    if (type === "number") { input.min = "0"; input.step = "0.01"; }
+    wrap.appendChild(input);
+    panel.appendChild(wrap);
+    return input;
+  };
+  makeField("اسم المنتج", "name", product.name || "");
+  if (product.parent_product_id) makeField("اسم النكهة / النوع", "variant_label", product.variant_label || "");
+  makeField("القسم", "category", product.category || "");
+  makeField("السعر بالدرهم", "price", Number(product.price || 0), "number");
+  makeField("الوصف", "description", product.description || "");
+  makeField("رابط الصورة (اختياري)", "image", product.image || "");
+  const file = makeField("أو اختر صورة جديدة من الهاتف", "imageFile", "", "file");
+  file.accept = "image/jpeg,image/png,image/webp";
+  const actions = document.createElement("div");
+  actions.className = "product-edit-actions";
+  const save = document.createElement("button");
+  save.type = "button";
+  save.textContent = "حفظ التعديلات";
+  save.addEventListener("click", () => saveProductEdits(product, panel, save));
+  const cancel = document.createElement("button");
+  cancel.type = "button";
+  cancel.className = "secondary";
+  cancel.textContent = "إلغاء";
+  cancel.addEventListener("click", () => panel.remove());
+  actions.append(save, cancel);
+  panel.appendChild(actions);
+  card.appendChild(panel);
+}
+
+async function saveProductEdits(product, panel, button) {
+  const read = key => panel.querySelector('[data-edit="' + key + '"]');
+  const name = read("name").value.trim();
+  const category = read("category").value.trim();
+  const price = Number(read("price").value);
+  const description = read("description").value.trim();
+  let image = read("image").value.trim();
+  const file = read("imageFile").files[0];
+  if (!name || !category || !Number.isFinite(price) || price < 0) {
+    alert("تحقق من اسم المنتج والقسم والسعر.");
+    return;
+  }
+  if (file && (!["image/jpeg","image/png","image/webp"].includes(file.type) || file.size > 5 * 1024 * 1024)) {
+    alert("اختر صورة JPG أو PNG أو WebP لا تتجاوز 5 ميغابايت.");
+    return;
+  }
+  button.disabled = true;
+  try {
+    if (file) image = await uploadImage(file);
+    const payload = {
+      name, category, price, description, image,
+      branch_id: Number(document.getElementById("branchSelect").value),
+      variant_label: product.parent_product_id ? read("variant_label").value.trim() : ""
+    };
+    await api("/api/products/" + encodeURIComponent(product.product_id || product.id), {
+      method: "PUT",
+      body: JSON.stringify(payload)
+    });
+    alert("تم حفظ معلومات المنتج بنجاح.");
+    await loadProducts();
+  } catch (error) {
+    alert("تعذر تعديل المنتج: " + error.message);
+    button.disabled = false;
+  }
 }
 
 async function saveStock(product, input, button) {
@@ -925,11 +1012,33 @@ function addVariantRow() {
   image.placeholder = "رابط صورة خاصة بهذا النوع (اختياري)";
   image.dataset.field = "image";
 
+  const imageFile = document.createElement("input");
+  imageFile.type = "file";
+  imageFile.accept = "image/jpeg,image/png,image/webp";
+  imageFile.dataset.field = "imageFile";
+  imageFile.setAttribute("aria-label", "اختيار صورة لهذا النوع من الهاتف");
+  const imagePreview = document.createElement("img");
+  imagePreview.className = "variant-image-preview";
+  imagePreview.alt = "معاينة صورة النوع";
+  imagePreview.style.display = "none";
+  imageFile.addEventListener("change", () => {
+    const file = imageFile.files[0];
+    if (!file) { imagePreview.style.display = "none"; return; }
+    if (!["image/jpeg","image/png","image/webp"].includes(file.type) || file.size > 5 * 1024 * 1024) {
+      alert("اختر صورة JPG أو PNG أو WebP لا تتجاوز 5 ميغابايت.");
+      imageFile.value = "";
+      imagePreview.style.display = "none";
+      return;
+    }
+    imagePreview.src = URL.createObjectURL(file);
+    imagePreview.style.display = "block";
+  });
+
   const remove = document.createElement("button");
   remove.type = "button";
   remove.className = "remove-variant";
   remove.textContent = "حذف هذا النوع";
-  row.append(rowTitle, label, price, stock, image, remove);
+  row.append(rowTitle, label, price, stock, image, imageFile, imagePreview, remove);
   container.appendChild(row);
 
   remove.addEventListener("click", () => {
@@ -960,15 +1069,17 @@ async function saveProduct() {
     if (file) image = await uploadImage(file);
 
     if (hasVariants) {
-      const variants = [...document.querySelectorAll(".variant-row")].map(row => {
+      const variants = await Promise.all([...document.querySelectorAll(".variant-row")].map(async row => {
         const value = field => row.querySelector('[data-field="' + field + '"]').value.trim();
+        const file = row.querySelector('[data-field="imageFile"]').files[0];
+        const variantImage = file ? await uploadImage(file) : value("image");
         return {
           label: value("label"),
           price: Number(value("price")),
           stock: Number(value("stock")),
-          image: value("image")
+          image: variantImage
         };
-      });
+      }));
 
       if (variants.length < 2 || variants.some(v =>
         !v.label || !Number.isFinite(v.price) || v.price < 0 ||
