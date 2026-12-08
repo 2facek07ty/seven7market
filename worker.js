@@ -182,6 +182,15 @@ async function ensureProductGroupingSchema(db) {
   await db.prepare("CREATE INDEX IF NOT EXISTS idx_products_parent_product_id ON products(parent_product_id)").run();
 }
 
+async function ensureOrderArchiveSchema(db) {
+  try {
+    await db.prepare("ALTER TABLE orders ADD COLUMN archived_at TEXT").run();
+  } catch {}
+  try {
+    await db.prepare("CREATE INDEX IF NOT EXISTS idx_orders_branch_archived ON orders(branch_id, archived_at, id)").run();
+  } catch {}
+}
+
 async function getDefaultBranch(db) {
   return db.prepare(
     "SELECT id, name FROM branches WHERE is_active = 1 ORDER BY id LIMIT 1"
@@ -398,23 +407,29 @@ export default {
           }
         } catch { return json({ error: "تعذر تحميل بيانات SEVEN CLUB" }, 500); }
       }
-      // عرض الطلبات في لوحة الإدارة فقط
-      if (path === "/api/orders" && method === "GET") {
+      // عرض الطلبات النشطة والمؤرشفة للمدير فقط
+      if (
+        (path === "/api/orders" || path === "/api/orders/archived") &&
+        method === "GET"
+      ) {
         if (!(await verifySession(request, env.ADMIN_PASSWORD))) {
           return json({ error: "يجب تسجيل الدخول أولاً" }, 401);
         }
 
         try {
+          await ensureOrderArchiveSchema(env.DB);
           const branch = await getDefaultBranch(env.DB);
 
           if (!branch) {
             return json({ error: "لا يوجد فرع نشط" }, 404);
           }
 
+          const archived = path === "/api/orders/archived";
           const { results } = await env.DB.prepare(`
             SELECT *
             FROM orders
             WHERE branch_id = ?
+              AND ${archived ? "archived_at IS NOT NULL" : "archived_at IS NULL"}
             ORDER BY id DESC
             LIMIT 100
           `).bind(branch.id).all();
@@ -432,6 +447,61 @@ export default {
           return json(results);
         } catch {
           return json({ error: "تعذر تحميل الطلبات" }, 500);
+        }
+      }
+
+      // أرشفة الطلب أو استرجاعه: صلاحية المدير فقط
+      const orderArchiveMatch = path.match(/^\\/api\\/orders\\/(\\d+)\\/(archive|restore)$/);
+      if (orderArchiveMatch && method === "PUT") {
+        if (!(await verifySession(request, env.ADMIN_PASSWORD))) {
+          return json({ error: "هذه العملية متاحة للمدير فقط" }, 403);
+        }
+
+        try {
+          await ensureOrderArchiveSchema(env.DB);
+          const branch = await getDefaultBranch(env.DB);
+          if (!branch) return json({ error: "لا يوجد فرع نشط" }, 404);
+
+          const orderId = Number(orderArchiveMatch[1]);
+          const action = orderArchiveMatch[2];
+          const order = await env.DB.prepare(`
+            SELECT id, status, archived_at
+            FROM orders
+            WHERE id = ? AND branch_id = ?
+            LIMIT 1
+          `).bind(orderId, branch.id).first();
+
+          if (!order) return json({ error: "الطلب غير موجود" }, 404);
+
+          if (action === "archive") {
+            if (!["completed", "cancelled"].includes(order.status)) {
+              return json({ error: "يمكن أرشفة الطلبات المكتملة أو الملغاة فقط" }, 409);
+            }
+            if (order.archived_at) {
+              return json({ error: "الطلب مؤرشف بالفعل" }, 409);
+            }
+            const result = await env.DB.prepare(`
+              UPDATE orders
+              SET archived_at = CURRENT_TIMESTAMP
+              WHERE id = ? AND branch_id = ? AND archived_at IS NULL
+                AND status IN ('completed', 'cancelled')
+            `).bind(orderId, branch.id).run();
+            if (!result.meta.changes) return json({ error: "تعذر أرشفة الطلب" }, 409);
+            return json({ success: true, archived: true });
+          }
+
+          if (!order.archived_at) {
+            return json({ error: "الطلب ليس في الأرشيف" }, 409);
+          }
+          const result = await env.DB.prepare(`
+            UPDATE orders
+            SET archived_at = NULL
+            WHERE id = ? AND branch_id = ? AND archived_at IS NOT NULL
+          `).bind(orderId, branch.id).run();
+          if (!result.meta.changes) return json({ error: "تعذر استرجاع الطلب" }, 409);
+          return json({ success: true, archived: false });
+        } catch {
+          return json({ error: "تعذر تنفيذ عملية الأرشفة" }, 500);
         }
       }
 
