@@ -489,6 +489,7 @@ async function login() {
     document.getElementById("dashboard").classList.remove("hidden");
     document.getElementById("password").value = "";
     showSection("home");
+    updateOrderAlertButtons();
 
     knownOrderIds = new Set();
     ordersFirstLoad = true;
