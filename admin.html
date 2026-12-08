@@ -65,6 +65,9 @@ button.small{width:auto;padding:10px 14px;font-size:14px;min-height:42px}
 .order-actions select{flex:1;min-width:150px;margin:0;padding:10px}
 .order-actions button{width:auto;flex:0 0 auto;margin:0;padding:10px 16px}
 #ordersNotice{display:none;background:#fff3cd;color:#664d03;border:1px solid #ffecb5;border-radius:9px;padding:12px;margin:12px 0;font-weight:bold}
+.order-alert-settings{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
+.order-alert-settings button{width:auto;flex:1;margin:0;padding:10px 12px;font-size:13px;min-width:150px}
+.order-alert-settings .alert-enabled{background:#137333}
 .order-status{display:inline-block;padding:6px 10px;border-radius:20px;background:#eee;font-size:12px;font-weight:bold}
 .order-status.status-new{background:#e5f0ff;color:#9F151B}
 .order-status.status-preparing{background:#fff3cd;color:#805b00}
@@ -223,6 +226,11 @@ button.small{width:auto;padding:10px 14px;font-size:14px;min-height:42px}
 </div>
 </div>
 <div id="ordersNotice" role="status" aria-live="polite"></div>
+<div class="order-alert-settings">
+<button type="button" id="soundAlertButton" class="secondary" onclick="toggleOrderSound()">تفعيل صوت التنبيه</button>
+<button type="button" id="browserAlertButton" class="secondary" onclick="enableBrowserNotifications()">تفعيل إشعارات المتصفح</button>
+</div>
+<div class="status" id="alertSettingsStatus">يمكنك تفعيل الصوت والإشعارات عند وصول طلب جديد.</div>
 <div class="order-filter" aria-label="تصفية الطلبات">
 <button type="button" class="active" data-order-filter="all" onclick="filterOrders('all')">الكل</button>
 <button type="button" data-order-filter="active" onclick="filterOrders('active')">الجارية</button>
@@ -385,6 +393,8 @@ let knownOrderIds = new Set();
 let ordersFirstLoad = true;
 let cachedOrders = [];
 let currentOrderFilter = "all";
+let orderSoundEnabled = false;
+let orderAudioContext = null;
 
 const imageFileInput = document.getElementById("imageFile");
 const imagePreview = document.getElementById("imagePreview");
@@ -1257,6 +1267,97 @@ function orderStatusName(status) {
   return names[status] || status || "غير معروف";
 }
 
+function playOrderAlert() {
+  if (!orderSoundEnabled) return;
+
+  try {
+    const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+    if (!AudioContextClass) return;
+    if (!orderAudioContext) orderAudioContext = new AudioContextClass();
+    if (orderAudioContext.state === "suspended") orderAudioContext.resume();
+
+    const now = orderAudioContext.currentTime;
+    [0, 0.22].forEach((offset) => {
+      const oscillator = orderAudioContext.createOscillator();
+      const gain = orderAudioContext.createGain();
+      oscillator.type = "sine";
+      oscillator.frequency.value = 880;
+      gain.gain.setValueAtTime(0.0001, now + offset);
+      gain.gain.exponentialRampToValueAtTime(0.18, now + offset + 0.025);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + offset + 0.18);
+      oscillator.connect(gain);
+      gain.connect(orderAudioContext.destination);
+      oscillator.start(now + offset);
+      oscillator.stop(now + offset + 0.19);
+    });
+  } catch (error) {
+    console.log("Order sound unavailable");
+  }
+}
+
+function updateOrderAlertButtons() {
+  const soundButton = document.getElementById("soundAlertButton");
+  const browserButton = document.getElementById("browserAlertButton");
+  const status = document.getElementById("alertSettingsStatus");
+
+  if (soundButton) {
+    soundButton.textContent = orderSoundEnabled ? "إيقاف صوت التنبيه" : "تفعيل صوت التنبيه";
+    soundButton.classList.toggle("alert-enabled", orderSoundEnabled);
+  }
+  if (browserButton && "Notification" in window) {
+    browserButton.textContent = Notification.permission === "granted"
+      ? "إشعارات المتصفح مفعّلة"
+      : Notification.permission === "denied"
+        ? "إشعارات المتصفح محظورة"
+        : "تفعيل إشعارات المتصفح";
+    browserButton.disabled = Notification.permission === "denied" || Notification.permission === "granted";
+  }
+  if (status) {
+    status.textContent = orderSoundEnabled
+      ? "صوت التنبيه مفعّل. ستسمع تنبيهاً عند وصول طلب جديد."
+      : "الصوت متوقف حالياً. يمكنك تفعيله لاستقبال تنبيه مسموع.";
+  }
+}
+
+function toggleOrderSound() {
+  const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+  if (!orderSoundEnabled) {
+    if (!AudioContextClass) {
+      alert("المتصفح لا يدعم تشغيل صوت التنبيه.");
+      return;
+    }
+    try {
+      orderAudioContext = orderAudioContext || new AudioContextClass();
+      orderAudioContext.resume();
+      orderSoundEnabled = true;
+      playOrderAlert();
+    } catch (error) {
+      alert("تعذر تفعيل صوت التنبيه في هذا المتصفح.");
+    }
+  } else {
+    orderSoundEnabled = false;
+  }
+  updateOrderAlertButtons();
+}
+
+async function enableBrowserNotifications() {
+  if (!("Notification" in window)) {
+    alert("هذا المتصفح لا يدعم إشعارات سطح المكتب.");
+    return;
+  }
+  try {
+    const permission = await Notification.requestPermission();
+    updateOrderAlertButtons();
+    if (permission === "granted") {
+      new Notification("SEVEN MARKET TANGER", { body: "تم تفعيل إشعارات الطلبات الجديدة." });
+    } else {
+      alert("لم يتم السماح بالإشعارات. يمكنك تفعيلها من إعدادات المتصفح.");
+    }
+  } catch (error) {
+    alert("تعذر تفعيل إشعارات المتصفح.");
+  }
+}
+
 function showOrdersNotice(message) {
   const notice = document.getElementById("ordersNotice");
 
@@ -1264,6 +1365,8 @@ function showOrdersNotice(message) {
     notice.textContent = message;
     notice.style.display = "block";
   }
+
+  playOrderAlert();
 
   try {
     if ("Notification" in window && Notification.permission === "granted") {
