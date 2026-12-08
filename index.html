@@ -4,7 +4,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
-<meta name="theme-color" content="#f7f8fa">
+<meta name="theme-color" content="#c90024">
 <title>Seven7Market | متجر Seven Market</title>
 
 <style>
@@ -16,10 +16,10 @@ button,input,select,textarea{font-family:inherit;max-width:100%}
 button:disabled{opacity:.5;cursor:not-allowed}
 header{width:100%;background:white;padding:14px 5%;display:flex;align-items:center;justify-content:space-between;gap:12px;box-shadow:0 2px 10px #0000000c;position:sticky;top:0;z-index:20}
 .logo{font-size:23px;font-weight:bold;color:#d92735}
-.logo span{color:#25834a}
+.logo span{color:#c90024}
 .cart-button{background:#d92735;color:white;border:0;padding:11px 15px;border-radius:10px;font-size:15px;cursor:pointer;white-space:nowrap}
 .container{width:92%;max-width:1200px;margin:0 auto}
-.hero{width:100%;margin:22px 0;background:linear-gradient(110deg,#176b3b,#2e9b59);color:white;border-radius:18px;padding:30px 22px;min-height:160px;display:flex;align-items:center;justify-content:space-between;gap:15px}
+.hero{width:100%;margin:22px 0;background:linear-gradient(110deg,#c90024,#242424);color:white;border-radius:18px;padding:30px 22px;min-height:160px;display:flex;align-items:center;justify-content:space-between;gap:15px}
 .hero h1{margin:0 0 10px;font-size:27px}
 .hero p{margin:0;line-height:1.7}
 .hero-icon{font-size:65px;flex-shrink:0}
@@ -41,12 +41,12 @@ h2{font-size:20px;margin:22px 0 14px}
 .product-image{height:120px;width:100%;max-width:100%;border-radius:10px;background:#f1f4f1;display:flex;justify-content:center;align-items:center;font-size:45px;margin-bottom:10px;overflow:hidden;cursor:pointer}
 .product-image img{width:100%;height:100%;object-fit:contain}
 .product h3{font-size:14px;margin:8px 0;cursor:pointer;line-height:1.5;overflow-wrap:anywhere}
-.price{color:#25834a;font-weight:bold;margin:8px 0;font-size:14px;overflow-wrap:anywhere}
+.price{color:#c90024;font-weight:bold;margin:8px 0;font-size:14px;overflow-wrap:anywhere}
 .add-button{width:100%;max-width:100%;padding:10px;border:0;border-radius:9px;background:#d92735;color:white;cursor:pointer;font-size:14px}
 .empty{grid-column:1/-1;text-align:center;padding:25px;background:white;border-radius:12px;color:#777;min-width:0}
 .new-section,.offers-section{margin:15px 0 25px;min-width:0}
 .new-section .products,.offers-section .products{grid-template-columns:repeat(4,minmax(0,1fr))}
-.tag{display:inline-block;font-size:11px;background:#e8f5ec;color:#25834a;padding:5px 8px;border-radius:20px;margin-bottom:5px}
+.tag{display:inline-block;font-size:11px;background:#fff0f2;color:#c90024;padding:5px 8px;border-radius:20px;margin-bottom:5px}
 .offer-tag{background:#fff0f0;color:#d92735}
 .old-price{text-decoration:line-through;color:#999;font-size:12px;margin-right:5px}
 .notice{background:#fff4df;color:#79551b;padding:13px;border-radius:10px;font-size:13px;line-height:1.6;margin:20px 0;overflow-wrap:anywhere}
@@ -63,13 +63,13 @@ footer{text-align:center;padding:25px;color:#777;background:white;margin-top:30p
 .drawer-body{padding:15px;overflow:auto;flex:1;min-width:0}
 .cart-item{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;padding:13px 0;border-bottom:1px solid #eee;min-width:0}
 .cart-item-name{font-weight:bold;font-size:14px;overflow-wrap:anywhere}
-.cart-item-price{color:#25834a;font-size:13px;margin-top:5px}
+.cart-item-price{color:#c90024;font-size:13px;margin-top:5px}
 .quantity{display:flex;align-items:center;gap:9px;margin-top:9px}
 .quantity button{border:0;background:#eee;padding:6px 11px;border-radius:6px;cursor:pointer;font-size:16px}
 .remove{border:0;background:transparent;color:#d92735;cursor:pointer;font-size:12px}
 .drawer-footer{padding:17px;border-top:1px solid #eee}
 .total{font-size:19px;font-weight:bold;margin-bottom:14px;color:#25834a}
-.checkout-button{width:100%;background:#25834a;color:white;border:0;border-radius:10px;padding:13px;font-size:15px;cursor:pointer}
+.checkout-button{width:100%;background:#c90024;color:white;border:0;border-radius:10px;padding:13px;font-size:15px;cursor:pointer}
 .cart-empty{text-align:center;color:#888;padding:40px 10px;line-height:2}
 
 /* تفاصيل المنتج */
@@ -81,6 +81,16 @@ footer{text-align:center;padding:25px;color:#777;background:white;margin-top:30p
 .details-image img{width:100%;height:100%;object-fit:contain}
 .details-box h2{margin:10px 0}
 .details-description{color:#666;line-height:1.8;white-space:pre-wrap;margin:12px 0;overflow-wrap:anywhere}
+
+/* SEVEN WEEKLY */
+.offers-section{margin:22px 0 28px;min-width:0;background:#fff;border:1px solid #eee;border-radius:17px;padding:14px;box-shadow:0 3px 14px #00000008}
+.weekly-banner{background:linear-gradient(110deg,#c90024,#242424);color:#fff;border-radius:13px;padding:18px 20px;display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px;overflow:hidden}
+.weekly-kicker{font-size:11px;letter-spacing:1.5px;font-weight:bold;color:#ffd9df}
+.weekly-banner h2{font-size:22px;margin:7px 0}
+.weekly-banner p{font-size:13px;line-height:1.7;margin:0;color:#f5e8e9}
+.weekly-mark{width:58px;height:58px;flex-shrink:0;border:2px solid #ffffff80;border-radius:16px;display:flex;align-items:center;justify-content:center;font-size:35px;font-weight:bold;color:white;transform:rotate(8deg)}
+.offers-section .products{margin:0}
+.offers-empty{grid-column:1/-1;text-align:center;padding:20px 12px;background:#fafafa;border:1px dashed #e5c3c8;border-radius:11px;color:#777;font-size:14px;line-height:1.8}
 
 /* الأجهزة اللوحية */
 @media(max-width:850px){
@@ -168,10 +178,14 @@ placeholder="🔍 ابحث عن منتج..." oninput="renderProducts()">
 <section class="products" id="recentProducts"></section>
 </section>
 
-<section class="offers-section" id="offersSection" style="display:none">
-<div class="section-heading">
-<h2>🔥 عروض خاصة</h2>
-<span>لا تفوت الفرصة</span>
+<section class="offers-section" id="offersSection">
+<div class="weekly-banner">
+  <div>
+    <span class="weekly-kicker">SEVEN MARKET · WEEKLY</span>
+    <h2>🔥 عروض هذا الأسبوع</h2>
+    <p>اختيارات مميزة وأسعار خاصة تتجدد كل أسبوع</p>
+  </div>
+  <div class="weekly-mark">7</div>
 </div>
 <section class="products" id="offerProducts"></section>
 </section>
@@ -469,12 +483,14 @@ function renderOffers() {
   const section = document.getElementById("offersSection");
   const container = document.getElementById("offerProducts");
 
+  section.style.display = "block";
+
   if (!offers.length) {
-    section.style.display = "none";
+    container.innerHTML =
+      '<div class="offers-empty">نعمل على تجهيز عروض هذا الأسبوع ❤️<br>ترقبوا اختيارات SEVEN MARKET الجديدة قريباً.</div>';
     return;
   }
 
-  section.style.display = "block";
   container.innerHTML = offers.map(productCard).join("");
 }
 
