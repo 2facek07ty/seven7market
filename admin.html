@@ -92,6 +92,32 @@ button.small{width:auto;padding:10px 14px;font-size:14px;min-height:42px}
 .inventory-product .stock-edit{grid-column:2 / 4;display:flex;gap:6px;margin:0;align-items:center}
 .inventory-product .stock-edit input{max-width:100px;padding:7px 9px;margin:0;font-size:13px}
 .inventory-product .stock-edit button{width:auto;min-height:34px;padding:7px 12px;margin:0;font-size:12px}
+
+/* ضغط أقسام SEVEN CLUB والطلبات */
+[data-view="club"]>.product-card{padding:11px;margin:8px 0;border-radius:10px}
+[data-view="club"]>.product-card h3{font-size:15px;margin:0 0 7px}
+.club-member{padding:8px 10px;margin:5px 0;border-radius:8px;line-height:1.4}
+.club-member strong{font-size:13px}
+.club-member small{font-size:11px;margin-top:3px;line-height:1.5}
+.club-history-row{padding:7px 0;font-size:12px;line-height:1.6}
+.club-note{padding:8px;font-size:12px;line-height:1.55}
+.order-card{padding:10px;margin:7px 0;border-radius:10px}
+.order-head{gap:5px;padding-bottom:7px;margin-bottom:7px}
+.order-card h3{font-size:15px;margin:5px 0}
+.order-card h4{font-size:13px;margin:6px 0}
+.order-card>p{font-size:12px;line-height:1.5;margin:3px 0;overflow-wrap:anywhere}
+.order-items{padding:7px 9px;margin:6px 0;font-size:12px;line-height:1.55}
+.order-items ul{margin:3px 0;padding-right:18px}
+.order-total{font-size:15px;margin:6px 0}
+.order-actions{gap:6px;margin-top:7px}
+.order-actions select{padding:8px;font-size:13px}
+.order-actions button{padding:8px 12px;min-height:38px;font-size:13px}
+@media(max-width:550px){
+ [data-view="club"]>.product-card{padding:9px;margin:6px 0}
+ .order-card{padding:9px;margin:6px 0}
+ .order-card>p{font-size:11px}
+ .order-items{padding:6px 8px}
+}
 @media(max-width:550px){
  .inventory-product{grid-template-columns:46px minmax(0,1fr);gap:5px 9px;padding:8px;margin:5px 0}
  .inventory-product>img{width:42px!important;height:42px!important;max-width:42px!important}
