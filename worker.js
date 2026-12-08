@@ -1027,6 +1027,11 @@ export default {
             const name = typeof data.name === "string" ? data.name.trim() : "";
             const category = typeof data.category === "string" ? data.category.trim() : "";
             if (!name || name.length > 150 || !category || category.length > 60 ||
+                (data.display_areas !== undefined && (
+                  !Array.isArray(data.display_areas) ||
+                  data.display_areas.length > 4 ||
+                  !data.display_areas.every(area => ["kids_corner","school_corner","birthday_corner","personal_care_corner"].includes(area))
+                )) ||
                 variants.length < 2 || variants.length > 40) {
               return json({ error: "أدخل اسم المنتج والقسم ونوعين على الأقل" }, 400);
             }
