@@ -316,7 +316,7 @@ export default {
 
           return json(results.map(product => {
             const variants = variantsByParent.get(Number(product.id)) || [];
-            const cleanDescription = String(product.description || "").replace(/\\s*\\[SEVEN_DEMO_TEMP\\]/g, "").trim();
+            const cleanDescription = String(product.description || "").replace(/\s*\[SEVEN_DEMO_TEMP\]/g, "").trim();
             return variants.length
               ? { ...product, description:cleanDescription, has_variants:true, variants }
               : { ...product, description:cleanDescription };
