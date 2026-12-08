@@ -40,6 +40,9 @@ button.small{width:auto;padding:10px 14px;font-size:14px;min-height:42px}
 .offer-badge{background:#ffe3e6;color:#b00020}
 .new-badge{background:#e5f0ff;color:#9F151B}
 .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:9px;margin-bottom:15px}
+.stock-summary{grid-template-columns:repeat(4,minmax(0,1fr))}
+.stock-summary .stat{min-width:0}
+@media(max-width:550px){.stock-summary{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .stat{background:#f8f8f8;border-radius:10px;text-align:center;padding:12px 5px}
 .stat strong{display:block;font-size:23px;margin-bottom:5px}
 .stat span{font-size:12px;color:#666}
@@ -208,10 +211,14 @@ button.small{width:auto;padding:10px 14px;font-size:14px;min-height:42px}
 
 <div class="card" data-view="home">
 <h2>ملخص المخزون</h2>
-<div class="stats">
+<div class="stats stock-summary">
 <div class="stat">
 <strong id="availableCount">0</strong>
 <span>متوفر</span>
+</div>
+<div class="stat">
+<strong id="lowStockCount">0</strong>
+<span>مخزون منخفض (1–5)</span>
 </div>
 <div class="stat">
 <strong id="outCount">0</strong>
@@ -222,6 +229,7 @@ button.small{width:auto;padding:10px 14px;font-size:14px;min-height:42px}
 <span>متوقف للبيع</span>
 </div>
 </div>
+<p class="status" id="inventorySummaryNote">يتم تحديث الأرقام عند تحميل منتجات الفرع المختار.</p>
 </div>
 
 <div class="card" data-view="add">
@@ -275,7 +283,13 @@ button.small{width:auto;padding:10px 14px;font-size:14px;min-height:42px}
 <div class="card" data-view="inventory">
 <h2>إدارة المخزون</h2>
 <div class="status">يمكنك تعديل السعر والمخزون، وتفعيل العروض، واختيار المنتجات التي تظهر في «وصل حديثاً».</div>
-<input id="productSearch" placeholder="ابحث عن منتج..." oninput="filterProducts()">
+<input id="productSearch" placeholder="ابحث عن منتج أو ماركة أو حجم..." oninput="filterProducts()">
+<select id="productStockFilter" aria-label="تصفية المنتجات حسب المخزون" onchange="filterProducts()">
+<option value="all">كل المنتجات</option>
+<option value="low">المخزون المنخفض</option>
+<option value="out">نفد المخزون</option>
+<option value="stopped">المتوقف للبيع</option>
+</select>
 <div id="products">جار تحميل المنتجات...</div>
 </div>
 
@@ -559,23 +573,45 @@ function getProductStatus(product) {
 }
 
 function updateStats() {
-  const total = allProducts.length;
-  const lowStock = allProducts.filter(p =>
+  const available = allProducts.filter(p =>
     Number(p.stock_quantity ?? p.stock ?? 0) > 0 &&
-    Number(p.stock_quantity ?? p.stock ?? 0) <= 5
+    p.is_available !== 0 &&
+    p.is_available !== false &&
+    p.available !== 0 &&
+    p.available !== false
   ).length;
+
+  const lowStock = allProducts.filter(p => {
+    const stock = Number(p.stock_quantity ?? p.stock ?? 0);
+    return stock > 0 && stock <= 5;
+  }).length;
 
   const outOfStock = allProducts.filter(p =>
     Number(p.stock_quantity ?? p.stock ?? 0) <= 0
   ).length;
 
-  const totalEl = document.getElementById("totalProducts");
-  const lowEl = document.getElementById("lowStockCount");
-  const outEl = document.getElementById("outOfStockCount");
+  const stopped = allProducts.filter(p =>
+    p.is_available === 0 ||
+    p.is_available === false ||
+    p.available === 0 ||
+    p.available === false
+  ).length;
 
-  if (totalEl) totalEl.textContent = total;
-  if (lowEl) lowEl.textContent = lowStock;
-  if (outEl) outEl.textContent = outOfStock;
+  const setCount = (id, value) => {
+    const element = document.getElementById(id);
+    if (element) element.textContent = value;
+  };
+
+  setCount("availableCount", available);
+  setCount("lowStockCount", lowStock);
+  setCount("outCount", outOfStock);
+  setCount("stoppedCount", stopped);
+
+  const note = document.getElementById("inventorySummaryNote");
+  if (note) {
+    note.textContent = "إجمالي سجلات المنتجات والأنواع: " + allProducts.length +
+      " · الأرقام تخص الفرع المختار.";
+  }
 }
 
 async function loadProducts() {
@@ -605,13 +641,31 @@ function filterProducts() {
   const search = searchInput
     ? searchInput.value.trim().toLowerCase()
     : "";
+  const stockFilter = document.getElementById("productStockFilter")?.value || "all";
 
   const filtered = allProducts.filter(product => {
     const name = String(product.name || "").toLowerCase();
     const category = String(product.category || "").toLowerCase();
     const variant = String(product.variant_label || "").toLowerCase();
+    const matchesSearch =
+      name.includes(search) ||
+      category.includes(search) ||
+      variant.includes(search);
 
-    return name.includes(search) || category.includes(search) || variant.includes(search);
+    const stock = Number(product.stock_quantity ?? product.stock ?? 0);
+    const stopped =
+      product.is_available === 0 ||
+      product.is_available === false ||
+      product.available === 0 ||
+      product.available === false;
+
+    const matchesStock =
+      stockFilter === "all" ||
+      (stockFilter === "low" && stock > 0 && stock <= 5) ||
+      (stockFilter === "out" && stock <= 0) ||
+      (stockFilter === "stopped" && stopped);
+
+    return matchesSearch && matchesStock;
   });
 
   renderProducts(filtered);
