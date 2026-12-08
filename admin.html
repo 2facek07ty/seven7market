@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="ar" dir="rtl">
 <head>
@@ -50,6 +49,20 @@ button.small{width:auto;padding:10px 14px;font-size:14px;min-height:42px}
 .check-row input{width:21px;height:21px;margin:0;flex-shrink:0;accent-color:#c90024}
 .offer-panel{background:#fff8f8;border:1px solid #f3d5d9;padding:12px;border-radius:10px;margin:10px 0}
 .offer-panel h3{margin:0 0 7px;font-size:16px}
+
+/* الطلبات */
+.order-card{background:#fff;border:1px solid #e5e7eb;border-radius:12px;padding:14px;margin:12px 0}
+.order-head{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;border-bottom:1px solid #eee;padding-bottom:10px;margin-bottom:10px}
+.order-number{font-weight:bold;color:#c90024}
+.order-meta{line-height:1.9;font-size:14px;overflow-wrap:anywhere}
+.order-items{background:#f7f7f7;padding:10px;border-radius:8px;margin:10px 0;line-height:1.9}
+.order-total{font-size:18px;font-weight:bold;color:#c90024;margin:10px 0}
+.order-actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px}
+.order-actions select{flex:1;min-width:150px;margin:0;padding:10px}
+.order-actions button{width:auto;flex:0 0 auto;margin:0;padding:10px 16px}
+#ordersNotice{display:none;background:#fff3cd;color:#664d03;border:1px solid #ffecb5;border-radius:9px;padding:12px;margin:12px 0;font-weight:bold}
+.order-status{display:inline-block;padding:5px 9px;border-radius:20px;background:#eee;font-size:12px}
+
 @media(max-width:550px){
  main{margin:10px auto;padding:9px}
  .card{padding:14px}
@@ -60,12 +73,13 @@ button.small{width:auto;padding:10px 14px;font-size:14px;min-height:42px}
  .product-actions{flex-direction:column}
  .product-actions button{width:100%}
  header h1{font-size:20px}
+ .order-actions{flex-direction:column;align-items:stretch}
+ .order-actions select,.order-actions button{width:100%}
 }
 </style>
 </head>
 
 <body>
-
 <header>
 <h1>SEVEN MARKET TANGER</h1>
 <p>لوحة إدارة المتجر</p>
@@ -90,6 +104,28 @@ button.small{width:auto;padding:10px 14px;font-size:14px;min-height:42px}
 <div class="status">الأسعار والمخزون خاصان بالفرع المختار.</div>
 </div>
 
+<div class="card" id="ordersCard">
+<h2>طلبات الزبائن</h2>
+<div class="stats">
+<div class="stat">
+<strong id="ordersCount">0</strong>
+<span>إجمالي الطلبات</span>
+</div>
+<div class="stat">
+<strong id="newOrdersCount">0</strong>
+<span>طلبات جديدة</span>
+</div>
+<div class="stat">
+<strong id="completedOrdersCount">0</strong>
+<span>طلبات مكتملة</span>
+</div>
+</div>
+<div id="ordersNotice" role="status" aria-live="polite"></div>
+<button class="secondary" onclick="loadOrders()">تحديث الطلبات</button>
+<div id="ordersList">سجّل الدخول لعرض الطلبات.</div>
+<div class="status">تحديث تلقائي للطلبات كل 15 ثانية.</div>
+</div>
+
 <div class="card">
 <h2>ملخص المخزون</h2>
 <div class="stats">
@@ -110,26 +146,6 @@ button.small{width:auto;padding:10px 14px;font-size:14px;min-height:42px}
 
 <div class="card">
 <h2>إضافة منتج جديد</h2>
- 
-<div class="card" id="ordersCard">
-  <h2>طلبات الزبائن</h2>
-  <div class="stats">
-    <div class="stat">
-      <strong id="ordersCount">0</strong>
-      <span>إجمالي الطلبات</span>
-    </div>
-    <div class="stat">
-      <strong id="newOrdersCount">0</strong>
-      <span>طلبات جديدة</span>
-    </div>
-    <div class="stat">
-      <strong id="completedOrdersCount">0</strong>
-      <span>طلبات مكتملة</span>
-    </div>
-  </div>
-  <button class="secondary" onclick="loadOrders()">تحديث الطلبات</button>
-  <div id="ordersList">جار تحميل الطلبات...</div>
-</div>
 
 <input id="name" placeholder="اسم المنتج">
 
@@ -173,6 +189,9 @@ const CLOUDINARY_UPLOAD_PRESET = "sevenmarket";
 let branches = [];
 let previewUrl = null;
 let allProducts = [];
+let ordersPollTimer = null;
+let knownOrderIds = new Set();
+let ordersFirstLoad = true;
 
 const imageFileInput = document.getElementById("imageFile");
 const imagePreview = document.getElementById("imagePreview");
@@ -243,13 +262,18 @@ async function api(url, options = {}) {
   });
 
   const data = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(data.error || "حدث خطأ");
+
+  if (!response.ok) {
+    throw new Error(data.error || "حدث خطأ");
+  }
+
   return data;
 }
 
 async function login() {
   const password = document.getElementById("password").value;
   const message = document.getElementById("loginMessage");
+
   message.textContent = "جار التحقق...";
 
   try {
@@ -262,7 +286,13 @@ async function login() {
     document.getElementById("dashboard").classList.remove("hidden");
     document.getElementById("password").value = "";
 
+    knownOrderIds = new Set();
+    ordersFirstLoad = true;
+
     await loadBranches();
+    await loadOrders();
+    startOrdersPolling();
+
   } catch(error) {
     message.textContent = error.message;
   }
@@ -273,10 +303,13 @@ async function loadBranches() {
 
   try {
     branches = await api("/api/branches");
-    select.innerHTML = "";
+    select.replaceChildren();
 
     if (!branches.length) {
-      select.innerHTML = '<option value="">لا توجد فروع نشطة</option>';
+      const option = document.createElement("option");
+      option.value = "";
+      option.textContent = "لا توجد فروع نشطة";
+      select.appendChild(option);
       return;
     }
 
@@ -288,86 +321,88 @@ async function loadBranches() {
     });
 
     await loadProducts();
+
   } catch(error) {
-    select.innerHTML = '<option value="">تعذر تحميل الفروع</option>';
+    select.textContent = "";
     document.getElementById("products").textContent = error.message;
   }
 }
+ 
+function getProductStatus(product) {
+  const stock = Number(product.stock || 0);
 
-function getProductStatus(p) {
-  if (Number(p.is_available) !== 1) {
-    return {text:"متوقف عن البيع", className:"stopped"};
+  if (product.available === 0 || product.available === false) {
+    return "غير متوفر";
   }
 
-  if (Number(p.stock_quantity) <= 0) {
-    return {text:"نفد المخزون", className:"out"};
-  }
+  if (stock <= 0) return "نفد المخزون";
+  if (stock <= 5) return "مخزون منخفض";
 
-  return {text:"متوفر", className:"available"};
+  return "متوفر";
 }
 
-function updateStats(products) {
-  let available = 0;
-  let out = 0;
-  let stopped = 0;
+function updateStats() {
+  const total = allProducts.length;
+  const lowStock = allProducts.filter(p =>
+    Number(p.stock || 0) <= 5
+  ).length;
 
-  products.forEach(p => {
-    if (Number(p.is_available) !== 1) {
-      stopped++;
-    } else if (Number(p.stock_quantity) <= 0) {
-      out++;
-    } else {
-      available++;
-    }
-  });
+  const outOfStock = allProducts.filter(p =>
+    Number(p.stock || 0) <= 0
+  ).length;
 
-  document.getElementById("availableCount").textContent = available;
-  document.getElementById("outCount").textContent = out;
-  document.getElementById("stoppedCount").textContent = stopped;
+  const totalEl = document.getElementById("totalProducts");
+  const lowEl = document.getElementById("lowStockCount");
+  const outEl = document.getElementById("outOfStockCount");
+
+  if (totalEl) totalEl.textContent = total;
+  if (lowEl) lowEl.textContent = lowStock;
+  if (outEl) outEl.textContent = outOfStock;
 }
 
 async function loadProducts() {
-  const box = document.getElementById("products");
-  const branchId = document.getElementById("branchSelect").value;
-
-  if (!branchId) {
-    box.textContent = "اختر فرعاً أولاً.";
-    return;
-  }
-
-  box.textContent = "جار تحميل المنتجات...";
-
   try {
-    allProducts = await api(
-      "/api/branch-products?branch_id=" + encodeURIComponent(branchId)
-    );
+    const result = await api("/api/branch-products");
 
-    updateStats(allProducts);
-    renderProducts(allProducts);
+    allProducts = Array.isArray(result)
+      ? result
+      : (result.products || []);
 
-  } catch(error) {
-    box.textContent = error.message;
+    updateStats();
+    filterProducts();
+
+  } catch (error) {
+    console.error("Products loading error:", error);
+    alert("تعذر تحميل المنتجات. حاول مرة أخرى.");
   }
 }
 
 function filterProducts() {
-  const query = document.getElementById("productSearch").value.trim().toLowerCase();
+  const searchInput = document.getElementById("productSearch");
+  const search = searchInput
+    ? searchInput.value.trim().toLowerCase()
+    : "";
 
-  const filtered = allProducts.filter(p =>
-    String(p.name || "").toLowerCase().includes(query) ||
-    String(p.category || "").toLowerCase().includes(query)
-  );
+  const filtered = allProducts.filter(product => {
+    const name = String(product.name || "").toLowerCase();
+    const category = String(product.category || "").toLowerCase();
+
+    return name.includes(search) || category.includes(search);
+  });
 
   renderProducts(filtered);
 }
 
-function dateToLocalInput(value) {
-  if (!value) return "";
+function dateToLocalInput(date) {
+  if (!date) return "";
 
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return "";
+  const d = new Date(date);
+  if (Number.isNaN(d.getTime())) return "";
 
-  const local = new Date(date.getTime() - date.getTimezoneOffset() * 60000);
+  const local = new Date(
+    d.getTime() - d.getTimezoneOffset() * 60000
+  );
+
   return local.toISOString().slice(0, 16);
 }
 
@@ -380,462 +415,121 @@ function localInputToISO(value) {
   return date.toISOString();
 }
 
-function renderProducts(products) {
-  const box = document.getElementById("products");
-  box.innerHTML = "";
+function renderProducts(products = allProducts) {
+  const container =
+    document.getElementById("productsList") ||
+    document.getElementById("productList");
+
+  if (!container) return;
+
+  container.replaceChildren();
 
   if (!products.length) {
-    box.textContent = "لا توجد منتجات مطابقة.";
+    const empty = document.createElement("p");
+    empty.textContent = "لا توجد منتجات حالياً.";
+    container.appendChild(empty);
     return;
   }
 
-  products.forEach(p => {
-    const item = document.createElement("div");
-    item.className = "product";
+  products.forEach(product => {
+    const card = document.createElement("div");
+    card.className = "product-card";
 
-    const top = document.createElement("div");
-    top.className = "product-top";
+    const name = document.createElement("h3");
+    name.textContent = product.name || "منتج بدون اسم";
 
-    if (p.image) {
-      const img = document.createElement("img");
-      img.className = "product-image";
-      img.src = p.image;
-      img.alt = p.name;
-      img.onerror = () => img.style.display = "none";
-      top.appendChild(img);
-    }
+    const price = document.createElement("p");
+    price.textContent =
+      "الثمن: " + Number(product.price || 0) + " درهم";
 
-    const titleBox = document.createElement("div");
-
-    const title = document.createElement("strong");
-    title.textContent = p.name;
-
-    const status = getProductStatus(p);
-    const badge = document.createElement("div");
-    badge.className = "badge " + status.className;
-    badge.textContent = status.text;
-
-    titleBox.append(title, badge);
-
-    if (Number(p.is_offer) === 1) {
-      const offerBadge = document.createElement("span");
-      offerBadge.className = "badge offer-badge";
-      offerBadge.textContent = "عرض خاص";
-      titleBox.appendChild(offerBadge);
-    }
-
-    if (Number(p.is_new_featured) === 1) {
-      const newBadge = document.createElement("span");
-      newBadge.className = "badge new-badge";
-      newBadge.textContent = "وصل حديثاً";
-      titleBox.appendChild(newBadge);
-    }
-
-    top.appendChild(titleBox);
+    const stock = document.createElement("p");
+    stock.textContent =
+      "المخزون: " + Number(product.stock || 0);
 
     const category = document.createElement("p");
-    category.textContent = "القسم: " + (p.category || "بدون قسم");
+    category.textContent =
+      "الصنف: " + (product.category || "عام");
 
-    const fields = document.createElement("div");
-    fields.className = "fields";
+    const status = document.createElement("p");
+    status.textContent =
+      "الحالة: " + getProductStatus(product);
 
-    const price = document.createElement("input");
-    price.type = "number";
-    price.min = "0";
-    price.step = "0.01";
-    price.value = p.price;
-    price.placeholder = "السعر الأصلي بالدرهم";
+    card.append(name, price, stock, category, status);
 
-    const stock = document.createElement("input");
-    stock.type = "number";
-    stock.min = "0";
-    stock.step = "1";
-    stock.value = p.stock_quantity;
-    stock.placeholder = "الكمية";
+    if (product.image) {
+      const image = document.createElement("img");
+      image.src = product.image;
+      image.alt = product.name || "صورة المنتج";
+      image.loading = "lazy";
+      image.style.maxWidth = "100px";
+      image.style.height = "100px";
+      image.style.objectFit = "contain";
+      card.prepend(image);
+    }
 
-    const available = document.createElement("select");
-
-    const yes = document.createElement("option");
-    yes.value = "1";
-    yes.textContent = "متوفر للبيع";
-
-    const no = document.createElement("option");
-    no.value = "0";
-    no.textContent = "متوقف عن البيع";
-
-    available.append(yes, no);
-    available.value = String(p.is_available);
-
-    fields.append(price, stock);
-
-    const offerPanel = document.createElement("div");
-    offerPanel.className = "offer-panel";
-
-    const offerTitle = document.createElement("h3");
-    offerTitle.textContent = "العرض الخاص";
-
-    const offerToggleLabel = document.createElement("label");
-    offerToggleLabel.className = "check-row";
-
-    const offerToggle = document.createElement("input");
-    offerToggle.type = "checkbox";
-    offerToggle.checked = Number(p.is_offer) === 1;
-
-    const offerToggleText = document.createElement("span");
-    offerToggleText.textContent = "تفعيل العرض لهذا المنتج";
-
-    offerToggleLabel.append(offerToggle, offerToggleText);
-
-    const offerPrice = document.createElement("input");
-    offerPrice.type = "number";
-    offerPrice.min = "0";
-    offerPrice.step = "0.01";
-    offerPrice.placeholder = "ثمن العرض بالدرهم";
-    offerPrice.value = p.offer_price ?? "";
-
-    const offerEnd = document.createElement("input");
-    offerEnd.type = "datetime-local";
-    offerEnd.value = dateToLocalInput(p.offer_ends_at);
-    offerEnd.setAttribute("aria-label", "تاريخ انتهاء العرض");
-
-    const offerHint = document.createElement("div");
-    offerHint.className = "status";
-    offerHint.textContent = "يجب أن يكون ثمن العرض أقل من السعر الأصلي، مع تحديد تاريخ الانتهاء.";
-
-    offerPanel.append(
-      offerTitle,
-      offerToggleLabel,
-      offerPrice,
-      offerEnd,
-      offerHint
-    );
-
-    const newLabel = document.createElement("label");
-    newLabel.className = "check-row";
-
-    const newToggle = document.createElement("input");
-    newToggle.type = "checkbox";
-    newToggle.checked = Number(p.is_new_featured) === 1;
-
-    const newText = document.createElement("span");
-    newText.textContent = "إظهار هذا المنتج في قسم وصل حديثاً";
-
-    newLabel.append(newToggle, newText);
-
-    const save = document.createElement("button");
-    save.className = "small";
-    save.textContent = "حفظ التعديلات";
-
-    save.onclick = async () => {
-      const newPrice = Number(price.value);
-      const newStock = Number(stock.value);
-      const isOffer = offerToggle.checked;
-      const specialPrice = offerPrice.value === "" ? null : Number(offerPrice.value);
-      const offerEndISO = localInputToISO(offerEnd.value);
-
-      if (
-        price.value === "" ||
-        !Number.isFinite(newPrice) ||
-        newPrice < 0 ||
-        stock.value === "" ||
-        !Number.isInteger(newStock) ||
-        newStock < 0
-      ) {
-        alert("يرجى إدخال سعر وكمية صحيحين.");
-        return;
-      }
-
-      if (isOffer) {
-        if (
-          specialPrice === null ||
-          !Number.isFinite(specialPrice) ||
-          specialPrice < 0 ||
-          specialPrice >= newPrice
-        ) {
-          alert("ثمن العرض يجب أن يكون صحيحاً وأقل من السعر الأصلي.");
-          return;
-        }
-
-        if (!offerEnd.value || !offerEndISO) {
-          alert("يرجى تحديد تاريخ ووقت انتهاء العرض.");
-          return;
-        }
-
-        if (new Date(offerEndISO).getTime() <= Date.now()) {
-          alert("تاريخ انتهاء العرض يجب أن يكون في المستقبل.");
-          return;
-        }
-      }
-
-      save.disabled = true;
-      save.textContent = "جار الحفظ...";
-
-      try {
-        await api("/api/branch-products/" + p.id, {
-          method:"PUT",
-          body:JSON.stringify({
-            price:newPrice,
-            stock_quantity:newStock,
-            is_available:Number(available.value),
-            is_offer:isOffer ? 1 : 0,
-            offer_price:isOffer ? specialPrice : null,
-            offer_ends_at:isOffer ? offerEndISO : null,
-            is_new_featured:newToggle.checked ? 1 : 0
-          })
-        });
-
-        await loadProducts();
-
-      } catch(error) {
-        alert(error.message);
-        save.disabled = false;
-        save.textContent = "حفظ التعديلات";
-      }
-    };
-
-    const remove = document.createElement("button");
-    remove.className = "small delete";
-    remove.textContent = "إزالة من هذا الفرع";
-
-    remove.onclick = async () => {
-      if (!confirm("هل تريد إزالة هذا المنتج من الفرع؟ لن يُحذف من الكتالوج المركزي.")) return;
-
-      try {
-        await api("/api/branch-products/" + p.id, {
-          method:"DELETE"
-        });
-        await loadProducts();
-      } catch(error) {
-        alert(error.message);
-      }
-    };
-
-    const actions = document.createElement("div");
-    actions.className = "product-actions";
-    actions.append(save, remove);
-
-    item.append(
-      top,
-      category,
-      fields,
-      available,
-      offerPanel,
-      newLabel,
-      actions
-    );
-
-    box.appendChild(item);
+    container.appendChild(card);
   });
 }
 
 async function saveProduct() {
-  const message = document.getElementById("message");
-  const saveButton = document.getElementById("saveProductButton");
-  const branchId = Number(document.getElementById("branchSelect").value);
+  const name = document.getElementById("productName")?.value.trim();
+  const price = Number(document.getElementById("productPrice")?.value);
+  const category = document.getElementById("productCategory")?.value;
+  const stock = Number(document.getElementById("productStock")?.value);
+  const description = document.getElementById("productDescription")?.value.trim() || "";
 
-  const priceInput = document.getElementById("price");
-  const stockInput = document.getElementById("stock");
-
-  const data = {
-    name:document.getElementById("name").value.trim(),
-    price:Number(priceInput.value),
-    category:document.getElementById("category").value.trim(),
-    image:document.getElementById("image").value.trim(),
-    description:document.getElementById("description").value.trim()
-  };
-
-  const stock = Number(stockInput.value);
-  const selectedFile = imageFileInput.files[0];
-
-  if (
-    !branchId ||
-    !data.name ||
-    !data.category ||
-    priceInput.value === "" ||
-    !Number.isFinite(data.price) ||
-    data.price < 0 ||
-    stockInput.value === "" ||
-    !Number.isInteger(stock) ||
-    stock < 0
-  ) {
-    message.textContent = "يرجى إدخال اسم المنتج والقسم والسعر والكمية بشكل صحيح.";
+  if (!name || !Number.isFinite(price) || price < 0) {
+    alert("المرجو إدخال اسم المنتج والثمن بشكل صحيح.");
     return;
   }
 
-  if (selectedFile) {
-    const allowedTypes = ["image/jpeg", "image/png", "image/webp"];
-
-    if (!allowedTypes.includes(selectedFile.type) ||
-        selectedFile.size > 5 * 1024 * 1024) {
-      message.textContent = "الصورة غير صالحة أو حجمها أكبر من 5 ميغابايت.";
-      return;
-    }
-  }
-
-  saveButton.disabled = true;
-  message.classList.remove("success");
-
   try {
-    if (selectedFile) {
-      message.textContent = "جار رفع الصورة...";
-      data.image = await uploadImage(selectedFile);
+    let image = previewUrl || "";
+
+    if (image) {
+      image = await uploadImage(image);
     }
 
-    message.textContent = "جار إضافة المنتج...";
-
-    const result = await api("/api/products", {
-      method:"POST",
-      body:JSON.stringify(data)
-    });
-
-    await api("/api/branch-products", {
-      method:"POST",
-      body:JSON.stringify({
-        branch_id:branchId,
-        product_id:result.id,
-        price:data.price,
-        stock_quantity:stock,
-        is_available:1,
-        is_offer:0,
-        offer_price:null,
-        offer_ends_at:null,
-        is_new_featured:0
+    await api("/api/products", {
+      method: "POST",
+      body: JSON.stringify({
+        name,
+        price,
+        category,
+        stock,
+        description,
+        image
       })
     });
 
-    message.textContent = "تمت إضافة المنتج بنجاح.";
-    message.classList.add("success");
+    alert("تمت إضافة المنتج بنجاح.");
 
-    ["name","price","stock","category","image","description"].forEach(id => {
-      document.getElementById(id).value = "";
-    });
+    document.getElementById("productName").value = "";
+    document.getElementById("productPrice").value = "";
+    document.getElementById("productStock").value = "";
+    document.getElementById("productDescription").value = "";
 
-    imageFileInput.value = "";
-    imagePreview.style.display = "none";
-
-    if (previewUrl) {
-      URL.revokeObjectURL(previewUrl);
-      previewUrl = null;
-    }
-
-    stockInput.value = "0";
+    previewUrl = "";
 
     await loadProducts();
 
-  } catch(error) {
-    message.textContent = "حدث خطأ: " + error.message +
-      ". تحقق من المنتجات قبل إعادة المحاولة.";
-  } finally {
-    saveButton.disabled = false;
+  } catch (error) {
+    console.error(error);
+    alert("تعذرت إضافة المنتج: " + error.message);
   }
 }
-
-async function logout() {
-  try {
-    await api("/api/logout", {method:"POST"});
-  } catch(error) {}
-
-  document.getElementById("dashboard").classList.add("hidden");
-  document.getElementById("login").classList.remove("hidden");
-  document.getElementById("loginMessage").textContent = "";
-}
- 
-/* =========================================
-   SEVEN MARKET TANGER - إدارة الطلبات
-   ألصق هذا الجزء قبل </script> الأخيرة
-========================================= */
-
-let ordersPollTimer = null;
-let knownOrderIds = new Set();
-let ordersFirstLoad = true;
-
-const ordersStyle = document.createElement("style");
-ordersStyle.textContent = `
-  .order-card {
-    background:#fff;
-    border:1px solid #e5e7eb;
-    border-radius:12px;
-    padding:14px;
-    margin:12px 0;
-    box-shadow:0 2px 7px rgba(0,0,0,.04);
-  }
-  .order-head {
-    display:flex;
-    justify-content:space-between;
-    align-items:center;
-    flex-wrap:wrap;
-    gap:8px;
-    border-bottom:1px solid #eee;
-    padding-bottom:10px;
-    margin-bottom:10px;
-  }
-  .order-number {font-weight:bold;color:#c90024}
-  .order-meta {line-height:1.9;font-size:14px}
-  .order-items {
-    background:#f7f7f7;
-    padding:10px;
-    border-radius:8px;
-    margin:10px 0;
-    line-height:1.9;
-  }
-  .order-total {
-    font-size:18px;
-    font-weight:bold;
-    color:#c90024;
-    margin:10px 0;
-  }
-  .order-actions {
-    display:flex;
-    gap:8px;
-    flex-wrap:wrap;
-    margin-top:10px;
-  }
-  .order-actions select {
-    flex:1;
-    min-width:150px;
-    padding:10px;
-    border:1px solid #ccc;
-    border-radius:8px;
-    background:white;
-  }
-  .order-actions button {
-    background:#c90024;
-    color:white;
-    border:0;
-    border-radius:8px;
-    padding:10px 16px;
-    cursor:pointer;
-  }
-  #ordersNotice {
-    display:none;
-    background:#fff3cd;
-    color:#664d03;
-    border:1px solid #ffecb5;
-    border-radius:9px;
-    padding:12px;
-    margin:12px 0;
-    font-weight:bold;
-  }
-  .order-status {
-    display:inline-block;
-    padding:5px 9px;
-    border-radius:20px;
-    background:#eee;
-    font-size:12px;
-  }
-`;
-document.head.appendChild(ordersStyle);
 
 function orderText(value) {
-  return value === null || value === undefined || value === ""
-    ? "—"
-    : String(value);
+  return value == null || value === "" ? "غير محدد" : String(value);
 }
 
 function orderDate(value) {
   if (!value) return "غير محدد";
+
   const date = new Date(value);
-  if (isNaN(date.getTime())) return orderText(value);
+
+  if (Number.isNaN(date.getTime())) return String(value);
+
   return date.toLocaleString("ar-MA");
 }
 
@@ -846,85 +540,109 @@ function orderStatusName(status) {
     out_for_delivery: "خرج للتوصيل",
     completed: "مكتمل"
   };
-  return names[status] || orderText(status);
+
+  return names[status] || status || "غير معروف";
 }
 
 function showOrdersNotice(message) {
   const notice = document.getElementById("ordersNotice");
-  if (!notice) return;
-  notice.textContent = message;
-  notice.style.display = "block";
-}
 
-async function loadOrders(initial = false) {
-  const list = document.getElementById("ordersList");
-  if (!list) return;
+  if (notice) {
+    notice.textContent = message;
+    notice.style.display = "block";
+  }
 
   try {
-    const response = await fetch("/api/orders", {
-      method: "GET",
-      credentials: "same-origin",
-      cache: "no-store"
-    });
-
-    if (response.status === 401 || response.status === 403) {
-      return;
+    if ("Notification" in window && Notification.permission === "granted") {
+      new Notification("SEVEN MARKET TANGER", {
+        body: message
+      });
     }
+  } catch (error) {
+    console.log("Notification unavailable");
+  }
+}
 
-    if (!response.ok) {
-      throw new Error("تعذر تحميل الطلبات");
-    }
+function startOrdersPolling() {
+  stopOrdersPolling();
 
-    const result = await response.json();
+  ordersPollTimer = setInterval(() => {
+    loadOrders(true);
+  }, 15000);
+}
 
-    const orders = Array.isArray(result)
-      ? result
-      : (result.orders || result.data || []);
+function stopOrdersPolling() {
+  if (ordersPollTimer) {
+    clearInterval(ordersPollTimer);
+    ordersPollTimer = null;
+  }
+}
 
-    const newOrders = orders.filter(order =>
-      !knownOrderIds.has(String(order.id))
-    );
+async function loadOrders(silent = false) {
+  try {
+    const result = await api("/api/orders");
 
-    if (!ordersFirstLoad && newOrders.length > 0) {
-      showOrdersNotice(
-        "🔔 وصل " + newOrders.length + " طلب جديد إلى المتجر!"
+    const orders = Array.isArray(result) ? result : [];
+
+    if (ordersFirstLoad) {
+      knownOrderIds = orders.map(order => String(order.id));
+      ordersFirstLoad = false;
+    } else {
+      const newOrders = orders.filter(order =>
+        !knownOrderIds.includes(String(order.id))
       );
+
+      if (newOrders.length) {
+        showOrdersNotice(
+          "لديك " + newOrders.length + " طلب جديد!"
+        );
+
+        newOrders.forEach(order => {
+          knownOrderIds.push(String(order.id));
+        });
+      }
     }
 
-    orders.forEach(order => {
-      knownOrderIds.add(String(order.id));
-    });
-
-    ordersFirstLoad = false;
     renderOrders(orders);
 
-    const newCount = orders.filter(o => o.status === "new").length;
-    const completedCount = orders.filter(o => o.status === "completed").length;
-
     const count = document.getElementById("ordersCount");
-    const newCountElement = document.getElementById("newOrdersCount");
-    const completedElement = document.getElementById("completedOrdersCount");
+    const newCount = document.getElementById("newOrdersCount");
+    const completedCount = document.getElementById("completedOrdersCount");
 
     if (count) count.textContent = orders.length;
-    if (newCountElement) newCountElement.textContent = newCount;
-    if (completedElement) completedElement.textContent = completedCount;
+
+    if (newCount) {
+      newCount.textContent = orders.filter(
+        order => order.status === "new"
+      ).length;
+    }
+
+    if (completedCount) {
+      completedCount.textContent = orders.filter(
+        order => order.status === "completed"
+      ).length;
+    }
 
   } catch (error) {
-    console.error("Orders error:", error);
-    list.textContent = "وقع مشكل أثناء تحميل الطلبات. حاول تحديث الصفحة.";
+    console.error("Orders loading error:", error);
+
+    if (!silent) {
+      alert("تعذر تحميل الطلبات. تأكد من تسجيل الدخول.");
+    }
   }
 }
 
 function renderOrders(orders) {
-  const list = document.getElementById("ordersList");
-  if (!list) return;
+  const container = document.getElementById("ordersList");
 
-  list.replaceChildren();
+  if (!container) return;
+
+  container.replaceChildren();
 
   if (!orders.length) {
     const empty = document.createElement("p");
     empty.textContent = "لا توجد طلبات حالياً.";
-    list.appendChild(empty);
+    container.appendChild(empty);
     return;
   }
 
@@ -932,77 +650,57 @@ function renderOrders(orders) {
     const card = document.createElement("div");
     card.className = "order-card";
 
-    const head = document.createElement("div");
-    head.className = "order-head";
+    const title = document.createElement("h3");
+    title.textContent =
+      "طلب رقم: " + orderText(order.order_number || order.id);
 
-    const number = document.createElement("span");
-    number.className = "order-number";
-    number.textContent = "طلب رقم: " + orderText(order.order_number || order.id);
+    const customer = document.createElement("p");
+    customer.textContent =
+      "الزبون: " + orderText(order.customer_name);
 
-    const status = document.createElement("span");
-    status.className = "order-status";
-    status.textContent = orderStatusName(order.status);
+    const phone = document.createElement("p");
+    phone.textContent =
+      "الهاتف: " + orderText(order.phone);
 
-    head.append(number, status);
-    card.appendChild(head);
+    const address = document.createElement("p");
+    address.textContent =
+      "العنوان: " + orderText(order.address);
 
-    const meta = document.createElement("div");
-    meta.className = "order-meta";
+    const method = document.createElement("p");
+    method.textContent =
+      "طريقة الاستلام: " + orderText(order.delivery_method);
 
-    const details = [
-      ["الزبون", order.customer_name],
-      ["الهاتف", order.phone],
-      ["العنوان", order.address],
-      ["طريقة الاستلام", order.delivery_method === "pickup" ? "استلام من المتجر" : "توصيل"],
-      ["التاريخ", orderDate(order.created_at)],
-      ["ملاحظات", order.notes]
-    ];
+    const date = document.createElement("p");
+    date.textContent =
+      "التاريخ: " + orderDate(order.created_at);
 
-    details.forEach(([label, value]) => {
-      const line = document.createElement("div");
-      line.textContent = label + ": " + orderText(value);
-      meta.appendChild(line);
+    const notes = document.createElement("p");
+    notes.textContent =
+      "ملاحظات: " + orderText(order.notes);
+
+    const itemsTitle = document.createElement("h4");
+    itemsTitle.textContent = "المنتجات:";
+
+    const itemsList = document.createElement("ul");
+
+    (Array.isArray(order.items) ? order.items : []).forEach(item => {
+      const li = document.createElement("li");
+
+      li.textContent =
+        orderText(item.product_name) +
+        " × " + Number(item.quantity || 0) +
+        " — " + Number(item.line_total || 0) + " درهم";
+
+      itemsList.appendChild(li);
     });
 
-    card.appendChild(meta);
+    const total = document.createElement("h3");
+    total.textContent =
+      "المجموع: " + Number(order.total || 0) + " درهم";
 
-    const itemsBox = document.createElement("div");
-    itemsBox.className = "order-items";
-
-    const itemsTitle = document.createElement("strong");
-    itemsTitle.textContent = "المنتجات:";
-    itemsBox.appendChild(itemsTitle);
-
-    const items = Array.isArray(order.items)
-      ? order.items
-      : (Array.isArray(order.order_items) ? order.order_items : []);
-
-    if (!items.length) {
-      const noItems = document.createElement("div");
-      noItems.textContent = "تفاصيل المنتجات غير متوفرة.";
-      itemsBox.appendChild(noItems);
-    } else {
-      items.forEach(item => {
-        const line = document.createElement("div");
-        const productName = item.product_name || item.name || item.product_id || "منتج";
-        const quantity = item.quantity || 1;
-        const price = item.price ?? item.unit_price ?? "";
-        line.textContent =
-          orderText(productName) + " × " + quantity +
-          (price !== "" ? " — " + price + " درهم" : "");
-        itemsBox.appendChild(line);
-      });
-    }
-
-    card.appendChild(itemsBox);
-
-    const total = document.createElement("div");
-    total.className = "order-total";
-    total.textContent = "المجموع: " + orderText(order.total) + " درهم";
-    card.appendChild(total);
-
-    const actions = document.createElement("div");
-    actions.className = "order-actions";
+    const status = document.createElement("p");
+    status.textContent =
+      "الحالة الحالية: " + orderStatusName(order.status);
 
     const select = document.createElement("select");
 
@@ -1017,74 +715,68 @@ function renderOrders(orders) {
       const option = document.createElement("option");
       option.value = value;
       option.textContent = label;
-      if (order.status === value) option.selected = true;
       select.appendChild(option);
     });
 
-    const saveButton = document.createElement("button");
-    saveButton.type = "button";
-    saveButton.textContent = "حفظ الحالة";
+    select.value = order.status || "new";
 
-    saveButton.addEventListener("click", async () => {
-      saveButton.disabled = true;
-      saveButton.textContent = "جارٍ الحفظ...";
+    const updateButton = document.createElement("button");
+    updateButton.type = "button";
+    updateButton.textContent = "تحديث حالة الطلب";
+
+    updateButton.addEventListener("click", async () => {
+      updateButton.disabled = true;
 
       try {
-        const response = await fetch(
+        await api(
           "/api/orders/" + encodeURIComponent(order.id) + "/status",
           {
             method: "PUT",
-            credentials: "same-origin",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ status: select.value })
+            body: JSON.stringify({
+              status: select.value
+            })
           }
         );
 
-        if (!response.ok) {
-          throw new Error("تعذر تحديث الحالة");
-        }
-
-        showOrdersNotice("تم تحديث حالة الطلب بنجاح.");
-        await loadOrders();
+        alert("تم تحديث حالة الطلب.");
+        await loadOrders(true);
 
       } catch (error) {
-        alert("لم يتم تحديث حالة الطلب. حاول مرة أخرى.");
-        console.error(error);
+        alert("تعذر تحديث الطلب: " + error.message);
       } finally {
-        saveButton.disabled = false;
-        saveButton.textContent = "حفظ الحالة";
+        updateButton.disabled = false;
       }
     });
 
-    actions.append(select, saveButton);
-    card.appendChild(actions);
-    list.appendChild(card);
+    card.append(
+      title,
+      customer,
+      phone,
+      address,
+      method,
+      date,
+      notes,
+      itemsTitle,
+      itemsList,
+      total,
+      status,
+      select,
+      updateButton
+    );
+
+    container.appendChild(card);
   });
 }
 
-/* إضافة تنبيه داخل قسم الطلبات */
-(function prepareOrdersSection() {
-  const list = document.getElementById("ordersList");
-  if (!list) return;
+function logout() {
+  stopOrdersPolling();
 
-  if (!document.getElementById("ordersNotice")) {
-    const notice = document.createElement("div");
-    notice.id = "ordersNotice";
-    list.parentNode.insertBefore(notice, list);
-  }
+  knownOrderIds = [];
+  ordersFirstLoad = true;
 
-  /* تحميل الطلبات تلقائياً بعد تسجيل الدخول */
-  loadOrders(true);
-
-  if (ordersPollTimer) clearInterval(ordersPollTimer);
-
-  ordersPollTimer = setInterval(() => {
-    loadOrders();
-  }, 15000);
-})();
-</script>
+  location.reload();
+}
 
 </script>
-
 </body>
 </html>
