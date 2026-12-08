@@ -53,6 +53,7 @@ header{width:100%;background:rgba(255,255,255,.97);padding:13px max(4%,calc((100
 .layout{display:grid;grid-template-columns:205px minmax(0,1fr);gap:22px;align-items:start;width:100%;min-width:0;margin-top:24px}
 .layout>section{min-width:0}
 .sidebar{min-width:0;background:white;border:1px solid var(--line);border-radius:17px;padding:15px;position:sticky;top:88px;box-shadow:0 5px 18px #00000005}
+.sidebar{transition:opacity .2s,transform .2s}.layout.sidebar-collapsed{grid-template-columns:minmax(0,1fr)}.sidebar.sidebar-hidden{display:none}
 .sidebar h3{font-size:15px;margin:2px 5px 13px;font-weight:900}
 .categories{display:flex;flex-direction:column;gap:6px;min-width:0}
 .category{background:transparent;border:1px solid transparent;border-radius:10px;padding:11px 10px;text-align:right;cursor:pointer;font-size:13px;color:#50515a;transition:.18s}
@@ -112,6 +113,7 @@ footer{text-align:center;padding:26px 15px 30px;color:#85858c;background:white;m
 .details-image img{width:100%;height:100%;object-fit:contain}
 .details-box h2{margin:10px 0;font-size:20px}
 .details-description{color:#666;line-height:1.8;white-space:pre-wrap;margin:12px 0;overflow-wrap:anywhere}
+.details-variants{margin:14px 0;padding:12px;background:#fafafa;border:1px solid var(--line);border-radius:12px}.details-variants label{display:block;font-size:13px;font-weight:bold;margin-bottom:8px}.details-variants select{width:100%;padding:12px;border:1px solid #ddd;border-radius:9px;background:white;font-size:14px}.details-variant-stock{font-size:12px;color:#666;margin-top:8px}
 .bottom-nav{display:none}
 
 /* تنظيم بطاقات المنتجات وتقسيم الكتالوج حسب الأقسام */
@@ -357,6 +359,7 @@ footer{font-size:11px;padding:20px 10px 24px;margin-top:25px}
 <h2 id="detailsName"></h2>
 <div class="price" id="detailsPrice"></div>
 <p class="details-description" id="detailsDescription"></p>
+<div id="detailsVariants" class="details-variants" style="display:none"></div>
 <button class="add-button" id="detailsAddButton">أضف إلى السلة +</button>
 </div>
 </div>
@@ -446,13 +449,41 @@ function getImage(product) {
     : (icons[product.category] || "🛍️");
 }
 
+function getSellableProduct(id) {
+  for (const product of products) {
+    if (Number(product.id) === Number(id) && !product.has_variants) return product;
+    if (Array.isArray(product.variants)) {
+      const variant = product.variants.find(item => Number(item.id) === Number(id));
+      if (variant) return { ...variant, name: product.name, category: product.category, parent_name: product.name };
+    }
+  }
+  return null;
+}
+
+function catalogAvailable(product) {
+  return product.has_variants
+    ? (product.variants || []).some(isAvailable)
+    : isAvailable(product);
+}
+
+function catalogPrice(product) {
+  if (!product.has_variants) return getProductPrice(product);
+  const prices = (product.variants || []).filter(isAvailable).map(getProductPrice);
+  return prices.length ? Math.min(...prices) : 0;
+}
+
 function productCard(product) {
   const id = Number(product.id);
   const price = Number(product.price) || 0;
   const offer = isOfferActive(product);
-  const available = isAvailable(product);
+  const available = catalogAvailable(product);
   const isNew = isTrue(product.is_new_featured);
   const categoryLabel = categoryNames[product.category] || "منتجات المتجر";
+  const priceMarkup = product.has_variants
+    ? (available ? `ابتداءً من ${catalogPrice(product).toFixed(2)} <small>درهم</small>` : "غير متوفر")
+    : (offer
+      ? `${getProductPrice(product).toFixed(2)} <small>درهم</small><span class="old-price">${price.toFixed(2)}</span>`
+      : `${price.toFixed(2)} <small>درهم</small>`);
 
   return `
   <article class="product">
@@ -462,29 +493,21 @@ function productCard(product) {
       onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openProductDetails(${id})}">
       ${getImage(product)}
       ${offer ? '<span class="image-badge">عرض</span>' : ''}
+      ${product.has_variants ? '<span class="image-badge" style="top:auto;bottom:8px">أنواع متعددة</span>' : ''}
     </div>
-
     <div class="product-meta">
       <span class="product-category">${escapeHTML(categoryLabel)}</span>
       ${isNew ? '<span class="tag new-tag">جديد</span>' : ''}
     </div>
-
     <h3 onclick="openProductDetails(${id})">${escapeHTML(product.name)}</h3>
-
     <div class="product-price-row">
-      <div class="price">
-        ${offer
-          ? `${getProductPrice(product).toFixed(2)} <small>درهم</small>
-             <span class="old-price">${price.toFixed(2)}</span>`
-          : `${price.toFixed(2)} <small>درهم</small>`}
-      </div>
-      <span class="availability ${available ? 'available' : 'unavailable'}">
-        ${available ? 'متوفر' : 'نفد'}
-      </span>
+      <div class="price">${priceMarkup}</div>
+      <span class="availability ${available ? 'available' : 'unavailable'}">${available ? 'متوفر' : 'نفد'}</span>
     </div>
-
     ${available
-      ? `<button class="add-button" onclick="addToCart(${id})"><span>＋</span> أضف إلى السلة</button>`
+      ? (product.has_variants
+        ? `<button class="add-button" onclick="openProductDetails(${id})">اختر النوع</button>`
+        : `<button class="add-button" onclick="addToCart(${id})"><span>＋</span> أضف إلى السلة</button>`)
       : '<button class="add-button" disabled>غير متوفر حالياً</button>'}
   </article>`;
 }
@@ -524,15 +547,9 @@ async function loadProducts() {
 
 function syncCartWithProducts() {
   cart = cart.map(item => {
-    const current = products.find(
-      product => Number(product.id) === Number(item.id)
-    );
-
-    return current
-      ? { ...current, quantity:item.quantity }
-      : item;
+    const current = getSellableProduct(item.id);
+    return current ? { ...current, quantity:item.quantity } : item;
   });
-
   saveCart();
 }
 
@@ -611,7 +628,8 @@ function renderProducts() {
       product.name || "",
       product.category || "",
       categoryLabel,
-      product.description || ""
+      product.description || "",
+      ...(product.variants || []).map(variant => variant.variant_label || "")
     ].join(" ").toLowerCase();
 
     return matchesCategory && text.includes(search);
@@ -668,49 +686,65 @@ function renderProducts() {
 }
 
 function openProductDetails(id) {
-  const product = products.find(
-    item => Number(item.id) === Number(id)
-  );
-
+  const product = products.find(item => Number(item.id) === Number(id));
   if (!product) return;
 
-  const price = Number(product.price) || 0;
-  const offer = isOfferActive(product);
-  const available = isAvailable(product);
-
-  document.getElementById("detailsImage").innerHTML =
-    getImage(product);
-
-  document.getElementById("detailsName").textContent =
-    product.name || "";
-
-  document.getElementById("detailsPrice").innerHTML = offer
-    ? `${getProductPrice(product).toFixed(2)} درهم
-       <span class="old-price">${price.toFixed(2)} درهم</span>`
-    : `${price.toFixed(2)} درهم`;
-
+  const variantsBox = document.getElementById("detailsVariants");
+  const addButton = document.getElementById("detailsAddButton");
+  document.getElementById("detailsImage").innerHTML = getImage(product);
+  document.getElementById("detailsName").textContent = product.name || "";
   document.getElementById("detailsDescription").textContent =
-    product.description ||
-    "لا توجد تفاصيل إضافية لهذا المنتج حالياً.";
+    product.description || "لا توجد تفاصيل إضافية لهذا المنتج حالياً.";
 
-  const addButton =
-    document.getElementById("detailsAddButton");
+  if (product.has_variants && Array.isArray(product.variants)) {
+    variantsBox.style.display = "block";
+    variantsBox.innerHTML = `
+      <label for="detailsVariantSelect">اختر الماركة أو الحجم</label>
+      <select id="detailsVariantSelect">
+        ${product.variants.map(variant => `
+          <option value="${Number(variant.id)}">
+            ${escapeHTML(variant.variant_label)} — ${Number(variant.price).toFixed(2)} درهم
+            ${isAvailable(variant) ? "" : "(غير متوفر)"}
+          </option>`).join("")}
+      </select>
+      <div class="details-variant-stock" id="detailsVariantStock"></div>`;
+    const select = document.getElementById("detailsVariantSelect");
+    const updateChoice = () => {
+      const variant = product.variants.find(item => Number(item.id) === Number(select.value));
+      if (!variant) return;
+      document.getElementById("detailsPrice").textContent =
+        getProductPrice(variant).toFixed(2) + " درهم";
+      document.getElementById("detailsVariantStock").textContent =
+        isAvailable(variant) ? "متوفر — الكمية في المخزون: " + Number(variant.stock_quantity) : "هذا النوع غير متوفر حالياً";
+      addButton.disabled = !isAvailable(variant);
+      addButton.textContent = isAvailable(variant) ? "أضف النوع المختار إلى السلة +" : "غير متوفر حالياً";
+    };
+    select.addEventListener("change", updateChoice);
+    updateChoice();
+    addButton.onclick = () => {
+      const variant = product.variants.find(item => Number(item.id) === Number(select.value));
+      if (!variant || !isAvailable(variant)) return;
+      addToCart(Number(variant.id));
+      closeProductDetails();
+    };
+  } else {
+    variantsBox.style.display = "none";
+    variantsBox.replaceChildren();
+    const price = Number(product.price) || 0;
+    const offer = isOfferActive(product);
+    const available = isAvailable(product);
+    document.getElementById("detailsPrice").textContent =
+      (offer ? getProductPrice(product) : price).toFixed(2) + " درهم";
+    addButton.disabled = !available;
+    addButton.textContent = available ? "أضف إلى السلة +" : "غير متوفر حالياً";
+    addButton.onclick = () => {
+      if (!available) return;
+      addToCart(Number(product.id));
+      closeProductDetails();
+    };
+  }
 
-  addButton.disabled = !available;
-
-  addButton.textContent = available
-    ? "أضف إلى السلة +"
-    : "غير متوفر حالياً";
-
-  addButton.onclick = () => {
-    if (!available) return;
-
-    addToCart(Number(product.id));
-    closeProductDetails();
-  };
-
-  document.getElementById("detailsOverlay")
-    .classList.add("show");
+  document.getElementById("detailsOverlay").classList.add("show");
 }
 
 function closeProductDetails(event) {
@@ -752,9 +786,7 @@ function loadSavedCart() {
 }
 
 function addToCart(id) {
-  const product = products.find(
-    item => Number(item.id) === Number(id)
-  );
+  const product = getSellableProduct(id);
 
   if (!product || !isAvailable(product)) {
     alert("عذراً، هذا المنتج غير متوفر حالياً.");
@@ -797,9 +829,7 @@ function changeQuantity(id, amount) {
   if (!item) return;
 
   if (amount > 0) {
-    const current = products.find(
-      product => Number(product.id) === Number(id)
-    );
+    const current = getSellableProduct(id);
 
     if (!current || !isAvailable(current)) {
       alert("هذا المنتج غير متوفر حالياً.");
@@ -879,7 +909,7 @@ function renderCart() {
     <div class="cart-item">
       <div>
         <div class="cart-item-name">
-          ${escapeHTML(item.name)}
+          ${escapeHTML(item.name)}${item.variant_label ? " · " + escapeHTML(item.variant_label) : ""}
         </div>
 
         <div class="cart-item-price">
@@ -935,9 +965,7 @@ function checkoutMessage() {
   }
 
   const unavailable = cart.some(item => {
-    const current = products.find(
-      product => Number(product.id) === Number(item.id)
-    );
+    const current = getSellableProduct(item.id);
     return !current || !isAvailable(current);
   });
 
@@ -1085,6 +1113,31 @@ document.addEventListener("keydown", event => {
     if (checkout) checkout.remove();
   }
 });
+
+let lastScrollY = window.scrollY;
+let sidebarScrollTick = false;
+window.addEventListener("scroll", () => {
+  if (sidebarScrollTick) return;
+  sidebarScrollTick = true;
+  window.requestAnimationFrame(() => {
+    const layout = document.getElementById("shop");
+    const sidebar = document.querySelector(".sidebar");
+    if (layout && sidebar) {
+      const currentY = window.scrollY;
+      const scrollingDown = currentY > lastScrollY;
+      const pastShop = layout.getBoundingClientRect().top < 120;
+      if (pastShop && scrollingDown && currentY > 180) {
+        sidebar.classList.add("sidebar-hidden");
+        layout.classList.add("sidebar-collapsed");
+      } else if (!scrollingDown || currentY < 120) {
+        sidebar.classList.remove("sidebar-hidden");
+        layout.classList.remove("sidebar-collapsed");
+      }
+      lastScrollY = currentY;
+    }
+    sidebarScrollTick = false;
+  });
+}, { passive:true });
 
 loadSavedCart();
 loadProducts();
