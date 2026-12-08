@@ -62,6 +62,15 @@ button.small{width:auto;padding:10px 14px;font-size:14px;min-height:42px}
 .order-actions button{width:auto;flex:0 0 auto;margin:0;padding:10px 16px}
 #ordersNotice{display:none;background:#fff3cd;color:#664d03;border:1px solid #ffecb5;border-radius:9px;padding:12px;margin:12px 0;font-weight:bold}
 .order-status{display:inline-block;padding:5px 9px;border-radius:20px;background:#eee;font-size:12px}
+.admin-nav{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:12px 0 16px}
+.admin-nav button{margin:0;padding:11px 5px;background:#e9edf2;color:#333;font-size:14px}
+.admin-nav button.active{background:#c90024;color:#fff}
+.stock-edit{display:flex;gap:8px;align-items:center;margin-top:12px}
+.stock-edit input{margin:0;max-width:120px}
+.stock-edit button{margin:0;flex:1}
+.product-card{border:1px solid #eee;border-radius:12px;padding:14px;margin:12px 0;background:#fff}
+.product-card h3{margin:8px 0}
+.product-card p{margin:5px 0;color:#555}
 
 @media(max-width:550px){
  main{margin:10px auto;padding:9px}
@@ -104,7 +113,14 @@ button.small{width:auto;padding:10px 14px;font-size:14px;min-height:42px}
 <div class="status">الأسعار والمخزون خاصان بالفرع المختار.</div>
 </div>
 
-<div class="card" id="ordersCard">
+<nav class="admin-nav" aria-label="أقسام الإدارة">
+<button type="button" class="active" data-section="home" onclick="showSection('home')">الرئيسية</button>
+<button type="button" data-section="orders" onclick="showSection('orders')">الطلبات</button>
+<button type="button" data-section="add" onclick="showSection('add')">إضافة منتج</button>
+<button type="button" data-section="inventory" onclick="showSection('inventory')">المخزون</button>
+</nav>
+
+<div class="card" data-view="orders" id="ordersCard">
 <h2>طلبات الزبائن</h2>
 <div class="stats">
 <div class="stat">
@@ -126,7 +142,7 @@ button.small{width:auto;padding:10px 14px;font-size:14px;min-height:42px}
 <div class="status">تحديث تلقائي للطلبات كل 15 ثانية.</div>
 </div>
 
-<div class="card">
+<div class="card" data-view="home">
 <h2>ملخص المخزون</h2>
 <div class="stats">
 <div class="stat">
@@ -144,7 +160,7 @@ button.small{width:auto;padding:10px 14px;font-size:14px;min-height:42px}
 </div>
 </div>
 
-<div class="card">
+<div class="card" data-view="add">
 <h2>إضافة منتج جديد</h2>
 
 <input id="name" placeholder="اسم المنتج">
@@ -170,8 +186,8 @@ button.small{width:auto;padding:10px 14px;font-size:14px;min-height:42px}
 <div id="message"></div>
 </div>
 
-<div class="card">
-<h2>منتجات الفرع والمخزون والعروض</h2>
+<div class="card" data-view="inventory">
+<h2>إدارة المخزون</h2>
 <div class="status">يمكنك تعديل السعر والمخزون، وتفعيل العروض، واختيار المنتجات التي تظهر في «وصل حديثاً».</div>
 <input id="productSearch" placeholder="ابحث عن منتج..." oninput="filterProducts()">
 <div id="products">جار تحميل المنتجات...</div>
@@ -285,6 +301,7 @@ async function login() {
     document.getElementById("login").classList.add("hidden");
     document.getElementById("dashboard").classList.remove("hidden");
     document.getElementById("password").value = "";
+    showSection("home");
 
     knownOrderIds = new Set();
     ordersFirstLoad = true;
@@ -328,6 +345,19 @@ async function loadBranches() {
   }
 }
  
+function showSection(section) {
+  document.querySelectorAll("[data-view]").forEach(card => {
+    card.classList.toggle("hidden", card.dataset.view !== section);
+  });
+
+  document.querySelectorAll(".admin-nav button").forEach(button => {
+    button.classList.toggle("active", button.dataset.section === section);
+  });
+
+  if (section === "orders") loadOrders(true);
+  if (section === "inventory") loadProducts();
+}
+
 function getProductStatus(product) {
   const stock = Number(product.stock_quantity ?? product.stock ?? 0);
   const available = product.is_available ?? product.available;
@@ -461,6 +491,24 @@ function renderProducts(products = allProducts) {
 
     card.append(name, price, stock, category, status);
 
+    const stockEditor = document.createElement("div");
+    stockEditor.className = "stock-edit";
+
+    const stockInput = document.createElement("input");
+    stockInput.type = "number";
+    stockInput.min = "0";
+    stockInput.step = "1";
+    stockInput.value = Number(product.stock_quantity ?? product.stock ?? 0);
+    stockInput.setAttribute("aria-label", "الكمية الجديدة للمخزون");
+
+    const stockButton = document.createElement("button");
+    stockButton.type = "button";
+    stockButton.textContent = "حفظ الكمية";
+    stockButton.addEventListener("click", () => saveStock(product, stockInput, stockButton));
+
+    stockEditor.append(stockInput, stockButton);
+    card.appendChild(stockEditor);
+
     if (product.image) {
       const image = document.createElement("img");
       image.src = product.image;
@@ -474,6 +522,47 @@ function renderProducts(products = allProducts) {
 
     container.appendChild(card);
   });
+}
+
+async function saveStock(product, input, button) {
+  const quantity = Number(input.value);
+
+  if (!Number.isInteger(quantity) || quantity < 0) {
+    alert("أدخل كمية صحيحة تساوي صفراً أو أكثر.");
+    return;
+  }
+
+  const branchId = Number(document.getElementById("branchSelect").value);
+  if (!product.id || !branchId) {
+    alert("تعذر تحديد المنتج أو الفرع.");
+    return;
+  }
+
+  button.disabled = true;
+  try {
+    await api("/api/branch-products/" + encodeURIComponent(product.id), {
+      method: "PUT",
+      body: JSON.stringify({
+        price: Number(product.price || 0),
+        stock_quantity: quantity,
+        is_available: product.is_available === undefined
+          ? true
+          : Boolean(product.is_available),
+        is_offer: product.is_offer ?? 0,
+        offer_price: product.offer_price ?? null,
+        offer_ends_at: product.offer_ends_at ?? null,
+        is_new_featured: product.is_new_featured ?? 0
+      })
+    });
+
+    product.stock_quantity = quantity;
+    alert("تم تحديث المخزون بنجاح.");
+    await loadProducts();
+  } catch (error) {
+    alert("تعذر تحديث المخزون: " + error.message);
+  } finally {
+    button.disabled = false;
+  }
 }
 
 async function saveProduct() {
