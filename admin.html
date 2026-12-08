@@ -390,6 +390,98 @@ function showSection(section) {
   if (section === "club") loadClub();
 }
 
+async function loadClub() {
+  try {
+    const summary = await api("/api/club/summary");
+    document.getElementById("clubMembersCount").textContent = summary.members_count;
+    document.getElementById("clubPointsBalance").textContent = summary.points_balance;
+    document.getElementById("clubSalesMonth").textContent = Number(summary.sales_this_month).toFixed(2) + " DH";
+    await loadClubMembers();
+  } catch (error) {
+    const list = document.getElementById("clubMembersList");
+    if (list) list.textContent = error.message;
+  }
+}
+
+async function loadClubMembers() {
+  const container = document.getElementById("clubMembersList");
+  if (!container) return;
+  try {
+    const search = document.getElementById("clubMemberSearch")?.value.trim() || "";
+    const members = await api("/api/club/members?search=" + encodeURIComponent(search));
+    container.replaceChildren();
+    if (!members.length) { container.textContent = "لا يوجد أعضاء مطابقون للبحث."; return; }
+    members.forEach(member => {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "club-member";
+      button.classList.toggle("selected", document.getElementById("clubSelectedMemberId").value === String(member.id));
+      const tier = Number(member.lifetime_earned) >= 1500 ? "VIP" : Number(member.lifetime_earned) >= 500 ? "Gold" : "Silver";
+      const name = document.createElement("strong");
+      name.textContent = member.first_name + " — " + member.membership_no;
+      const details = document.createElement("small");
+      details.textContent = member.phone + " | الرصيد: " + member.points_balance + " نقطة | المستوى: " + tier;
+      button.append(name, details);
+      button.addEventListener("click", () => selectClubMember(member));
+      container.appendChild(button);
+    });
+  } catch (error) { container.textContent = "تعذر تحميل الأعضاء: " + error.message; }
+}
+
+function selectClubMember(member) {
+  document.getElementById("clubSelectedMemberId").value = member.id;
+  document.getElementById("clubSelectedMember").textContent = "العضو المختار: " + member.first_name + " (" + member.membership_no + ")";
+  loadClubMembers();
+  loadClubMemberHistory(member.id);
+}
+
+async function loadClubMemberHistory(memberId) {
+  const container = document.getElementById("clubMemberHistory");
+  container.textContent = "جار تحميل السجل...";
+  try {
+    const rows = await api("/api/club/members/" + encodeURIComponent(memberId) + "/transactions");
+    container.replaceChildren();
+    if (!rows.length) { container.textContent = "لا توجد مشتريات مسجلة لهذا العضو."; return; }
+    rows.forEach(row => {
+      const item = document.createElement("div");
+      item.className = "club-history-row";
+      const date = new Date(row.created_at);
+      const dateText = Number.isNaN(date.getTime()) ? row.created_at : date.toLocaleString("ar-MA");
+      item.textContent = row.invoice_ref + " | " + (Number(row.amount_cents) / 100).toFixed(2) + " DH | +" + row.points_earned + " نقطة | " + (row.branch_name || "") + " | " + dateText + " | العامل: " + row.staff_name;
+      container.appendChild(item);
+    });
+  } catch (error) { container.textContent = "تعذر تحميل سجل العضو: " + error.message; }
+}
+
+async function createClubMember() {
+  const message = document.getElementById("clubCreateMessage");
+  message.textContent = "جار إنشاء العضوية...";
+  try {
+    const result = await api("/api/club/members", { method:"POST", body:JSON.stringify({ first_name:document.getElementById("clubFirstName").value.trim(), phone:document.getElementById("clubPhone").value.trim(), show_leaderboard:document.getElementById("clubLeaderboardConsent").checked }) });
+    message.textContent = "تم إنشاء العضوية بنجاح: " + result.membership_no;
+    document.getElementById("clubFirstName").value = "";
+    document.getElementById("clubPhone").value = "";
+    document.getElementById("clubLeaderboardConsent").checked = false;
+    await loadClub();
+  } catch (error) { message.textContent = error.message; }
+}
+
+async function recordClubPurchase() {
+  const message = document.getElementById("clubPurchaseMessage");
+  const memberId = Number(document.getElementById("clubSelectedMemberId").value);
+  const branchId = Number(document.getElementById("branchSelect").value);
+  message.textContent = "جار تسجيل العملية...";
+  if (!memberId) { message.textContent = "اختر عضواً من قائمة البحث أولاً."; return; }
+  try {
+    const result = await api("/api/club/purchases", { method:"POST", body:JSON.stringify({ member_id:memberId, branch_id:branchId, invoice_ref:document.getElementById("clubInvoiceRef").value.trim(), amount:Number(document.getElementById("clubPurchaseAmount").value), staff_name:document.getElementById("clubStaffName").value.trim() }) });
+    message.textContent = "تم تسجيل الشراء وإضافة " + result.points_earned + " نقطة.";
+    document.getElementById("clubInvoiceRef").value = "";
+    document.getElementById("clubPurchaseAmount").value = "";
+    await loadClub();
+    await loadClubMemberHistory(memberId);
+  } catch (error) { message.textContent = error.message; }
+}
+
 function getProductStatus(product) {
   const stock = Number(product.stock_quantity ?? product.stock ?? 0);
   const available = product.is_available ?? product.available;
