@@ -72,7 +72,9 @@ button.small{width:auto;padding:10px 14px;font-size:14px;min-height:42px}
 .order-filter button{width:auto;flex:1;margin:0;background:#eef1f5;color:#333;padding:9px;font-size:13px}
 .order-filter button.active{background:#c90024;color:#fff}
 .order-actions select{background:#fff}
-.admin-nav{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:12px 0 16px}
+.admin-nav{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin:12px 0 16px}
+.club-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:12px 0}.club-stat{background:#f4f7fb;border-radius:10px;padding:12px;text-align:center}.club-stat strong{display:block;font-size:22px;color:#1769aa;margin-bottom:5px}.club-stat span{font-size:12px;color:#555}.club-member{border:1px solid #e4e8ee;border-radius:10px;padding:12px;margin:9px 0;background:#fff;cursor:pointer;text-align:right}.club-member.selected{border:2px solid #1769aa;background:#f3f8ff}.club-member small{display:block;color:#666;margin-top:5px}.club-note{background:#fff8e8;border:1px solid #f2dfb0;border-radius:9px;padding:10px;font-size:13px;line-height:1.7}.club-history-row{border-bottom:1px solid #eee;padding:10px 0;font-size:14px;line-height:1.8}
+@media(max-width:550px){.admin-nav{grid-template-columns:repeat(2,1fr)}.club-stats{grid-template-columns:repeat(2,1fr)}}
 .admin-nav button{margin:0;padding:11px 5px;background:#e9edf2;color:#333;font-size:14px}
 .admin-nav button.active{background:#c90024;color:#fff}
 .stock-edit{display:flex;gap:8px;align-items:center;margin-top:12px}
@@ -128,6 +130,7 @@ button.small{width:auto;padding:10px 14px;font-size:14px;min-height:42px}
 <button type="button" data-section="orders" onclick="showSection('orders')">الطلبات</button>
 <button type="button" data-section="add" onclick="showSection('add')">إضافة منتج</button>
 <button type="button" data-section="inventory" onclick="showSection('inventory')">المخزون</button>
+<button type="button" data-section="club" onclick="showSection('club')">SEVEN CLUB</button>
 </nav>
 
 <div class="card" data-view="orders" id="ordersCard">
@@ -202,6 +205,16 @@ button.small{width:auto;padding:10px 14px;font-size:14px;min-height:42px}
 <div id="message"></div>
 </div>
 
+<div class="card" data-view="club">
+<h2>SEVEN CLUB — إدارة ولاء الزبائن</h2>
+<div class="club-note">النسخة الأولى: تسجيل الأعضاء والمشتريات وتتبع النقاط. القاعدة الأولية: كل 10 دراهم كاملة تمنح نقطة واحدة، ويمكن مراجعة التقريب قبل اعتمادها نهائياً.</div>
+<div class="club-stats"><div class="club-stat"><strong id="clubMembersCount">0</strong><span>الأعضاء النشطون</span></div><div class="club-stat"><strong id="clubPointsBalance">0</strong><span>النقاط في أرصدة الأعضاء</span></div><div class="club-stat"><strong id="clubSalesMonth">0 DH</strong><span>مبيعات الأعضاء هذا الشهر</span></div></div>
+<div class="product-card"><h3>إضافة عضو جديد</h3><div class="fields"><input id="clubFirstName" maxlength="60" placeholder="الاسم الأول"><input id="clubPhone" type="tel" maxlength="20" placeholder="رقم الهاتف"></div><label class="check-row"><input id="clubLeaderboardConsent" type="checkbox"> يوافق على ظهور اسمه الأول في ترتيب الشهر</label><button type="button" onclick="createClubMember()">إنشاء عضوية</button><div id="clubCreateMessage" class="status" aria-live="polite"></div></div>
+<div class="product-card"><h3>تسجيل شراء وإضافة نقاط</h3><div id="clubSelectedMember" class="status">لم يتم اختيار عضو بعد.</div><input id="clubSelectedMemberId" type="hidden"><div class="fields"><input id="clubInvoiceRef" maxlength="80" placeholder="رقم الفاتورة (فريد)"><input id="clubPurchaseAmount" type="number" min="0.01" step="0.01" placeholder="قيمة الفاتورة بالدرهم"></div><input id="clubStaffName" maxlength="80" placeholder="اسم العامل الذي سجل العملية"><button type="button" onclick="recordClubPurchase()">تأكيد الشراء وإضافة النقاط</button><div id="clubPurchaseMessage" class="status" aria-live="polite"></div></div>
+<div class="product-card"><h3>البحث عن عضو</h3><input id="clubMemberSearch" placeholder="ابحث بالاسم أو الهاتف أو رقم العضوية" oninput="loadClubMembers()"><div id="clubMembersList" class="status">جار تحميل الأعضاء...</div></div>
+<div class="product-card"><h3>سجل مشتريات العضو</h3><div id="clubMemberHistory" class="status">اختر عضواً لعرض سجله.</div></div>
+<div class="club-note">هذه نسخة أولى للإدارة. تسجيل دخول الزبون وكلمة المرور وSMS وبطاقة QR والاستبدال وحسابات العمال والجوائز الشهرية ستأتي في مراحل لاحقة. لم يتم تفعيل رسائل SMS.</div>
+</div>
 <div class="card" data-view="inventory">
 <h2>إدارة المخزون</h2>
 <div class="status">يمكنك تعديل السعر والمخزون، وتفعيل العروض، واختيار المنتجات التي تظهر في «وصل حديثاً».</div>
@@ -374,6 +387,7 @@ function showSection(section) {
 
   if (section === "orders") loadOrders(true);
   if (section === "inventory") loadProducts();
+  if (section === "club") loadClub();
 }
 
 function getProductStatus(product) {
