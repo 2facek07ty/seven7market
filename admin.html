@@ -364,7 +364,12 @@ function updateStats() {
 
 async function loadProducts() {
   try {
-    const result = await api("/api/branch-products");
+    const branchSelect = document.getElementById("branchSelect");
+    const branchId = branchSelect ? branchSelect.value : "";
+    const endpoint = branchId
+      ? "/api/branch-products?branch_id=" + encodeURIComponent(branchId)
+      : "/api/branch-products";
+    const result = await api(endpoint);
 
     allProducts = Array.isArray(result)
       ? result
@@ -496,7 +501,8 @@ async function saveProduct() {
         category,
         stock,
         description,
-        image
+        image,
+        branch_id: Number(document.getElementById("branchSelect").value)
       })
     });
 
