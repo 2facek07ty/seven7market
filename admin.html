@@ -902,8 +902,6 @@ function addVariantRow() {
   remove.type = "button";
   remove.className = "remove-variant";
   remove.textContent = "حذف هذا النوع";
-  remove.addEventListener("click", () => row.remove());
-
   row.append(rowTitle, label, price, stock, image, remove);
   container.appendChild(row);
 
