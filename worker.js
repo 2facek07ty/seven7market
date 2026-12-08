@@ -727,10 +727,15 @@ export default {
               return json({ error: "بيانات المنتج غير صحيحة" }, 400);
             }
 
-            const branch = await getDefaultBranch(env.DB);
+            const requestedBranchId = Number(data.branch_id);
+            const branch = Number.isInteger(requestedBranchId) && requestedBranchId > 0
+              ? await env.DB.prepare(
+                  "SELECT id, name FROM branches WHERE id = ? AND is_active = 1"
+                ).bind(requestedBranchId).first()
+              : await getDefaultBranch(env.DB);
 
             if (!branch) {
-              return json({ error: "لا يوجد فرع نشط" }, 400);
+              return json({ error: "الفرع المحدد غير موجود أو غير نشط" }, 400);
             }
 
             const result = await env.DB.prepare(`
