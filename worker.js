@@ -316,7 +316,10 @@ export default {
 
           return json(results.map(product => {
             const variants = variantsByParent.get(Number(product.id)) || [];
-            return variants.length ? { ...product, has_variants: true, variants } : product;
+            const cleanDescription = String(product.description || "").replace(/\\s*\\[SEVEN_DEMO_TEMP\\]/g, "").trim();
+            return variants.length
+              ? { ...product, description:cleanDescription, has_variants:true, variants }
+              : { ...product, description:cleanDescription };
           }));
         } catch {
           return json({ error: "تعذر قراءة المنتجات" }, 500);
@@ -510,6 +513,7 @@ export default {
                 p.id,
                 p.name,
                 p.variant_label,
+                p.description,
                 bp.price,
                 bp.stock_quantity,
                 bp.is_available,
@@ -528,6 +532,10 @@ export default {
               return json({
                 error: "أحد المنتجات لم يعد متاحاً"
               }, 409);
+            }
+
+            if (String(product.description || "").includes("[SEVEN_DEMO_TEMP]")) {
+              return json({ error: "هذا منتج تجريبي مخصص للمعاينة ولا يمكن طلبه." }, 409);
             }
 
             if (
@@ -881,6 +889,72 @@ export default {
             }
 
             return json({ success: true, status: data.status });
+          }
+
+          // إنشاء وحذف مجموعة المعاينة التجريبية حصراً
+          if (path === "/api/demo-products" && method === "POST") {
+            const branch = await getDefaultBranch(env.DB);
+            if (!branch) return json({ error: "لا يوجد فرع نشط" }, 404);
+            const existing = await env.DB.prepare(
+              "SELECT COUNT(*) AS count FROM products WHERE description LIKE ?"
+            ).bind("%[SEVEN_DEMO_TEMP]%").first();
+            if (Number(existing?.count || 0) > 0) {
+              return json({ error: "المنتجات التجريبية موجودة بالفعل. احذف المجموعة الحالية أولاً." }, 409);
+            }
+            const samples = [
+              { name:"عصير متنوع", category:"drinks", description:"مجموعة تجريبية من نكهات العصير", variants:[["برتقال",4.5],["تفاح",4.5],["مانجو",5]] },
+              { name:"جل الاستحمام", category:"personal", description:"روائح وأشكال مختلفة للمعاينة", variants:[["ألوفيرا",18],["فراولة",18],["جوز الهند",20]] },
+              { name:"شيبس", category:"sweets", description:"نكهات تجريبية", variants:[["ملح",3],["جبن",3.5]] },
+              { name:"شوكولاتة", category:"sweets", description:"أحجام تجريبية", variants:[["صغيرة",5],["كبيرة",10]] },
+              { name:"صلصة الطماطم", category:"canned", description:"عبوة تجريبية", price:6 },
+              { name:"مربى", category:"grocery", description:"نكهات تجريبية", variants:[["فراولة",12],["مشمش",12]] },
+              { name:"صابون", category:"personal", description:"أنواع تجريبية", variants:[["لطيف",5],["مرطب",6],["معطر",5.5]] },
+              { name:"قهوة", category:"grocery", description:"عبوة تجريبية", price:25 },
+              { name:"شامبو أطفال", category:"baby", description:"منتجات عناية تجريبية", variants:[["لطيف",22],["للرضع",24]] },
+              { name:"منظف أرضيات", category:"cleaning", description:"روائح تجريبية", variants:[["ليمون",14],["لافندر",14]] }
+            ];
+            const createdIds = [];
+            for (const item of samples) {
+              const parent = await env.DB.prepare(
+                "INSERT INTO products (name, price, category, image, description, parent_product_id, variant_label) VALUES (?, 0, ?, '', ?, NULL, '')"
+              ).bind(item.name, item.category, item.description + " [SEVEN_DEMO_TEMP]").run();
+              const parentId = Number(parent.meta.last_row_id);
+              createdIds.push(parentId);
+              if (item.variants) {
+                for (const variant of item.variants) {
+                  const child = await env.DB.prepare(
+                    "INSERT INTO products (name, price, category, image, description, parent_product_id, variant_label) VALUES (?, 0, ?, '', ?, ?, ?)"
+                  ).bind(item.name, item.category, item.description + " [SEVEN_DEMO_TEMP]", parentId, variant[0]).run();
+                  const childId = Number(child.meta.last_row_id);
+                  await env.DB.prepare(
+                    "INSERT INTO branch_products (branch_id, product_id, price, stock_quantity, is_available) VALUES (?, ?, ?, 20, 1)"
+                  ).bind(branch.id, childId, variant[1]).run();
+                }
+              } else {
+                await env.DB.prepare(
+                  "INSERT INTO branch_products (branch_id, product_id, price, stock_quantity, is_available) VALUES (?, ?, ?, 20, 1)"
+                ).bind(branch.id, parentId, item.price).run();
+              }
+            }
+            return json({ success:true, products_created:createdIds.length, branch_id:branch.id }, 201);
+          }
+
+          if (path === "/api/demo-products" && method === "DELETE") {
+            const demoRows = await env.DB.prepare(
+              "SELECT id FROM products WHERE description LIKE ?"
+            ).bind("%[SEVEN_DEMO_TEMP]%").all();
+            const ids = demoRows.results.map(row => Number(row.id));
+            if (!ids.length) return json({ success:true, deleted:0 });
+            for (const id of ids) {
+              const used = await env.DB.prepare(
+                "SELECT id FROM order_items WHERE product_id = ? LIMIT 1"
+              ).bind(id).first();
+              if (used) return json({ error:"لا يمكن حذف المجموعة لأن أحد منتجاتها مرتبط بطلب سابق." }, 409);
+            }
+            const placeholders = ids.map(() => "?").join(",");
+            await env.DB.prepare("DELETE FROM branch_products WHERE product_id IN (" + placeholders + ")").bind(...ids).run();
+            await env.DB.prepare("DELETE FROM products WHERE id IN (" + placeholders + ")").bind(...ids).run();
+            return json({ success:true, deleted:ids.length });
           }
 
           // إضافة منتج جديد
