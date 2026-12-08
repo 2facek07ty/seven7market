@@ -1365,6 +1365,8 @@ function openProductDetails(id) {
     const updateChoice = (variant) => {
       if (!variant) return;
       selectedVariant = variant;
+      const selectedImage = variant.image || product.image;
+      document.getElementById("detailsImage").innerHTML = getImage({ ...product, image: selectedImage });
       optionButtons.forEach(button => {
         const selected = Number(button.dataset.variantId) === Number(variant.id);
         button.classList.toggle("selected", selected);
