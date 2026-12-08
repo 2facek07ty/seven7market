@@ -598,6 +598,7 @@ function getDate(product) {
 
 function renderRecentProducts() {
   const container = document.getElementById("recentProducts");
+  const section = container.closest(".new-section");
 
   const recent = [...products]
     .filter(product => isTrue(product.is_new_featured))
@@ -605,11 +606,12 @@ function renderRecentProducts() {
     .slice(0, 4);
 
   if (!recent.length) {
-    container.innerHTML =
-      '<div class="empty">ستظهر المنتجات التي تختارها من لوحة الإدارة هنا.</div>';
+    container.innerHTML = "";
+    if (section) section.style.display = "none";
     return;
   }
 
+  if (section) section.style.display = "block";
   container.innerHTML = recent.map(productCard).join("");
 }
 
@@ -621,14 +623,13 @@ function renderOffers() {
   const section = document.getElementById("offersSection");
   const container = document.getElementById("offerProducts");
 
-  section.style.display = "block";
-
   if (!offers.length) {
-    container.innerHTML =
-      '<div class="offers-empty">نعمل على تجهيز عروض هذا الأسبوع ❤️<br>ترقبوا اختيارات SEVEN MARKET الجديدة قريباً.</div>';
+    section.style.display = "none";
+    container.innerHTML = "";
     return;
   }
 
+  section.style.display = "block";
   container.innerHTML = offers.map(productCard).join("");
 }
 
