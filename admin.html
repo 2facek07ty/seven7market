@@ -57,6 +57,7 @@ button.small{width:auto;padding:10px 14px;font-size:14px;min-height:42px}
 .order-card{background:#fff;border:1px solid #e5e7eb;border-radius:12px;padding:14px;margin:12px 0}
 .order-head{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;border-bottom:1px solid #eee;padding-bottom:10px;margin-bottom:10px}
 .order-number{font-weight:bold;color:#D71920}
+.order-phone-link{color:#9f151b;font-weight:bold;text-decoration:underline;direction:ltr;unicode-bidi:embed}
 .order-meta{line-height:1.9;font-size:14px;overflow-wrap:anywhere}
 .order-items{background:#f7f7f7;padding:10px;border-radius:8px;margin:10px 0;line-height:1.9}
 .order-total{font-size:18px;font-weight:bold;color:#D71920;margin:10px 0}
@@ -1391,16 +1392,23 @@ function renderOrders(orders) {
       "الزبون: " + orderText(order.customer_name);
 
     const phone = document.createElement("p");
-    phone.textContent =
-      "الهاتف: " + orderText(order.phone);
+    phone.textContent = "الهاتف: ";
+    const phoneLink = document.createElement("a");
+    const phoneDigits = String(order.phone || "").replace(/[^+\\d]/g, "");
+    phoneLink.textContent = orderText(order.phone);
+    if (phoneDigits) {
+      phoneLink.href = "tel:" + phoneDigits;
+      phoneLink.className = "order-phone-link";
+    }
+    phone.appendChild(phoneLink);
 
     const address = document.createElement("p");
     address.textContent =
-      "العنوان: " + orderText(order.address);
+      "العنوان: " + (order.delivery_method === "pickup" ? "استلام من المتجر" : orderText(order.address));
 
     const method = document.createElement("p");
     method.textContent =
-      "طريقة الاستلام: " + orderText(order.delivery_method);
+      "طريقة الاستلام: " + (order.delivery_method === "pickup" ? "استلام من المتجر" : "التوصيل إلى العنوان");
 
     const date = document.createElement("p");
     date.textContent =
@@ -1420,15 +1428,24 @@ function renderOrders(orders) {
 
       li.textContent =
         orderText(item.product_name) +
-        " × " + Number(item.quantity || 0) +
-        " — " + Number(item.line_total || 0) + " درهم";
+        " — " + Number(item.unit_price || 0) + " درهم × " +
+        Number(item.quantity || 0) +
+        " = " + Number(item.line_total || 0) + " درهم";
 
       itemsList.appendChild(li);
     });
 
+    const subtotal = document.createElement("p");
+    subtotal.textContent =
+      "مجموع المنتجات: " + Number(order.subtotal || 0) + " درهم";
+
+    const deliveryFee = document.createElement("p");
+    deliveryFee.textContent =
+      "مصاريف التوصيل: " + Number(order.delivery_fee || 0) + " درهم";
+
     const total = document.createElement("h3");
     total.textContent =
-      "المجموع: " + Number(order.total || 0) + " درهم";
+      "الإجمالي النهائي: " + Number(order.total || 0) + " درهم";
 
     const status = document.createElement("p");
     status.textContent =
@@ -1504,6 +1521,8 @@ function renderOrders(orders) {
       notes,
       itemsTitle,
       itemsList,
+      subtotal,
+      deliveryFee,
       total,
       status,
       select,
