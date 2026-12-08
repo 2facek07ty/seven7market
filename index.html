@@ -42,6 +42,21 @@ header{width:100%;background:rgba(255,255,255,.97);padding:13px max(4%,calc((100
 .hero-art{width:190px;height:190px;flex-shrink:0;display:grid;place-items:center;position:relative}
 .hero-seven{width:150px;height:150px;border:2px solid #ffffff60;border-radius:38px;display:grid;place-items:center;font-size:112px;line-height:1;font-weight:900;color:#fff;transform:rotate(8deg);text-shadow:0 8px 20px #0003;background:linear-gradient(145deg,#ffffff20,#ffffff05);box-shadow:inset 0 0 30px #ffffff12}
 .hero-bag{position:absolute;bottom:0;right:0;width:55px;height:55px;border-radius:17px;background:#fff;color:var(--red);display:grid;place-items:center;font-size:27px;box-shadow:0 9px 25px #0003}
+
+/* شريط مزايا المتجر */
+.store-benefits{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:0 0 22px}
+.store-benefit{display:flex;align-items:center;gap:10px;min-width:0;padding:13px 15px;background:#fff;border:1px solid var(--line);border-radius:13px;box-shadow:0 4px 14px #00000004}
+.store-benefit-icon{width:37px;height:37px;flex-shrink:0;display:grid;place-items:center;border-radius:11px;background:#fff1f3;color:var(--red);font-size:19px}
+.store-benefit strong{display:block;font-size:12px;margin-bottom:4px}
+.store-benefit small{display:block;color:var(--muted);font-size:10px;line-height:1.5}
+@media(max-width:600px){
+.store-benefits{gap:7px;margin-bottom:17px}
+.store-benefit{display:block;text-align:center;padding:10px 5px;border-radius:11px}
+.store-benefit-icon{width:31px;height:31px;margin:0 auto 7px;font-size:16px;border-radius:9px}
+.store-benefit strong{font-size:10px;margin-bottom:3px}
+.store-benefit small{font-size:9px}
+}
+
 .search-wrap{position:relative;margin:0 0 27px}
 .search-label{font-size:12px;font-weight:bold;color:#555;margin:0 0 9px 3px}
 .search{display:block;width:100%;max-width:100%;padding:16px 48px 16px 16px;border:1px solid #e7e7ea;border-radius:14px;font-size:15px;outline:none;background:white;box-shadow:0 5px 18px #00000006;transition:.2s}
@@ -274,6 +289,21 @@ footer{font-size:11px;padding:20px 10px 24px;margin-top:25px}
     <div class="hero-art" aria-hidden="true">
       <div class="hero-seven">7</div>
       <div class="hero-bag">🛍️</div>
+    </div>
+  </section>
+
+  <section class="store-benefits" aria-label="مزايا التسوق">
+    <div class="store-benefit">
+      <span class="store-benefit-icon">🛍️</span>
+      <div><strong>احتياجاتك اليومية</strong><small>منتجات متنوعة في مكان واحد</small></div>
+    </div>
+    <div class="store-benefit">
+      <span class="store-benefit-icon">🏪</span>
+      <div><strong>استلام من المتجر</strong><small>اطلب واستلم من SEVEN MARKET</small></div>
+    </div>
+    <div class="store-benefit">
+      <span class="store-benefit-icon">🚚</span>
+      <div><strong>خيار التوصيل</strong><small>أدخل عنوانك عند إتمام الطلب</small></div>
     </div>
   </section>
 
@@ -709,6 +739,8 @@ function openProductDetails(id) {
       </select>
       <div class="details-variant-stock" id="detailsVariantStock"></div>`;
     const select = document.getElementById("detailsVariantSelect");
+    const firstAvailableVariant = product.variants.find(isAvailable);
+    if (firstAvailableVariant) select.value = String(firstAvailableVariant.id);
     const updateChoice = () => {
       const variant = product.variants.find(item => Number(item.id) === Number(select.value));
       if (!variant) return;
