@@ -140,6 +140,7 @@ footer{text-align:center;padding:26px 15px 30px;color:#85858c;background:white;m
 .category-group-heading h3{font-size:17px;font-weight:900;margin:0 0 4px;color:var(--ink)}
 .category-group-heading span{font-size:11px;color:var(--muted)}
 .category-group-heading .group-count{background:#fff1f3;color:var(--red);padding:6px 10px;border-radius:20px;white-space:nowrap;font-weight:bold}
+.display-area-section{border-color:#f1d9de;background:linear-gradient(180deg,#fff 0%,#fffafb 100%)}
 .group-products{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:13px;min-width:0}
 .search-products{width:100%}
 .product{display:flex;flex-direction:column;height:100%;padding:10px;border-radius:14px}
@@ -963,6 +964,7 @@ button,input,select,textarea{font:inherit}
         <span id="productsCount">تصفح منتجاتنا بسهولة</span>
       </div>
       <section class="products" id="products"></section>
+      <div id="displayAreas"></div>
     </section>
   </div>
 
@@ -1030,7 +1032,36 @@ const categoryNames = {
 };
 
 const featuredCategoryIds = ["grocery","drinks","cleaning"];
+const displayAreaNames = {
+  kids_corner:"ركن الأطفال",
+  school_corner:"ركن المدرسة",
+  birthday_corner:"ركن المناسبات",
+  personal_care_corner:"ركن العناية الشخصية"
+};
 let showAllCategories = false;
+function getDisplayAreas(product) {
+  if (Array.isArray(product.display_areas)) return product.display_areas;
+  try { const parsed = JSON.parse(product.display_areas || "[]"); return Array.isArray(parsed) ? parsed : []; }
+  catch { return []; }
+}
+function renderDisplayAreas(search = "") {
+  const host = document.getElementById("displayAreas");
+  if (!host) return;
+  if (selectedCategory !== "all" || search) { host.innerHTML = ""; return; }
+  const sections = Object.keys(displayAreaNames).map(key => ({
+    key, label:displayAreaNames[key],
+    items:products.filter(product => getDisplayAreas(product).includes(key) && catalogAvailable(product))
+  })).filter(section => section.items.length);
+  host.innerHTML = sections.map(section => `
+    <section class="category-group display-area-section">
+      <div class="category-group-heading">
+        <div><h3>${escapeHTML(section.label)}</h3><span>منتجات مختارة من SEVEN MARKET</span></div>
+        <span class="group-count">${section.items.length} منتج</span>
+      </div>
+      <div class="group-products">${section.items.map(productCard).join("")}</div>
+    </section>
+  `).join("");
+}
 
 function categoryProductCount(category) {
   return products.filter(product =>
@@ -1319,6 +1350,7 @@ function renderProducts() {
     .value.trim().toLowerCase();
 
   const container = document.getElementById("products");
+  renderDisplayAreas(search);
 
   const filtered = products.filter(product => {
     const matchesCategory =
