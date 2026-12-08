@@ -416,9 +416,7 @@ function localInputToISO(value) {
 }
 
 function renderProducts(products = allProducts) {
-  const container =
-    document.getElementById("productsList") ||
-    document.getElementById("productList");
+  const container = document.getElementById("products");
 
   if (!container) return;
 
@@ -472,11 +470,11 @@ function renderProducts(products = allProducts) {
 }
 
 async function saveProduct() {
-  const name = document.getElementById("productName")?.value.trim();
-  const price = Number(document.getElementById("productPrice")?.value);
-  const category = document.getElementById("productCategory")?.value;
-  const stock = Number(document.getElementById("productStock")?.value);
-  const description = document.getElementById("productDescription")?.value.trim() || "";
+  const name = document.getElementById("name").value.trim();
+  const price = Number(document.getElementById("price").value);
+  const category = document.getElementById("category").value.trim();
+  const stock = Number(document.getElementById("stock").value || 0);
+  const description = document.getElementById("description").value.trim();
 
   if (!name || !Number.isFinite(price) || price < 0) {
     alert("المرجو إدخال اسم المنتج والثمن بشكل صحيح.");
@@ -484,11 +482,9 @@ async function saveProduct() {
   }
 
   try {
-    let image = previewUrl || "";
-
-    if (image) {
-      image = await uploadImage(image);
-    }
+    let image = document.getElementById("image").value.trim();
+    const file = imageFileInput.files[0];
+    if (file) image = await uploadImage(file);
 
     await api("/api/products", {
       method: "POST",
@@ -504,10 +500,14 @@ async function saveProduct() {
 
     alert("تمت إضافة المنتج بنجاح.");
 
-    document.getElementById("productName").value = "";
-    document.getElementById("productPrice").value = "";
-    document.getElementById("productStock").value = "";
-    document.getElementById("productDescription").value = "";
+    document.getElementById("name").value = "";
+    document.getElementById("price").value = "";
+    document.getElementById("stock").value = "0";
+    document.getElementById("category").value = "";
+    document.getElementById("description").value = "";
+    document.getElementById("image").value = "";
+    imageFileInput.value = "";
+    imagePreview.style.display = "none";
 
     previewUrl = "";
 
@@ -585,11 +585,11 @@ async function loadOrders(silent = false) {
     const orders = Array.isArray(result) ? result : [];
 
     if (ordersFirstLoad) {
-      knownOrderIds = orders.map(order => String(order.id));
+      knownOrderIds = new Set(orders.map(order => String(order.id)));
       ordersFirstLoad = false;
     } else {
       const newOrders = orders.filter(order =>
-        !knownOrderIds.includes(String(order.id))
+        !knownOrderIds.has(String(order.id))
       );
 
       if (newOrders.length) {
@@ -598,7 +598,7 @@ async function loadOrders(silent = false) {
         );
 
         newOrders.forEach(order => {
-          knownOrderIds.push(String(order.id));
+          knownOrderIds.add(String(order.id));
         });
       }
     }
