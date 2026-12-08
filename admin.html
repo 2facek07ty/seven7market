@@ -325,6 +325,11 @@ button.small{width:auto;padding:10px 14px;font-size:14px;min-height:42px}
 <div class="card" data-view="inventory">
 <h2>إدارة المخزون</h2>
 <div class="status">يمكنك تعديل السعر والمخزون، وتفعيل العروض، واختيار المنتجات التي تظهر في «وصل حديثاً».</div>
+<div class="demo-tools" style="display:flex;gap:10px;flex-wrap:wrap;margin:12px 0">
+<button type="button" onclick="createDemoProducts()">إضافة 10 منتجات تجريبية للمعاينة</button>
+<button type="button" class="secondary" onclick="deleteDemoProducts()">حذف المنتجات التجريبية</button>
+</div>
+<div class="status">المنتجات التجريبية لا تقبل الطلبات، ويمكن حذفها من هنا بعد انتهاء المعاينة.</div>
 <input id="productSearch" placeholder="ابحث عن منتج أو ماركة أو حجم..." oninput="filterProducts()">
 <select id="productStockFilter" aria-label="تصفية المنتجات حسب المخزون" onchange="filterProducts()">
 <option value="all">كل المنتجات</option>
@@ -653,6 +658,28 @@ function updateStats() {
   if (note) {
     note.textContent = "إجمالي سجلات المنتجات والأنواع: " + allProducts.length +
       " · الأرقام تخص الفرع المختار.";
+  }
+}
+
+async function createDemoProducts() {
+  if (!confirm("سنضيف 10 مجموعات/منتجات تجريبية إلى متجر SEVEN MARKET TANGER بأسعار وكميات افتراضية. هل تريد المتابعة؟")) return;
+  try {
+    const result = await api("/api/demo-products", { method:"POST" });
+    alert("تمت إضافة " + result.products_created + " منتجات تجريبية للمعاينة. لن تقبل طلبات الزبائن.");
+    await loadProducts();
+  } catch (error) {
+    alert("تعذرت إضافة المنتجات التجريبية: " + error.message);
+  }
+}
+
+async function deleteDemoProducts() {
+  if (!confirm("سيتم حذف المنتجات التجريبية فقط، ولن تُمس المنتجات الحقيقية. هل تريد المتابعة؟")) return;
+  try {
+    const result = await api("/api/demo-products", { method:"DELETE" });
+    alert("تم حذف " + result.deleted + " سجل تجريبي.");
+    await loadProducts();
+  } catch (error) {
+    alert("تعذر حذف المنتجات التجريبية: " + error.message);
   }
 }
 
