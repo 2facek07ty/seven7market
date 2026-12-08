@@ -369,6 +369,7 @@ const CLOUDINARY_UPLOAD_PRESET = "sevenmarket";
 let branches = [];
 let previewUrl = null;
 let allProducts = [];
+let productSaveInProgress = false;
 let ordersPollTimer = null;
 let knownOrderIds = new Set();
 let ordersFirstLoad = true;
@@ -845,14 +846,28 @@ function renderProducts(products = allProducts) {
     stockEditor.append(stockInput, stockButton);
     card.appendChild(stockEditor);
 
+    const actions = document.createElement("div");
+    actions.style.display = "grid";
+    actions.style.gridTemplateColumns = "1fr 1fr";
+    actions.style.gap = "8px";
+    actions.style.marginTop = "3px";
+
     const editButton = document.createElement("button");
     editButton.type = "button";
     editButton.className = "secondary";
     editButton.textContent = "تعديل المعلومات";
-    editButton.style.gridColumn = "1 / -1";
-    editButton.style.margin = "2px 0 0";
     editButton.addEventListener("click", () => openProductEditor(product, card));
-    card.appendChild(editButton);
+
+    const deleteButton = document.createElement("button");
+    deleteButton.type = "button";
+    deleteButton.className = "secondary";
+    deleteButton.textContent = "حذف المنتج";
+    deleteButton.style.background = "#fff0f0";
+    deleteButton.style.color = "#b42318";
+    deleteButton.addEventListener("click", () => deleteProduct(product, deleteButton));
+
+    actions.append(editButton, deleteButton);
+    card.appendChild(actions);
 
     if (product.image) {
       const image = document.createElement("img");
@@ -867,6 +882,27 @@ function renderProducts(products = allProducts) {
 
     container.appendChild(card);
   });
+}
+
+async function deleteProduct(product, button) {
+  const productId = Number(product.product_id || product.id);
+  if (!Number.isInteger(productId) || productId <= 0) {
+    alert("تعذر تحديد رقم المنتج للحذف.");
+    return;
+  }
+
+  const label = (product.name || "هذا المنتج") + (product.variant_label ? " — " + product.variant_label : "");
+  if (!confirm("هل تريد حذف «" + label + "» نهائياً؟\n\nلن يتم حذف أي منتج آخر. إذا كان مرتبطاً بطلب سابق، سيمنع النظام حذفه حفاظاً على سجل الطلبات.")) return;
+
+  button.disabled = true;
+  try {
+    await api("/api/products/" + encodeURIComponent(productId), { method:"DELETE" });
+    alert("تم حذف المنتج بنجاح.");
+    await loadProducts();
+  } catch (error) {
+    alert("تعذر حذف المنتج: " + error.message);
+    button.disabled = false;
+  }
 }
 
 function openProductEditor(product, card) {
@@ -1089,6 +1125,7 @@ function addVariantRow() {
 }
 
 async function saveProduct() {
+  if (productSaveInProgress) return;
   const name = document.getElementById("name").value.trim();
   const price = Number(document.getElementById("price").value);
   const category = document.getElementById("category").value.trim();
@@ -1100,6 +1137,17 @@ async function saveProduct() {
     alert("المرجو إدخال اسم المنتج والقسم والسعر بشكل صحيح.");
     return;
   }
+
+  const duplicate = !hasVariants && allProducts.some(product =>
+    String(product.name || "").trim().toLocaleLowerCase() === name.toLocaleLowerCase() &&
+    String(product.category || "").trim().toLocaleLowerCase() === category.toLocaleLowerCase() &&
+    !product.parent_product_id
+  );
+  if (duplicate && !confirm("يوجد منتج بنفس الاسم والقسم. هل تريد إضافة نسخة أخرى على الرغم من ذلك؟")) return;
+
+  productSaveInProgress = true;
+  const saveButton = document.getElementById("saveProductButton");
+  if (saveButton) { saveButton.disabled = true; saveButton.textContent = "جارٍ حفظ المنتج..."; }
 
   try {
     let image = document.getElementById("image").value.trim();
@@ -1164,6 +1212,10 @@ async function saveProduct() {
   } catch (error) {
     console.error(error);
     alert("تعذرت إضافة المنتج: " + error.message);
+  } finally {
+    productSaveInProgress = false;
+    const saveButton = document.getElementById("saveProductButton");
+    if (saveButton) { saveButton.disabled = false; saveButton.textContent = "حفظ المنتج في الفرع المختار"; }
   }
 }
 
