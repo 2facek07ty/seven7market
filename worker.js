@@ -688,8 +688,10 @@ export default {
             const allowedStatuses = [
               "new",
               "preparing",
+              "ready_for_pickup",
               "out_for_delivery",
-              "completed"
+              "completed",
+              "cancelled"
             ];
 
             if (!data || !allowedStatuses.includes(data.status)) {
@@ -702,21 +704,93 @@ export default {
               return json({ error: "لا يوجد فرع نشط" }, 404);
             }
 
+            const orderId = Number(orderStatusMatch[1]);
+            const order = await env.DB.prepare(`
+              SELECT id, status
+              FROM orders
+              WHERE id = ? AND branch_id = ?
+              LIMIT 1
+            `).bind(orderId, branch.id).first();
+
+            if (!order) {
+              return json({ error: "الطلب غير موجود" }, 404);
+            }
+
+            if (order.status === "cancelled" || order.status === "completed") {
+              return json({
+                error: "لا يمكن تغيير حالة طلب مكتمل أو ملغى"
+              }, 409);
+            }
+
+            if (data.status === "cancelled") {
+              const { results: items } = await env.DB.prepare(`
+                SELECT product_id, quantity
+                FROM order_items
+                WHERE order_id = ?
+              `).bind(orderId).all();
+
+              const statements = [
+                env.DB.prepare(`
+                  UPDATE orders
+                  SET status = 'cancelling'
+                  WHERE id = ?
+                    AND branch_id = ?
+                    AND status IN ('new', 'preparing', 'ready_for_pickup', 'out_for_delivery')
+                `).bind(orderId, branch.id)
+              ];
+
+              for (const item of items) {
+                statements.push(env.DB.prepare(`
+                  UPDATE branch_products
+                  SET stock_quantity = stock_quantity + ?
+                  WHERE branch_id = ?
+                    AND product_id = ?
+                    AND EXISTS (
+                      SELECT 1 FROM orders
+                      WHERE id = ? AND status = 'cancelling'
+                    )
+                `).bind(
+                  Number(item.quantity),
+                  branch.id,
+                  Number(item.product_id),
+                  orderId
+                ));
+              }
+
+              statements.push(env.DB.prepare(`
+                UPDATE orders
+                SET status = 'cancelled'
+                WHERE id = ? AND branch_id = ? AND status = 'cancelling'
+              `).bind(orderId, branch.id));
+
+              const results = await env.DB.batch(statements);
+
+              if (!results[0]?.meta?.changes) {
+                return json({
+                  error: "تعذر إلغاء الطلب؛ ربما تم تحديثه بالفعل"
+                }, 409);
+              }
+
+              return json({ success: true, status: "cancelled" });
+            }
+
             const result = await env.DB.prepare(`
               UPDATE orders
               SET status = ?
-              WHERE id = ? AND branch_id = ?
+              WHERE id = ?
+                AND branch_id = ?
+                AND status NOT IN ('completed', 'cancelled')
             `).bind(
               data.status,
-              Number(orderStatusMatch[1]),
+              orderId,
               branch.id
             ).run();
 
             if (!result.meta.changes) {
-              return json({ error: "الطلب غير موجود" }, 404);
+              return json({ error: "تعذر تحديث حالة الطلب" }, 409);
             }
 
-            return json({ success: true });
+            return json({ success: true, status: data.status });
           }
 
           // إضافة منتج جديد
