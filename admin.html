@@ -87,6 +87,23 @@ button.small{width:auto;padding:10px 14px;font-size:14px;min-height:42px}
 .product-card h3{margin:8px 0}
 .product-card p{margin:5px 0;color:#555}
 .variant-row{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:11px;margin:9px 0;border:1px solid #e5e5e5;border-radius:10px;background:#fafafa}
+/* تنظيم نموذج إضافة المنتجات */
+.add-product-card{border-top:4px solid #D71920}
+.add-product-section{background:#fafafa;border:1px solid #ececec;border-radius:12px;padding:13px;margin:13px 0}
+.add-product-section h3{font-size:16px;margin:0 0 8px;color:#252525}
+.add-product-section .section-hint{font-size:13px;line-height:1.7;color:#666;margin:0 0 9px}
+.add-product-section>input,.add-product-section>.fields{margin-top:7px}
+.add-product-section label.field-label{display:block;font-size:13px;font-weight:bold;color:#444;margin:10px 0 4px}
+.add-product-section input{margin:5px 0}
+#singleProductFields{margin-top:0}
+#variantEditor{background:#fff;border:1px solid #f0cbd0}
+.variant-row{position:relative;padding-top:36px}
+.variant-row-title{position:absolute;top:9px;right:12px;font-size:13px;font-weight:bold;color:#D71920}
+.variant-row .remove-variant{min-height:40px}
+.add-product-tip{background:#fff8e8;border:1px solid #f0dfb7;border-radius:9px;padding:10px;font-size:13px;line-height:1.7;color:#654f1c;margin:10px 0}
+#imagePreview{background:#fafafa;border:1px solid #eee;padding:5px}
+@media(max-width:550px){.add-product-section{padding:11px}.variant-row{padding:34px 9px 10px}.variant-row-title{right:10px}}
+
 .variant-row input{min-width:0;margin:0}
 .variant-row .variant-label{grid-column:1/-1}
 .variant-row .variant-image{grid-column:1/-1}
@@ -232,41 +249,66 @@ button.small{width:auto;padding:10px 14px;font-size:14px;min-height:42px}
 <p class="status" id="inventorySummaryNote">يتم تحديث الأرقام عند تحميل منتجات الفرع المختار.</p>
 </div>
 
-<div class="card" data-view="add">
+<div class="card add-product-card" data-view="add" id="addProductCard">
 <h2>إضافة منتج جديد</h2>
+<p class="status">أدخل معلومات المنتج مرة واحدة، ثم أضف أنواعه إذا كان له أكثر من حجم أو ماركة.</p>
 
-<input id="name" placeholder="اسم المنتج">
-
-<div class="fields">
-<input id="price" type="number" min="0" step="0.01" placeholder="السعر بالدرهم">
-<input id="stock" type="number" min="0" step="1" placeholder="الكمية في المخزون" value="0">
+<div class="add-product-section">
+  <h3>1. المعلومات الأساسية</h3>
+  <label class="field-label" for="name">اسم المنتج</label>
+  <input id="name" placeholder="مثال: خميرة الخبز أو شامبو">
+  <label class="field-label" for="category">القسم</label>
+  <input id="category" list="categorySuggestions" placeholder="اختر أو اكتب القسم">
+  <datalist id="categorySuggestions">
+    <option value="مواد غذائية"></option>
+    <option value="مشروبات"></option>
+    <option value="مواد تنظيف"></option>
+    <option value="العناية الشخصية"></option>
+    <option value="منتجات الأطفال"></option>
+    <option value="أدوات مدرسية"></option>
+    <option value="أعياد ومناسبات"></option>
+    <option value="أخرى"></option>
+  </datalist>
+  <p class="section-hint">يمكنك اختيار اقتراح أو كتابة اسم قسم خاص. حافظ على نفس اسم القسم للمنتجات المتشابهة.</p>
 </div>
 
-<input id="category" placeholder="القسم (مثال: drinks)">
-
-<label for="imageFile">اختيار صورة من الهاتف:</label>
-<input id="imageFile" type="file" accept="image/jpeg,image/png,image/webp">
-
-<img id="imagePreview" alt="معاينة صورة المنتج">
-
-<div class="status">الصيغ المدعومة JPG وPNG وWebP، الحد الأقصى 5 ميغابايت.</div>
-
-<input id="image" placeholder="أو ضع رابط صورة المنتج يدوياً">
-<input id="description" placeholder="وصف المنتج (اختياري)">
-
-<label class="check-row" style="margin:12px 0">
-  <input id="hasVariants" type="checkbox" onchange="toggleVariantFields()">
-  هذا المنتج له أنواع أو أحجام متعددة (مثل الخميرة والشامبو)
-</label>
-<div id="variantEditor" class="product-card" style="display:none">
-  <h3>أنواع المنتج</h3>
-  <p>أضف كل ماركة أو حجم مع سعره ومخزونه المستقل.</p>
-  <div id="variantRows"></div>
-  <button type="button" class="secondary" onclick="addVariantRow()">＋ إضافة نوع آخر</button>
+<div class="add-product-section" id="singleProductFields">
+  <h3>2. السعر والمخزون</h3>
+  <p class="section-hint">يُستخدم هذا الجزء عندما يكون المنتج بنوع واحد فقط.</p>
+  <div class="fields">
+    <input id="price" type="number" min="0" step="0.01" placeholder="السعر بالدرهم">
+    <input id="stock" type="number" min="0" step="1" placeholder="الكمية في المخزون" value="0">
+  </div>
 </div>
 
-<button id="saveProductButton" onclick="saveProduct()">إضافة المنتج إلى الفرع</button>
-<div id="message"></div>
+<div class="add-product-section">
+  <h3>3. صورة ووصف المنتج</h3>
+  <label class="field-label" for="imageFile">اختيار صورة من الهاتف</label>
+  <input id="imageFile" type="file" accept="image/jpeg,image/png,image/webp">
+  <img id="imagePreview" alt="معاينة صورة المنتج">
+  <div class="status">الصيغ المدعومة JPG وPNG وWebP، والحد الأقصى 5 ميغابايت.</div>
+  <label class="field-label" for="image">أو رابط الصورة</label>
+  <input id="image" placeholder="ضع رابط صورة المنتج (اختياري)">
+  <label class="field-label" for="description">وصف مختصر (اختياري)</label>
+  <input id="description" placeholder="مثال: الحجم أو النكهة أو معلومات إضافية">
+</div>
+
+<div class="add-product-section">
+  <h3>4. أنواع وأحجام المنتج</h3>
+  <label class="check-row" style="margin:5px 0">
+    <input id="hasVariants" type="checkbox" onchange="toggleVariantFields()">
+    هذا المنتج له أنواع أو أحجام متعددة
+  </label>
+  <p class="section-hint">فعّل الخيار للمنتجات مثل الخميرة أو المبيدات أو الشامبو، ثم أدخل سعر ومخزون كل نوع بشكل مستقل.</p>
+  <div id="variantEditor" style="display:none">
+    <div id="variantRows"></div>
+    <button type="button" class="secondary" onclick="addVariantRow()">＋ إضافة نوع آخر</button>
+    <div class="add-product-tip">مثال: شامبو 250 مل بسعر ومخزون، وشامبو 400 مل بسعر ومخزون آخر. سيختار الزبون النوع قبل إضافته إلى السلة.</div>
+  </div>
+</div>
+
+<button id="saveProductButton" onclick="saveProduct()">حفظ المنتج في الفرع المختار</button>
+<div id="message" role="status" aria-live="polite"></div>
 </div>
 
 <div class="card" data-view="club">
@@ -806,7 +848,9 @@ async function saveStock(product, input, button) {
 function toggleVariantFields() {
   const enabled = document.getElementById("hasVariants").checked;
   const editor = document.getElementById("variantEditor");
+  const singleFields = document.getElementById("singleProductFields");
   editor.style.display = enabled ? "block" : "none";
+  singleFields.style.display = enabled ? "none" : "block";
   if (enabled && !document.querySelector(".variant-row")) {
     addVariantRow();
     addVariantRow();
@@ -815,8 +859,18 @@ function toggleVariantFields() {
 
 function addVariantRow() {
   const container = document.getElementById("variantRows");
+  const existingRows = container.querySelectorAll(".variant-row").length;
+  if (existingRows >= 40) {
+    alert("يمكنك إضافة 40 نوعاً كحد أقصى للمنتج الواحد.");
+    return;
+  }
+
   const row = document.createElement("div");
   row.className = "variant-row";
+
+  const rowTitle = document.createElement("span");
+  rowTitle.className = "variant-row-title";
+  rowTitle.textContent = "النوع " + (existingRows + 1);
 
   const label = document.createElement("input");
   label.className = "variant-label";
@@ -850,8 +904,16 @@ function addVariantRow() {
   remove.textContent = "حذف هذا النوع";
   remove.addEventListener("click", () => row.remove());
 
-  row.append(label, price, stock, image, remove);
+  row.append(rowTitle, label, price, stock, image, remove);
   container.appendChild(row);
+
+  remove.addEventListener("click", () => {
+    row.remove();
+    [...container.querySelectorAll(".variant-row")].forEach((item, index) => {
+      const title = item.querySelector(".variant-row-title");
+      if (title) title.textContent = "النوع " + (index + 1);
+    });
+  });
 }
 
 async function saveProduct() {
