@@ -79,6 +79,10 @@ button.small{width:auto;padding:10px 14px;font-size:14px;min-height:42px}
 .order-filter button{width:auto;flex:1;margin:0;background:#eef1f5;color:#333;padding:9px;font-size:13px}
 .order-filter button.active{background:#D71920;color:#fff}
 .order-actions select{background:#fff}
+.archive-order-button{background:#555!important;color:#fff!important}
+.restore-order-button{background:#137333!important;color:#fff!important}
+.archived-orders-panel{margin-top:12px;padding:12px;border:1px solid #e4e4e4;border-radius:10px;background:#fafafa}
+.archived-orders-panel>h3{margin:0 0 8px;font-size:16px}
 .admin-nav{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin:12px 0 16px}
 .club-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:12px 0}.club-stat{background:#f4f7fb;border-radius:10px;padding:12px;text-align:center}.club-stat strong{display:block;font-size:22px;color:#D71920;margin-bottom:5px}.club-stat span{font-size:12px;color:#555}.club-member{border:1px solid #e4e8ee;border-radius:10px;padding:12px;margin:9px 0;background:#fff;color:#222;font-weight:normal;cursor:pointer;text-align:right}.club-member.selected{border:2px solid #D71920;background:#f3f8ff}.club-member small{display:block;color:#666;margin-top:5px}.club-note{background:#fff8e8;border:1px solid #f2dfb0;border-radius:9px;padding:10px;font-size:13px;line-height:1.7}.club-history-row{border-bottom:1px solid #eee;padding:10px 0;font-size:14px;line-height:1.8}
 @media(max-width:550px){.admin-nav{grid-template-columns:repeat(2,1fr)}.club-stats{grid-template-columns:repeat(2,1fr)}}
@@ -238,6 +242,12 @@ button.small{width:auto;padding:10px 14px;font-size:14px;min-height:42px}
 <button type="button" data-order-filter="cancelled" onclick="filterOrders('cancelled')">ملغاة</button>
 </div>
 <button class="secondary" onclick="loadOrders()">تحديث الطلبات</button>
+<button type="button" class="secondary" onclick="toggleArchivedOrders()">عرض الطلبات المؤرشفة</button>
+<div id="archivedOrdersPanel" class="archived-orders-panel hidden">
+  <h3>الطلبات المؤرشفة</h3>
+  <button type="button" class="secondary" onclick="loadArchivedOrders()">تحديث الأرشيف</button>
+  <div id="archivedOrdersList">اضغط لعرض الطلبات المؤرشفة.</div>
+</div>
 <div id="ordersList">سجّل الدخول لعرض الطلبات.</div>
 <div class="status">تحديث تلقائي للطلبات كل 15 ثانية.</div>
 </div>
@@ -392,6 +402,7 @@ let ordersPollTimer = null;
 let knownOrderIds = new Set();
 let ordersFirstLoad = true;
 let cachedOrders = [];
+let cachedArchivedOrders = [];
 let currentOrderFilter = "all";
 let orderSoundEnabled = false;
 let orderAudioContext = null;
@@ -1458,14 +1469,14 @@ function filterOrders(filter) {
   renderOrders(cachedOrders);
 }
 
-function renderOrders(orders) {
-  const container = document.getElementById("ordersList");
+function renderOrders(orders, containerId = "ordersList", archived = false) {
+  const container = document.getElementById(containerId);
 
   if (!container) return;
 
   container.replaceChildren();
 
-  const filteredOrders = orders.filter(order => {
+  const filteredOrders = archived ? orders : orders.filter(order => {
     if (currentOrderFilter === "active") {
       return !["completed", "cancelled"].includes(order.status);
     }
@@ -1476,9 +1487,9 @@ function renderOrders(orders) {
 
   if (!filteredOrders.length) {
     const empty = document.createElement("p");
-    empty.textContent = orders.length
-      ? "لا توجد طلبات في هذا التصنيف."
-      : "لا توجد طلبات حالياً.";
+    empty.textContent = archived
+      ? "لا توجد طلبات مؤرشفة حالياً."
+      : (orders.length ? "لا توجد طلبات في هذا التصنيف." : "لا توجد طلبات حالياً.");
     container.appendChild(empty);
     return;
   }
@@ -1615,6 +1626,18 @@ function renderOrders(orders) {
       }
     });
 
+    const archiveButton = document.createElement("button");
+    archiveButton.type = "button";
+    archiveButton.className = archived ? "restore-order-button" : "archive-order-button";
+    archiveButton.textContent = archived ? "استرجاع الطلب" : "أرشفة الطلب";
+    if (!archived && !["completed", "cancelled"].includes(order.status)) {
+      archiveButton.classList.add("hidden");
+    }
+    archiveButton.addEventListener("click", () => {
+      if (archived) restoreOrder(order.id);
+      else archiveOrder(order.id);
+    });
+
     card.append(
       title,
       customer,
@@ -1629,12 +1652,57 @@ function renderOrders(orders) {
       deliveryFee,
       total,
       status,
-      select,
-      updateButton
+      ...(archived ? [] : [select, updateButton]),
+      archiveButton
     );
 
     container.appendChild(card);
   });
+}
+
+async function loadArchivedOrders() {
+  const container = document.getElementById("archivedOrdersList");
+  if (container) container.textContent = "جار تحميل الأرشيف...";
+  try {
+    const orders = await api("/api/orders/archived");
+    cachedArchivedOrders = Array.isArray(orders) ? orders : [];
+    renderOrders(cachedArchivedOrders, "archivedOrdersList", true);
+  } catch (error) {
+    if (container) container.textContent = "تعذر تحميل الأرشيف: " + error.message;
+  }
+}
+
+async function toggleArchivedOrders() {
+  const panel = document.getElementById("archivedOrdersPanel");
+  if (!panel) return;
+  const shouldOpen = panel.classList.contains("hidden");
+  panel.classList.toggle("hidden", !shouldOpen);
+  if (shouldOpen) await loadArchivedOrders();
+}
+
+async function archiveOrder(orderId) {
+  if (!confirm("هل تريد أرشفة هذا الطلب؟ سيختفي من القائمة النشطة ويمكن استرجاعه لاحقاً.")) return;
+  try {
+    await api("/api/orders/" + encodeURIComponent(orderId) + "/archive", { method: "PUT" });
+    await loadOrders(true);
+    const panel = document.getElementById("archivedOrdersPanel");
+    if (panel && !panel.classList.contains("hidden")) await loadArchivedOrders();
+    alert("تمت أرشفة الطلب بنجاح.");
+  } catch (error) {
+    alert("تعذرت أرشفة الطلب: " + error.message);
+  }
+}
+
+async function restoreOrder(orderId) {
+  if (!confirm("هل تريد استرجاع هذا الطلب إلى قائمة الطلبات؟")) return;
+  try {
+    await api("/api/orders/" + encodeURIComponent(orderId) + "/restore", { method: "PUT" });
+    await loadOrders(true);
+    await loadArchivedOrders();
+    alert("تم استرجاع الطلب بنجاح.");
+  } catch (error) {
+    alert("تعذر استرجاع الطلب: " + error.message);
+  }
 }
 
 function logout() {
