@@ -764,6 +764,61 @@ button,input,select,textarea{font:inherit}
   .product .add-button{font-size:11px!important}
 }
 
+
+/* SEVEN MARKET — wider, clearer product cards on phones */
+@media(max-width:760px){
+  .products,.group-products,.new-section .products,.offers-section .products{
+    grid-template-columns:repeat(2,minmax(0,1fr))!important;
+    gap:12px!important;
+  }
+}
+@media(max-width:600px){
+  .products,.group-products,.new-section .products,.offers-section .products{
+    grid-template-columns:minmax(0,1fr)!important;
+    gap:11px!important;
+  }
+  .product{
+    display:grid!important;
+    grid-template-columns:112px minmax(0,1fr);
+    grid-template-rows:auto auto auto 1fr;
+    column-gap:13px;row-gap:3px;
+    align-items:center;
+    padding:11px!important;
+    min-height:145px;
+    border-radius:16px;
+  }
+  .product-image{
+    grid-column:1;grid-row:1 / span 4;
+    width:112px!important;height:112px!important;
+    aspect-ratio:1/1;margin:0!important;
+    border-radius:12px!important;
+  }
+  .product-image img{padding:5px!important}
+  .product-meta{grid-column:2;grid-row:1;min-height:18px;align-self:end}
+  .product-category{font-size:11px!important}
+  .product h3{
+    grid-column:2;grid-row:2;
+    min-height:0!important;margin:2px 0!important;
+    font-size:15px!important;line-height:1.5!important;
+  }
+  .product-price-row{
+    grid-column:2;grid-row:3;
+    min-height:24px;margin:2px 0 5px!important;
+  }
+  .product .price,.product-price-row .price{font-size:16px!important}
+  .product .availability{font-size:10px!important}
+  .product .add-button{
+    grid-column:2;grid-row:4;
+    min-height:38px!important;margin:0!important;
+    padding:7px 8px!important;font-size:13px!important;
+  }
+}
+@media(max-width:380px){
+  .product{grid-template-columns:96px minmax(0,1fr);column-gap:10px;padding:9px!important}
+  .product-image{width:96px!important;height:96px!important}
+  .product h3{font-size:14px!important}
+}
+
 </style>
 </head>
 
