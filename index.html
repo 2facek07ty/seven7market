@@ -398,6 +398,82 @@ footer{border-top:1px solid #e9e9ed;background:#fff;color:#777;padding:30px 15px
   .product{padding:7px}
 }
 
+
+/* Clean professional storefront + rotating campaign hero */
+.hero-carousel{
+  position:relative;display:block;min-height:330px;padding:0;overflow:hidden;
+  background:#202126;border-radius:24px;isolation:isolate
+}
+.hero-carousel:before{content:"";position:absolute;inset:0;z-index:-1;background:
+  radial-gradient(circle at 78% 48%,#ffffff16 0 1px,transparent 2px),
+  radial-gradient(circle at 80% 50%,#ffffff0c 0 100px,transparent 102px),
+  linear-gradient(110deg,#25262b 0%,#38383d 54%,#b40022 100%)}
+.hero-slide{
+  position:absolute;inset:0;display:flex;align-items:center;justify-content:space-between;
+  gap:25px;padding:42px 52px 72px;opacity:0;visibility:hidden;
+  transform:translateX(18px);transition:opacity .55s ease,transform .55s ease,visibility .55s
+}
+.hero-slide.is-active{position:relative;opacity:1;visibility:visible;transform:translateX(0)}
+.hero-copy{position:relative;z-index:2;max-width:610px}
+.hero-kicker{background:#ffffff12;border-color:#ffffff35;color:#fff;font-size:11px;letter-spacing:.8px}
+.hero h1{font-size:clamp(30px,4vw,44px);line-height:1.4;margin:16px 0 12px}
+.hero p{font-size:15px;line-height:2;color:#f0edf0;max-width:510px}
+.hero-cta{gap:9px;padding:13px 22px;border-radius:10px;color:#a9001e}
+.hero-caption{color:#f5dfe3}
+.hero-art{position:relative;width:300px;height:220px;flex-shrink:0;display:grid;place-items:center}
+.hero-seven{width:155px;height:155px;border-radius:38px;font-size:112px}
+.hero-orbit{position:absolute;width:220px;height:220px;border:1px solid #ffffff38;border-radius:50%;box-shadow:0 0 0 24px #ffffff08,0 0 0 48px #ffffff05}
+.hero-float{position:absolute;display:grid;place-items:center;width:55px;height:55px;border-radius:17px;background:#fff;color:#292a2f;font-size:27px;box-shadow:0 12px 28px #0003}
+.hero-float-one{top:15px;right:27px;transform:rotate(9deg)}
+.hero-float-two{bottom:18px;right:35px;transform:rotate(-8deg)}
+.hero-float-three{bottom:35px;left:20px;transform:rotate(8deg)}
+.hero-art-categories{gap:12px;display:flex;align-items:center;justify-content:center}
+.hero-category-tile{width:91px;height:118px;border-radius:18px;background:#fff;color:#26272b;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;font-size:36px;box-shadow:0 14px 30px #0003;transform:rotate(-5deg)}
+.hero-category-tile small{font-size:11px;font-weight:bold;color:#555}
+.tile-two{transform:translateY(-17px) rotate(3deg);background:#fff4f5}
+.tile-three{transform:rotate(7deg)}
+.hero-art-delivery{border-radius:50%;background:radial-gradient(circle,#ffffff1d,transparent 68%)}
+.delivery-circle{width:170px;height:170px;border:1px solid #ffffff65;border-radius:48px;display:grid;place-items:center;font-size:95px;background:linear-gradient(145deg,#ffffff24,#ffffff08);box-shadow:inset 0 0 40px #ffffff12,0 18px 35px #0002;transform:rotate(-7deg)}
+.delivery-spark{position:absolute;color:#ffe2a8;font-size:35px}
+.spark-one{top:15px;right:35px}.spark-two{bottom:25px;left:28px;font-size:24px}
+.hero-controls{position:absolute;bottom:20px;left:25px;right:25px;z-index:5;display:flex;align-items:center;justify-content:space-between}
+.hero-dots{display:flex;align-items:center;gap:7px}
+.hero-dot{width:8px;height:8px;border:0;border-radius:20px;padding:0;background:#ffffff70;transition:width .25s,background .25s}
+.hero-dot.is-active{width:25px;background:#fff}
+.hero-arrows{display:flex;gap:7px}
+.hero-arrows button{width:32px;height:32px;border:1px solid #ffffff50;border-radius:50%;background:#ffffff12;color:white;font-size:22px;line-height:1;cursor:pointer}
+.hero-arrows button:hover{background:#ffffff28}
+.store-benefits{margin-top:18px}
+.search-wrap{margin-top:25px}
+@media(max-width:700px){
+ .hero-carousel{min-height:310px;border-radius:18px;margin:14px 0 16px}
+ .hero-slide{padding:27px 18px 68px;gap:0;align-items:center}
+ .hero-copy{max-width:100%;width:100%}
+ .hero h1{font-size:24px;line-height:1.45;margin:12px 0 8px}
+ .hero p{font-size:11px;line-height:1.8;max-width:95%}
+ .hero-kicker{font-size:9px;padding:6px 9px}
+ .hero-actions{margin-top:14px;gap:8px;flex-wrap:wrap}
+ .hero-cta{padding:10px 13px;font-size:11px}
+ .hero-caption{font-size:9px}
+ .hero-art{position:absolute;left:8px;bottom:47px;width:112px;height:120px;opacity:.9}
+ .hero-seven{width:83px;height:83px;border-radius:22px;font-size:60px}
+ .hero-orbit{width:115px;height:115px;box-shadow:0 0 0 12px #ffffff08}
+ .hero-float{width:32px;height:32px;border-radius:10px;font-size:17px}
+ .hero-float-one{top:5px;right:4px}.hero-float-two{bottom:0;right:10px}.hero-float-three{bottom:12px;left:0}
+ .hero-art-categories{gap:5px;left:3px;width:125px}
+ .hero-category-tile{width:39px;height:66px;border-radius:9px;font-size:18px;gap:5px}
+ .hero-category-tile small{font-size:7px}
+ .tile-two{transform:translateY(-8px) rotate(3deg)}
+ .delivery-circle{width:88px;height:88px;border-radius:25px;font-size:48px}
+ .delivery-spark{font-size:20px}.spark-one{top:9px;right:12px}.spark-two{bottom:10px;left:8px}
+ .hero-controls{bottom:15px;left:16px;right:16px}
+ .hero-dot{width:7px;height:7px}.hero-dot.is-active{width:21px}
+ .hero-arrows button{width:28px;height:28px;font-size:19px}
+}
+@media(prefers-reduced-motion:reduce){
+ .hero-slide,.hero-dot{transition:none}
+}
+
 </style>
 </head>
 
@@ -418,19 +494,63 @@ footer{border-top:1px solid #e9e9ed;background:#fff;color:#777;padding:30px 15px
 </header>
 
 <main class="container">
-  <section class="hero">
-    <div class="hero-copy">
-      <span class="hero-kicker">SEVEN MARKET TANGER · مرحباً بكم</span>
-      <h1>تسوق احتياجاتك اليومية<br>بكل سهولة</h1>
-      <p>منتجاتك المفضلة في مكان واحد. اكتشف اختياراتنا وعروض هذا الأسبوع واطلب ما تحتاجه بخطوات بسيطة.</p>
-      <div class="hero-actions">
-        <a class="hero-cta" href="#shop">ابدأ التسوق ←</a>
-        <span class="hero-caption">سهولة في الاختيار · راحة في الطلب</span>
+  <section class="hero hero-carousel" id="homeCarousel" aria-label="إعلانات SEVEN MARKET">
+    <div class="hero-slide is-active" data-slide="0" aria-hidden="false">
+      <div class="hero-copy">
+        <span class="hero-kicker">SEVEN MARKET TANGER</span>
+        <h1>كل احتياجاتك اليومية<br>في مكان واحد</h1>
+        <p>تسوّق بسهولة، اكتشف منتجات متنوعة، واختر ما تحتاجه من متجر SEVEN MARKET.</p>
+        <div class="hero-actions">
+          <a class="hero-cta" href="#shop">ابدأ التسوق <span aria-hidden="true">←</span></a>
+          <span class="hero-caption">اختيارات يومية · تجربة سهلة</span>
+        </div>
+      </div>
+      <div class="hero-art hero-art-market" aria-hidden="true">
+        <div class="hero-orbit"></div><div class="hero-seven">7</div>
+        <div class="hero-float hero-float-one">🥑</div><div class="hero-float hero-float-two">🥛</div>
+        <div class="hero-float hero-float-three">🧺</div>
       </div>
     </div>
-    <div class="hero-art" aria-hidden="true">
-      <div class="hero-seven">7</div>
-      <div class="hero-bag">🛍️</div>
+    <div class="hero-slide" data-slide="1" aria-hidden="true">
+      <div class="hero-copy">
+        <span class="hero-kicker">اختيارات تناسب يومك</span>
+        <h1>اكتشف منتجاتك<br>المفضلة بسهولة</h1>
+        <p>تصفح الأقسام المختلفة واعثر على ما تبحث عنه بسرعة، من المواد الغذائية إلى العناية والمنزل.</p>
+        <div class="hero-actions">
+          <a class="hero-cta" href="#categories">اكتشف الأقسام <span aria-hidden="true">←</span></a>
+          <span class="hero-caption">أقسام واضحة · تسوق مريح</span>
+        </div>
+      </div>
+      <div class="hero-art hero-art-categories" aria-hidden="true">
+        <div class="hero-category-tile tile-one">🥫<small>غذائيات</small></div>
+        <div class="hero-category-tile tile-two">🧴<small>عناية</small></div>
+        <div class="hero-category-tile tile-three">🥤<small>مشروبات</small></div>
+      </div>
+    </div>
+    <div class="hero-slide" data-slide="2" aria-hidden="true">
+      <div class="hero-copy">
+        <span class="hero-kicker">اطلب بالطريقة التي تناسبك</span>
+        <h1>طلبك بخطوات بسيطة<br>واستلام على راحتك</h1>
+        <p>أضف المنتجات إلى سلتك، أكمل طلبك بسهولة، واختر التوصيل أو الاستلام من المتجر.</p>
+        <div class="hero-actions">
+          <a class="hero-cta" href="#shop">تصفح المنتجات <span aria-hidden="true">←</span></a>
+          <span class="hero-caption">توصيل أو استلام من المتجر</span>
+        </div>
+      </div>
+      <div class="hero-art hero-art-delivery" aria-hidden="true">
+        <div class="delivery-circle">🛍️</div><div class="delivery-spark spark-one">✦</div><div class="delivery-spark spark-two">✦</div>
+      </div>
+    </div>
+    <div class="hero-controls">
+      <div class="hero-dots" role="group" aria-label="اختيار الإعلان">
+        <button class="hero-dot is-active" type="button" aria-label="الإعلان الأول" aria-pressed="true" onclick="showHeroSlide(0)"></button>
+        <button class="hero-dot" type="button" aria-label="الإعلان الثاني" aria-pressed="false" onclick="showHeroSlide(1)"></button>
+        <button class="hero-dot" type="button" aria-label="الإعلان الثالث" aria-pressed="false" onclick="showHeroSlide(2)"></button>
+      </div>
+      <div class="hero-arrows">
+        <button type="button" aria-label="الإعلان السابق" onclick="changeHeroSlide(-1)">‹</button>
+        <button type="button" aria-label="الإعلان التالي" onclick="changeHeroSlide(1)">›</button>
+      </div>
     </div>
   </section>
 
@@ -1356,6 +1476,50 @@ window.addEventListener("scroll", () => {
     sidebarScrollTick = false;
   });
 }, { passive:true });
+
+let heroSlideIndex = 0;
+let heroSlideTimer = null;
+function showHeroSlide(index) {
+  const slides = [...document.querySelectorAll("#homeCarousel .hero-slide")];
+  const dots = [...document.querySelectorAll("#homeCarousel .hero-dot")];
+  if (!slides.length) return;
+  heroSlideIndex = (index + slides.length) % slides.length;
+  slides.forEach((slide, i) => {
+    const active = i === heroSlideIndex;
+    slide.classList.toggle("is-active", active);
+    slide.setAttribute("aria-hidden", active ? "false" : "true");
+  });
+  dots.forEach((dot, i) => {
+    const active = i === heroSlideIndex;
+    dot.classList.toggle("is-active", active);
+    dot.setAttribute("aria-pressed", active ? "true" : "false");
+  });
+}
+function changeHeroSlide(direction) {
+  showHeroSlide(heroSlideIndex + direction);
+  restartHeroSlideTimer();
+}
+function restartHeroSlideTimer() {
+  if (heroSlideTimer) clearInterval(heroSlideTimer);
+  const carousel = document.getElementById("homeCarousel");
+  if (!carousel || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  heroSlideTimer = setInterval(() => {
+    if (document.hidden) return;
+    showHeroSlide(heroSlideIndex + 1);
+  }, 5500);
+}
+const heroCarousel = document.getElementById("homeCarousel");
+if (heroCarousel) {
+  heroCarousel.addEventListener("mouseenter", () => {
+    if (heroSlideTimer) clearInterval(heroSlideTimer);
+  });
+  heroCarousel.addEventListener("mouseleave", restartHeroSlideTimer);
+  heroCarousel.addEventListener("focusin", () => {
+    if (heroSlideTimer) clearInterval(heroSlideTimer);
+  });
+  heroCarousel.addEventListener("focusout", restartHeroSlideTimer);
+  restartHeroSlideTimer();
+}
 
 loadSavedCart();
 loadProducts();
