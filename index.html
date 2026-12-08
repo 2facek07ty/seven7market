@@ -604,6 +604,35 @@ header{
 @media(prefers-reduced-motion:reduce){
   .hero-slide,.product,.hero-cta{transition:none}
 }
+
+/* SEVEN MARKET — visual category discovery */
+.layout{display:block!important;grid-template-columns:minmax(0,1fr)!important;margin-top:20px}
+.category-discovery{margin:8px 0 30px;padding:22px;background:#fff;border:1px solid #eee9eb;border-radius:22px;box-shadow:0 9px 28px #17171b06}
+.category-discovery-heading{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:18px}
+.category-eyebrow{display:block;color:#bd1835;font-size:10px;font-weight:900;letter-spacing:1.1px;margin-bottom:6px}
+.category-discovery-heading h2{margin:0;color:#19191d;font-size:22px;font-weight:900}
+.category-discovery-heading p{margin:6px 0 0;color:#77717a;font-size:12px}
+.show-all-categories{border:1px solid #f0d6dc;background:#fff7f8;color:#a91430;border-radius:11px;padding:11px 14px;font-weight:800;font-size:12px;cursor:pointer;white-space:nowrap}
+.show-all-categories span{margin-right:7px}
+.category-cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:13px}
+.category-card{position:relative;display:flex;align-items:center;gap:13px;min-width:0;padding:12px;border:1px solid #eee9eb;border-radius:16px;background:#fff;text-align:right;cursor:pointer;transition:transform .18s,border-color .18s,box-shadow .18s;}
+.category-card:hover,.category-card.active{transform:translateY(-2px);border-color:#e8bdc6;box-shadow:0 10px 24px #c9002410}
+.category-card-art{position:relative;display:grid;place-items:center;flex:0 0 66px;width:66px;height:66px;border-radius:14px;background:linear-gradient(145deg,#fff0f3,#f8f5f5);overflow:hidden}
+.category-card-art span{position:relative;z-index:1;font-size:32px;filter:drop-shadow(0 4px 5px #00000012)}
+.category-card-art i{position:absolute;width:48px;height:48px;border-radius:50%;background:#fff;opacity:.65;right:-15px;bottom:-20px}
+.category-card-info{display:flex;flex-direction:column;gap:6px;min-width:0}
+.category-card-info strong{font-size:13px;color:#26252a;line-height:1.5}
+.category-card-info small{font-size:11px;color:#8b858b}
+.category-card-arrow{margin-right:auto;color:#bd1835;font-size:19px;flex-shrink:0}
+.seasonal-category{display:flex;align-items:center;gap:12px;margin-top:14px;padding:13px 15px;border:1px solid #f1dce1;border-radius:15px;background:linear-gradient(100deg,#fff0f3,#fff 75%)}
+.seasonal-category[hidden]{display:none}
+.seasonal-icon{display:grid;place-items:center;width:42px;height:42px;border-radius:12px;background:#fff;font-size:22px}
+.seasonal-category>div:nth-child(2){display:flex;flex-direction:column;gap:4px;min-width:0}
+.seasonal-category strong{font-size:13px;color:#27252a}
+.seasonal-category span{font-size:11px;color:#77717a}
+.seasonal-category button{margin-right:auto;border:0;background:#c90024;color:#fff;border-radius:9px;padding:10px 13px;font-size:11px;font-weight:800;white-space:nowrap;cursor:pointer}
+@media(max-width:760px){.category-discovery{padding:15px;border-radius:17px;margin-bottom:22px}.category-discovery-heading h2{font-size:18px}.category-cards{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.category-card{padding:9px;gap:9px}.category-card-art{flex-basis:52px;width:52px;height:52px;border-radius:12px}.category-card-art span{font-size:26px}.category-card-info strong{font-size:11px}.category-card-info small{font-size:10px}.category-card-arrow{font-size:16px}.show-all-categories{padding:9px 10px;font-size:10px}}
+@media(max-width:420px){.category-discovery-heading{align-items:flex-start}.category-discovery-heading p{font-size:10px}.category-cards{gap:7px}.category-card{gap:7px;padding:8px}.category-card-art{flex-basis:44px;width:44px;height:44px}.category-card-art span{font-size:23px}.category-card-info strong{font-size:10px}.category-card-arrow{display:none}.seasonal-category{gap:8px;padding:10px}.seasonal-category span{font-size:9px}.seasonal-category button{padding:9px;font-size:10px}}
 </style>
 </head>
 
@@ -724,25 +753,24 @@ header{
     <section class="products" id="offerProducts"></section>
   </section>
 
-  <div class="layout" id="shop">
-    <aside class="sidebar">
-      <h3>🗂️ تسوق حسب الأقسام</h3>
-      <section class="categories" id="categories">
-        <button class="category active" onclick="filterCategory('all',this)"><span class="category-icon">🛍️</span>جميع المنتجات</button>
-        <button class="category" onclick="filterCategory('school',this)"><span class="category-icon">🎒</span>الأدوات المدرسية</button>
-        <button class="category" onclick="filterCategory('dairy',this)"><span class="category-icon">🥛</span>حليب وألبان</button>
-        <button class="category" onclick="filterCategory('drinks',this)"><span class="category-icon">🥤</span>مشروبات</button>
-        <button class="category" onclick="filterCategory('bakery',this)"><span class="category-icon">🥖</span>مخبوزات</button>
-        <button class="category" onclick="filterCategory('grocery',this)"><span class="category-icon">🛒</span>مواد غذائية</button>
-        <button class="category" onclick="filterCategory('sweets',this)"><span class="category-icon">🍫</span>حلويات وشوكولاتة</button>
-        <button class="category" onclick="filterCategory('cleaning',this)"><span class="category-icon">🧹</span>مواد التنظيف</button>
-        <button class="category" onclick="filterCategory('personal',this)"><span class="category-icon">🧴</span>العناية الشخصية</button>
-        <button class="category" onclick="filterCategory('baby',this)"><span class="category-icon">🍼</span>مستلزمات الأطفال</button>
-        <button class="category" onclick="filterCategory('canned',this)"><span class="category-icon">🥫</span>المعلبات</button>
-        <button class="category" onclick="filterCategory('birthday',this)"><span class="category-icon">🎂</span>لوازم عيد الميلاد</button>
-      </section>
-    </aside>
+  <section class="category-discovery" id="categoryDiscovery">
+    <div class="category-discovery-heading">
+      <div>
+        <span class="category-eyebrow">اكتشف SEVEN MARKET</span>
+        <h2>تسوق حسب الأقسام</h2>
+        <p>كل ما تحتاجه، مرتب لك في مكان واحد</p>
+      </div>
+      <button type="button" class="show-all-categories" id="showAllCategories" onclick="toggleAllCategories()" aria-expanded="false">عرض جميع الأقسام <span>←</span></button>
+    </div>
+    <div class="category-cards" id="categoryGrid" aria-live="polite"></div>
+    <div class="seasonal-category" id="seasonalCategory" hidden>
+      <div class="seasonal-icon">🎉</div>
+      <div><strong>ركن المناسبات</strong><span>حضّر لمناسباتك واكتشف مستلزماتها</span></div>
+      <button type="button" onclick="filterCategory('birthday',this)">اكتشف الآن ←</button>
+    </div>
+  </section>
 
+  <div class="layout" id="shop">
     <section id="productArea">
       <div class="section-heading">
         <h2 id="productsTitle">تسوق حسب الأقسام</h2>
@@ -814,6 +842,55 @@ const categoryNames = {
   canned:"المعلبات",
   birthday:"لوازم عيد الميلاد"
 };
+
+const featuredCategoryIds = ["grocery","drinks","cleaning"];
+let showAllCategories = false;
+
+function categoryProductCount(category) {
+  return products.filter(product =>
+    product.category === category && catalogAvailable(product)
+  ).length;
+}
+
+function renderCategoryCards() {
+  const grid = document.getElementById("categoryGrid");
+  if (!grid) return;
+
+  const availableCategories = Object.keys(categoryNames)
+    .filter(category => category !== "all" && categoryProductCount(category) > 0);
+
+  const featured = featuredCategoryIds.filter(category => availableCategories.includes(category));
+  const remaining = availableCategories.filter(category => !featured.includes(category));
+  const visible = showAllCategories ? [...featured, ...remaining] : featured;
+
+  grid.innerHTML = visible.map(category => {
+    const count = categoryProductCount(category);
+    const active = selectedCategory === category ? " active" : "";
+    return `
+      <button type="button" class="category-card${active}" onclick="filterCategory('${category}',this)" aria-pressed="${selectedCategory === category}">
+        <span class="category-card-art"><span>${icons[category] || "🛍️"}</span><i></i></span>
+        <span class="category-card-info"><strong>${escapeHTML(categoryNames[category])}</strong><small>${count} ${count === 1 ? "منتج" : "منتجات"}</small></span>
+        <span class="category-card-arrow">←</span>
+      </button>`;
+  }).join("");
+
+  const showAllButton = document.getElementById("showAllCategories");
+  if (showAllButton) {
+    showAllButton.hidden = remaining.length === 0;
+    showAllButton.setAttribute("aria-expanded", String(showAllCategories));
+    showAllButton.innerHTML = showAllCategories
+      ? 'عرض أقل <span>↑</span>'
+      : 'عرض جميع الأقسام <span>←</span>';
+  }
+
+  const seasonal = document.getElementById("seasonalCategory");
+  if (seasonal) seasonal.hidden = categoryProductCount("birthday") === 0;
+}
+
+function toggleAllCategories() {
+  showAllCategories = !showAllCategories;
+  renderCategoryCards();
+}
 
 function escapeHTML(value) {
   return String(value ?? "").replace(/[&<>"']/g, char => ({
@@ -958,6 +1035,7 @@ async function loadProducts() {
     products = data;
 
     syncCartWithProducts();
+    renderCategoryCards();
     renderProducts();
     renderRecentProducts();
     renderOffers();
@@ -1025,16 +1103,23 @@ function renderOffers() {
 function filterCategory(category, element) {
   selectedCategory = category;
 
-  document.querySelectorAll(".category").forEach(item => {
+  document.querySelectorAll(".category-card").forEach(item => {
     item.classList.remove("active");
+    item.setAttribute("aria-pressed", "false");
   });
 
-  element.classList.add("active");
+  if (element && element.classList.contains("category-card")) {
+    element.classList.add("active");
+    element.setAttribute("aria-pressed", "true");
+  }
 
   document.getElementById("productsTitle").textContent =
     categoryNames[category] || "المنتجات";
 
+  renderCategoryCards();
   renderProducts();
+  const productArea = document.getElementById("productArea");
+  if (productArea) setTimeout(() => productArea.scrollIntoView({behavior:"smooth",block:"start"}), 60);
 }
 
 function renderProducts() {
@@ -1575,11 +1660,8 @@ document.addEventListener("keydown", event => {
 });
 
 function showCategories() {
-  const layout = document.getElementById("shop");
-  const sidebar = document.querySelector(".sidebar");
-  if (sidebar) sidebar.classList.remove("sidebar-hidden");
-  if (layout) layout.classList.remove("sidebar-collapsed");
-  if (layout) setTimeout(() => layout.scrollIntoView({ behavior:"smooth", block:"start" }), 40);
+  const section = document.getElementById("categoryDiscovery");
+  if (section) setTimeout(() => section.scrollIntoView({ behavior:"smooth", block:"start" }), 40);
 }
 
 let lastScrollY = window.scrollY;
