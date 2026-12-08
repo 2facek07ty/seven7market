@@ -128,7 +128,7 @@ footer{text-align:center;padding:26px 15px 30px;color:#85858c;background:white;m
 .details-image img{width:100%;height:100%;object-fit:contain}
 .details-box h2{margin:10px 0;font-size:20px}
 .details-description{color:#666;line-height:1.8;white-space:pre-wrap;margin:12px 0;overflow-wrap:anywhere}
-.details-variants{margin:14px 0;padding:12px;background:#fafafa;border:1px solid var(--line);border-radius:12px}.details-variants label{display:block;font-size:13px;font-weight:bold;margin-bottom:8px}.details-variants select{width:100%;padding:12px;border:1px solid #ddd;border-radius:9px;background:white;font-size:14px}.details-variant-stock{font-size:12px;color:#666;margin-top:8px}
+.details-variants{margin:14px 0;padding:12px;background:#fafafa;border:1px solid var(--line);border-radius:12px}.details-variants label{display:block;font-size:13px;font-weight:bold;margin-bottom:10px}.variant-options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.variant-option{border:1px solid #e5e5e8;background:#fff;color:var(--ink);border-radius:10px;padding:11px 9px;text-align:center;font-size:13px;font-weight:bold;line-height:1.5;min-width:0}.variant-option.selected{border:2px solid var(--red);background:#fff2f4;color:var(--red);padding:10px 8px;box-shadow:0 0 0 2px #c9002410}.variant-option:disabled{opacity:.48;background:#f1f1f2;text-decoration:line-through}.details-variant-stock{font-size:12px;color:#666;margin-top:10px;line-height:1.7}
 .bottom-nav{display:none}
 
 /* تنظيم بطاقات المنتجات وتقسيم الكتالوج حسب الأقسام */
@@ -731,34 +731,50 @@ function openProductDetails(id) {
   if (product.has_variants && Array.isArray(product.variants)) {
     variantsBox.style.display = "block";
     variantsBox.innerHTML = `
-      <label for="detailsVariantSelect">اختر الماركة أو الحجم</label>
-      <select id="detailsVariantSelect">
+      <label>اختر النكهة أو الحجم</label>
+      <div class="variant-options" id="detailsVariantOptions">
         ${product.variants.map(variant => `
-          <option value="${Number(variant.id)}">
-            ${escapeHTML(variant.variant_label)} — ${Number(variant.price).toFixed(2)} درهم
-            ${isAvailable(variant) ? "" : "(غير متوفر)"}
-          </option>`).join("")}
-      </select>
-      <div class="details-variant-stock" id="detailsVariantStock"></div>`;
-    const select = document.getElementById("detailsVariantSelect");
+          <button type="button"
+            class="variant-option"
+            data-variant-id="${Number(variant.id)}"
+            ${isAvailable(variant) ? "" : "disabled"}>
+            ${escapeHTML(variant.variant_label)}
+          </button>`).join("")}
+      </div>
+      <div class="details-variant-stock" id="detailsVariantStock" aria-live="polite"></div>`;
+
+    const optionButtons = [...variantsBox.querySelectorAll(".variant-option")];
     const firstAvailableVariant = product.variants.find(isAvailable);
-    if (firstAvailableVariant) select.value = String(firstAvailableVariant.id);
-    const updateChoice = () => {
-      const variant = product.variants.find(item => Number(item.id) === Number(select.value));
+    let selectedVariant = firstAvailableVariant || product.variants[0];
+
+    const updateChoice = (variant) => {
       if (!variant) return;
+      selectedVariant = variant;
+      optionButtons.forEach(button => {
+        const selected = Number(button.dataset.variantId) === Number(variant.id);
+        button.classList.toggle("selected", selected);
+        button.setAttribute("aria-pressed", selected ? "true" : "false");
+      });
       document.getElementById("detailsPrice").textContent =
         getProductPrice(variant).toFixed(2) + " درهم";
       document.getElementById("detailsVariantStock").textContent =
-        isAvailable(variant) ? "متوفر — الكمية في المخزون: " + Number(variant.stock_quantity) : "هذا النوع غير متوفر حالياً";
+        isAvailable(variant) ? "✓ متوفر ويمكنك إضافته إلى السلة" : "هذا النوع غير متوفر حالياً";
       addButton.disabled = !isAvailable(variant);
-      addButton.textContent = isAvailable(variant) ? "أضف النوع المختار إلى السلة +" : "غير متوفر حالياً";
+      addButton.textContent = isAvailable(variant) ? "أضف الاختيار إلى السلة +" : "غير متوفر حالياً";
     };
-    select.addEventListener("change", updateChoice);
-    updateChoice();
+
+    optionButtons.forEach(button => {
+      button.addEventListener("click", () => {
+        const variant = product.variants.find(item =>
+          Number(item.id) === Number(button.dataset.variantId)
+        );
+        updateChoice(variant);
+      });
+    });
+    updateChoice(selectedVariant);
     addButton.onclick = () => {
-      const variant = product.variants.find(item => Number(item.id) === Number(select.value));
-      if (!variant || !isAvailable(variant)) return;
-      addToCart(Number(variant.id));
+      if (!selectedVariant || !isAvailable(selectedVariant)) return;
+      addToCart(Number(selectedVariant.id));
       closeProductDetails();
     };
   } else {
@@ -780,7 +796,6 @@ function openProductDetails(id) {
 
   document.getElementById("detailsOverlay").classList.add("show");
 }
-
 function closeProductDetails(event) {
   if (event && event.target.id !== "detailsOverlay") {
     return;
