@@ -223,7 +223,7 @@ header{padding:10px 3%;gap:8px}
 .category-icon{font-size:15px;margin-left:5px}
 .products,.new-section .products,.offers-section .products{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
 .product{padding:8px;border-radius:13px}
-.product-image{height:116px;border-radius:10px;margin-bottom:8px}
+.product-image{height:auto;aspect-ratio:1/1;width:100%;border-radius:10px;margin-bottom:8px}
 .product h3{font-size:12px;min-height:37px;margin:6px 0}
 .price{font-size:12px;margin:7px 0 9px}
 .add-button{font-size:12px;padding:10px 5px;border-radius:9px}
@@ -254,7 +254,7 @@ footer{font-size:11px;padding:20px 10px 24px;margin-top:25px}
 .hero-seven{width:74px;height:74px;font-size:57px}
 .products,.new-section .products,.offers-section .products{gap:7px}
 .product{padding:7px}
-.product-image{height:98px}
+.product-image{height:auto;aspect-ratio:1/1}
 }
 </style>
 </head>
@@ -477,7 +477,7 @@ function getProductPrice(product) {
 
 function getImage(product) {
   return product.image
-    ? `<img src="${escapeHTML(product.image)}" alt="${escapeHTML(product.name)}">`
+    ? `<img src="${escapeHTML(product.image)}" alt="${escapeHTML(product.name)}" loading="lazy" decoding="async">`
     : (icons[product.category] || "🛍️");
 }
 
