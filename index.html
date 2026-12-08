@@ -334,7 +334,7 @@ footer{font-size:11px;padding:20px 10px 24px;margin-top:25px}
 
 <nav class="bottom-nav" aria-label="التنقل الرئيسي">
   <a class="nav-primary" href="#home"><span class="nav-icon">⌂</span><span>الرئيسية</span></a>
-  <a href="#categories"><span class="nav-icon">▦</span><span>الأقسام</span></a>
+  <a href="#shop" onclick="showCategories()"><span class="nav-icon">▦</span><span>الأقسام</span></a>
   <button onclick="openCart()"><span class="nav-icon">🛒</span><span>السلة (<span id="mobileCartCount">0</span>)</span></button>
 </nav>
 
@@ -1113,6 +1113,14 @@ document.addEventListener("keydown", event => {
     if (checkout) checkout.remove();
   }
 });
+
+function showCategories() {
+  const layout = document.getElementById("shop");
+  const sidebar = document.querySelector(".sidebar");
+  if (sidebar) sidebar.classList.remove("sidebar-hidden");
+  if (layout) layout.classList.remove("sidebar-collapsed");
+  if (layout) setTimeout(() => layout.scrollIntoView({ behavior:"smooth", block:"start" }), 40);
+}
 
 let lastScrollY = window.scrollY;
 let sidebarScrollTick = false;
