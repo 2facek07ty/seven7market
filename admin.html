@@ -84,6 +84,21 @@ button.small{width:auto;padding:10px 14px;font-size:14px;min-height:42px}
 .product-card h3{margin:8px 0}
 .product-card p{margin:5px 0;color:#555}
 
+/* قائمة منتجات مدمجة */
+.inventory-product{display:grid;grid-template-columns:54px minmax(0,1fr) auto;align-items:center;gap:8px 12px;padding:9px 10px;margin:6px 0;border:1px solid #e8ebef;border-radius:10px;background:#fff}
+.inventory-product>img{width:50px!important;height:50px!important;max-width:50px!important;object-fit:contain;border-radius:8px;background:#f7f8fa;grid-row:1 / span 2}
+.inventory-product h3{font-size:14px;margin:0 0 3px;line-height:1.4}
+.inventory-product p{font-size:12px;line-height:1.5;margin:1px 0;color:#626b75}
+.inventory-product .stock-edit{grid-column:2 / 4;display:flex;gap:6px;margin:0;align-items:center}
+.inventory-product .stock-edit input{max-width:100px;padding:7px 9px;margin:0;font-size:13px}
+.inventory-product .stock-edit button{width:auto;min-height:34px;padding:7px 12px;margin:0;font-size:12px}
+@media(max-width:550px){
+ .inventory-product{grid-template-columns:46px minmax(0,1fr);gap:5px 9px;padding:8px;margin:5px 0}
+ .inventory-product>img{width:42px!important;height:42px!important;max-width:42px!important}
+ .inventory-product .stock-edit{grid-column:1 / -1;padding-top:5px;border-top:1px solid #f0f1f3}
+ .inventory-product .stock-edit input{max-width:95px}
+}
+
 @media(max-width:550px){
  main{margin:10px auto;padding:9px}
  .card{padding:14px}
@@ -598,7 +613,7 @@ function renderProducts(products = allProducts) {
 
   products.forEach(product => {
     const card = document.createElement("div");
-    card.className = "product-card";
+    card.className = "inventory-product";
 
     const name = document.createElement("h3");
     name.textContent = product.name || "منتج بدون اسم";
