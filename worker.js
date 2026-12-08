@@ -1,4 +1,9 @@
 
+async function ensureClubTables(db) {
+  await db.prepare("CREATE TABLE IF NOT EXISTS club_members (id INTEGER PRIMARY KEY AUTOINCREMENT, membership_no TEXT NOT NULL UNIQUE, first_name TEXT NOT NULL, phone TEXT NOT NULL UNIQUE, points_balance INTEGER NOT NULL DEFAULT 0, lifetime_earned INTEGER NOT NULL DEFAULT 0, show_leaderboard INTEGER NOT NULL DEFAULT 0, is_active INTEGER NOT NULL DEFAULT 1, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)").run();
+  await db.prepare("CREATE TABLE IF NOT EXISTS club_transactions (id INTEGER PRIMARY KEY AUTOINCREMENT, member_id INTEGER NOT NULL, branch_id INTEGER NOT NULL, invoice_ref TEXT NOT NULL UNIQUE, amount_cents INTEGER NOT NULL DEFAULT 0, points_earned INTEGER NOT NULL DEFAULT 0, points_redeemed INTEGER NOT NULL DEFAULT 0, transaction_type TEXT NOT NULL DEFAULT 'purchase', staff_name TEXT NOT NULL DEFAULT '', note TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, FOREIGN KEY(member_id) REFERENCES club_members(id), FOREIGN KEY(branch_id) REFERENCES branches(id))").run();
+  await db.prepare("CREATE INDEX IF NOT EXISTS idx_club_transactions_member_date ON club_transactions(member_id, created_at)").run();
+}
 const SESSION_COOKIE = "seven_admin_session";
 const SESSION_DURATION = 8 * 60 * 60;
 
@@ -336,6 +341,28 @@ export default {
         }
       }
 
+      if (path === "/api/club/summary" || path === "/api/club/members" || /^\/api\/club\/members\/\d+\/transactions$/.test(path)) {
+        if (!(await verifySession(request, env.ADMIN_PASSWORD))) return json({ error: "يجب تسجيل الدخول أولاً" }, 401);
+        try {
+          await ensureClubTables(env.DB);
+          if (path === "/api/club/summary") {
+            const a = await env.DB.prepare("SELECT COUNT(*) AS members_count, COALESCE(SUM(points_balance),0) AS points_balance, COALESCE(SUM(lifetime_earned),0) AS lifetime_earned FROM club_members WHERE is_active = 1").first();
+            const d = new Date(); d.setUTCDate(1); d.setUTCHours(0,0,0,0);
+            const m = await env.DB.prepare("SELECT COUNT(*) AS purchases_count, COALESCE(SUM(amount_cents),0) AS sales_cents, COALESCE(SUM(points_earned),0) AS points_this_month FROM club_transactions WHERE transaction_type = 'purchase' AND created_at >= ?").bind(d.toISOString()).first();
+            return json({ members_count:Number(a.members_count||0), points_balance:Number(a.points_balance||0), lifetime_earned:Number(a.lifetime_earned||0), purchases_count:Number(m.purchases_count||0), sales_this_month:Number(m.sales_cents||0)/100, points_this_month:Number(m.points_this_month||0) });
+          }
+          const hm = path.match(/^\/api\/club\/members\/(\d+)\/transactions$/);
+          if (hm && method === "GET") {
+            const rows = await env.DB.prepare("SELECT t.id,t.invoice_ref,t.amount_cents,t.points_earned,t.points_redeemed,t.transaction_type,t.staff_name,t.note,t.created_at,b.name AS branch_name FROM club_transactions t LEFT JOIN branches b ON b.id=t.branch_id WHERE t.member_id=? ORDER BY t.id DESC LIMIT 100").bind(Number(hm[1])).all();
+            return json(rows.results);
+          }
+          if (path === "/api/club/members" && method === "GET") {
+            const q = String(url.searchParams.get("search")||"").trim().slice(0,80);
+            const rows = await env.DB.prepare("SELECT id,membership_no,first_name,phone,points_balance,lifetime_earned,show_leaderboard,created_at FROM club_members WHERE is_active=1 AND (?='' OR first_name LIKE ? OR phone LIKE ? OR membership_no LIKE ?) ORDER BY id DESC LIMIT 100").bind(q,"%"+q+"%","%"+q+"%","%"+q+"%").all();
+            return json(rows.results);
+          }
+        } catch { return json({ error: "تعذر تحميل بيانات SEVEN CLUB" }, 500); }
+      }
       // عرض الطلبات في لوحة الإدارة فقط
       if (path === "/api/orders" && method === "GET") {
         if (!(await verifySession(request, env.ADMIN_PASSWORD))) {
