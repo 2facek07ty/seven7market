@@ -95,6 +95,12 @@ button.small{width:auto;padding:10px 14px;font-size:14px;min-height:42px}
 .add-product-section>input,.add-product-section>.fields{margin-top:7px}
 .add-product-section label.field-label{display:block;font-size:13px;font-weight:bold;color:#444;margin:10px 0 4px}
 .add-product-section input{margin:5px 0}
+.display-area-picker{background:#fff;border:1px solid #e8e8e8;border-radius:10px;padding:11px;margin:12px 0 3px}
+.display-area-picker strong{display:block;font-size:13px;margin-bottom:8px;color:#333}
+.display-area-options{display:grid;grid-template-columns:1fr 1fr;gap:7px}
+.display-area-option{display:flex;align-items:center;gap:7px;background:#f8f8f8;border-radius:8px;padding:8px;font-size:12px;line-height:1.5}
+.display-area-option input{width:18px;height:18px;margin:0;accent-color:#D71920;flex-shrink:0}
+@media(max-width:550px){.display-area-options{grid-template-columns:1fr 1fr}}
 #singleProductFields{margin-top:0}
 #variantEditor{background:#fff;border:1px solid #f0cbd0}
 .variant-row{position:relative;padding-top:36px}
@@ -271,6 +277,16 @@ button.small{width:auto;padding:10px 14px;font-size:14px;min-height:42px}
     <option value="أخرى"></option>
   </datalist>
   <p class="section-hint">يمكنك اختيار اقتراح أو كتابة اسم قسم خاص. حافظ على نفس اسم القسم للمنتجات المتشابهة.</p>
+  <div class="display-area-picker" id="newDisplayAreas">
+    <strong>أماكن عرض إضافية (اختياري)</strong>
+    <div class="display-area-options">
+      <label class="display-area-option"><input type="checkbox" data-display-area="kids_corner"> ركن الأطفال</label>
+      <label class="display-area-option"><input type="checkbox" data-display-area="school_corner"> ركن المدرسة</label>
+      <label class="display-area-option"><input type="checkbox" data-display-area="birthday_corner"> ركن المناسبات</label>
+      <label class="display-area-option"><input type="checkbox" data-display-area="personal_care_corner"> ركن العناية الشخصية</label>
+    </div>
+    <p class="section-hint">يمكن للمنتج الظهور في قسمه الرئيسي وفي ركن إضافي في الوقت نفسه، دون تكرار تسجيله.</p>
+  </div>
 </div>
 
 <div class="add-product-section" id="singleProductFields">
@@ -606,6 +622,18 @@ async function recordClubPurchase() {
   } catch (error) { message.textContent = error.message; }
 }
 
+function selectedDisplayAreas(container) {
+  return [...container.querySelectorAll("[data-display-area]:checked")].map(input => input.dataset.displayArea);
+}
+function setDisplayAreas(container, selected = []) {
+  const values = Array.isArray(selected) ? selected : [];
+  container.querySelectorAll("[data-display-area]").forEach(input => { input.checked = values.includes(input.dataset.displayArea); });
+}
+function getStoredDisplayAreas(product) {
+  if (Array.isArray(product.display_areas)) return product.display_areas;
+  try { const parsed = JSON.parse(product.display_areas || "[]"); return Array.isArray(parsed) ? parsed : []; }
+  catch { return []; }
+}
 function getProductStatus(product) {
   const stock = Number(product.stock_quantity ?? product.stock ?? 0);
   const available = product.is_available ?? product.available;
@@ -861,6 +889,15 @@ function openProductEditor(product, card) {
   makeField("اسم المنتج", "name", product.name || "");
   if (product.parent_product_id) makeField("اسم النكهة / النوع", "variant_label", product.variant_label || "");
   makeField("القسم", "category", product.category || "");
+  const areaPicker = document.createElement("div");
+  areaPicker.className = "display-area-picker";
+  areaPicker.innerHTML = '<strong>أماكن عرض إضافية</strong><div class="display-area-options">' +
+    '<label class="display-area-option"><input type="checkbox" data-display-area="kids_corner"> ركن الأطفال</label>' +
+    '<label class="display-area-option"><input type="checkbox" data-display-area="school_corner"> ركن المدرسة</label>' +
+    '<label class="display-area-option"><input type="checkbox" data-display-area="birthday_corner"> ركن المناسبات</label>' +
+    '<label class="display-area-option"><input type="checkbox" data-display-area="personal_care_corner"> ركن العناية الشخصية</label></div>';
+  panel.appendChild(areaPicker);
+  setDisplayAreas(areaPicker, getStoredDisplayAreas(product));
   makeField("السعر بالدرهم", "price", Number(product.price || 0), "number");
   makeField("الوصف", "description", product.description || "");
   makeField("رابط الصورة (اختياري)", "image", product.image || "");
@@ -903,6 +940,7 @@ async function saveProductEdits(product, panel, button) {
     if (file) image = await uploadImage(file);
     const payload = {
       name, category, price, description, image,
+      display_areas: selectedDisplayAreas(panel.querySelector(".display-area-picker")),
       branch_id: Number(document.getElementById("branchSelect").value),
       variant_label: product.parent_product_id ? read("variant_label").value.trim() : ""
     };
@@ -1093,6 +1131,7 @@ async function saveProduct() {
         method: "POST",
         body: JSON.stringify({
           name, category, description, image, variants,
+          display_areas: selectedDisplayAreas(document.getElementById("newDisplayAreas")),
           branch_id: Number(document.getElementById("branchSelect").value)
         })
       });
@@ -1101,6 +1140,7 @@ async function saveProduct() {
         method: "POST",
         body: JSON.stringify({
           name, price, category, stock, description, image,
+          display_areas: selectedDisplayAreas(document.getElementById("newDisplayAreas")),
           branch_id: Number(document.getElementById("branchSelect").value)
         })
       });
@@ -1111,6 +1151,7 @@ async function saveProduct() {
     document.getElementById("price").value = "";
     document.getElementById("stock").value = "0";
     document.getElementById("category").value = "";
+    setDisplayAreas(document.getElementById("newDisplayAreas"), []);
     document.getElementById("description").value = "";
     document.getElementById("image").value = "";
     imageFileInput.value = "";
