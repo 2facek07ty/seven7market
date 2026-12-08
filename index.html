@@ -694,6 +694,76 @@ button,input,select,textarea{font:inherit}
  .category-card-info small{font-size:11px!important}
  .seasonal-category span{font-size:11px!important}
 }
+
+
+/* SEVEN MARKET — premium product cards */
+.product{
+  display:flex;flex-direction:column;height:100%;min-width:0;
+  padding:12px;border:1px solid #e9e7e9;border-radius:18px;
+  background:#fff;box-shadow:0 5px 18px rgba(25,20,25,.045);
+  transition:transform .2s ease,box-shadow .2s ease,border-color .2s ease
+}
+.product:hover{transform:translateY(-3px);border-color:#e8c5cd;box-shadow:0 13px 28px rgba(25,20,25,.09)}
+.product-image{
+  position:relative;display:flex;align-items:center;justify-content:center;
+  width:100%;aspect-ratio:1/1;height:auto;flex-shrink:0;overflow:hidden;
+  margin:0 0 11px;border:1px solid #f0eef0;border-radius:14px;
+  background:linear-gradient(145deg,#fff 0%,#f7f6f7 100%);
+  color:#777;font-size:48px;cursor:pointer
+}
+.product-image img{
+  display:block;width:100%;height:100%;padding:9px;
+  object-fit:contain;transition:transform .25s ease
+}
+.product:hover .product-image img{transform:scale(1.045)}
+.product-meta{display:flex;align-items:center;justify-content:space-between;gap:6px;min-height:24px;flex-wrap:wrap}
+.product-category{font-size:11px;color:#68636a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.product .new-tag{margin:0;padding:4px 8px;border-radius:7px;font-size:10px}
+.product h3{
+  min-height:48px;margin:8px 0 5px;color:#242126;
+  font-size:15px!important;font-weight:800;line-height:1.6!important;
+  display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;
+  cursor:pointer
+}
+.product-price-row{display:flex;align-items:center;justify-content:space-between;gap:6px;min-height:30px;margin:4px 0 12px}
+.product .price,.product-price-row .price{
+  margin:0;color:#bd0022;font-size:17px!important;font-weight:900;line-height:1.4;white-space:nowrap
+}
+.product .price small{font-size:11px;color:#5e5860;font-weight:700}
+.product .old-price{font-size:11px;color:#888;margin-right:4px}
+.product .availability{
+  flex-shrink:0;padding:5px 8px;border-radius:8px;font-size:10px;
+  font-weight:800;white-space:nowrap
+}
+.product .availability.available{background:#edf7ef;color:#246b35}
+.product .availability.unavailable{background:#f1f0f1;color:#68636a}
+.product .add-button{
+  width:100%;min-height:43px;margin-top:auto;padding:10px 8px;
+  border:0;border-radius:11px;background:linear-gradient(135deg,#d00029,#ad001f);
+  color:#fff;font-size:13px!important;font-weight:800;line-height:1.4;
+  box-shadow:0 5px 12px rgba(201,0,36,.15);transition:filter .2s,transform .2s
+}
+.product .add-button:hover:not(:disabled){filter:brightness(1.06);transform:translateY(-1px)}
+.product .add-button:disabled{background:#e8e6e8;color:#777;box-shadow:none;cursor:not-allowed}
+.product .add-button span{font-size:17px;vertical-align:-1px}
+@media(max-width:760px){
+  .product{padding:9px;border-radius:15px}
+  .product-image{margin-bottom:9px;border-radius:12px}
+  .product-image img{padding:7px}
+  .product h3{min-height:45px;margin:7px 0 4px;font-size:14px!important;line-height:1.6!important}
+  .product-price-row{gap:4px;margin:3px 0 10px}
+  .product .price,.product-price-row .price{font-size:16px!important}
+  .product .availability{padding:4px 6px;font-size:9px}
+  .product .add-button{min-height:41px;padding:9px 5px;font-size:12px!important}
+}
+@media(max-width:380px){
+  .product{padding:7px;border-radius:13px}
+  .product h3{font-size:13px!important;min-height:42px}
+  .product .price,.product-price-row .price{font-size:15px!important}
+  .product .availability{font-size:8px;padding:4px 5px}
+  .product .add-button{font-size:11px!important}
+}
+
 </style>
 </head>
 
