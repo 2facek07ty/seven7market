@@ -83,6 +83,13 @@ button.small{width:auto;padding:10px 14px;font-size:14px;min-height:42px}
 .product-card{border:1px solid #eee;border-radius:12px;padding:14px;margin:12px 0;background:#fff}
 .product-card h3{margin:8px 0}
 .product-card p{margin:5px 0;color:#555}
+.variant-row{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:11px;margin:9px 0;border:1px solid #e5e5e5;border-radius:10px;background:#fafafa}
+.variant-row input{min-width:0;margin:0}
+.variant-row .variant-label{grid-column:1/-1}
+.variant-row .variant-image{grid-column:1/-1}
+.variant-row .remove-variant{grid-column:1/-1;background:#f4e9eb;color:#a9001e;margin:0}
+@media(max-width:550px){.variant-row{grid-template-columns:1fr 1fr;gap:7px}.variant-row input{font-size:13px;padding:10px}}
+
 
 /* قائمة منتجات مدمجة */
 .inventory-product{display:grid;grid-template-columns:58px minmax(0,1fr);align-items:center;gap:8px 12px;padding:12px;margin:9px 0;border:1px solid #e8e8e8;border-radius:12px;background:#fff}
@@ -238,6 +245,17 @@ button.small{width:auto;padding:10px 14px;font-size:14px;min-height:42px}
 
 <input id="image" placeholder="أو ضع رابط صورة المنتج يدوياً">
 <input id="description" placeholder="وصف المنتج (اختياري)">
+
+<label class="check-row" style="margin:12px 0">
+  <input id="hasVariants" type="checkbox" onchange="toggleVariantFields()">
+  هذا المنتج له أنواع أو أحجام متعددة (مثل الخميرة والشامبو)
+</label>
+<div id="variantEditor" class="product-card" style="display:none">
+  <h3>أنواع المنتج</h3>
+  <p>أضف كل ماركة أو حجم مع سعره ومخزونه المستقل.</p>
+  <div id="variantRows"></div>
+  <button type="button" class="secondary" onclick="addVariantRow()">＋ إضافة نوع آخر</button>
+</div>
 
 <button id="saveProductButton" onclick="saveProduct()">إضافة المنتج إلى الفرع</button>
 <div id="message"></div>
@@ -591,8 +609,9 @@ function filterProducts() {
   const filtered = allProducts.filter(product => {
     const name = String(product.name || "").toLowerCase();
     const category = String(product.category || "").toLowerCase();
+    const variant = String(product.variant_label || "").toLowerCase();
 
-    return name.includes(search) || category.includes(search);
+    return name.includes(search) || category.includes(search) || variant.includes(search);
   });
 
   renderProducts(filtered);
@@ -642,7 +661,7 @@ function renderProducts(products = allProducts) {
     details.className = "inventory-details";
 
     const name = document.createElement("h3");
-    name.textContent = product.name || "منتج بدون اسم";
+    name.textContent = (product.name || "منتج بدون اسم") + (product.variant_label ? " — " + product.variant_label : "");
 
     const price = document.createElement("p");
     price.textContent =
@@ -730,15 +749,67 @@ async function saveStock(product, input, button) {
   }
 }
 
+function toggleVariantFields() {
+  const enabled = document.getElementById("hasVariants").checked;
+  const editor = document.getElementById("variantEditor");
+  editor.style.display = enabled ? "block" : "none";
+  if (enabled && !document.querySelector(".variant-row")) {
+    addVariantRow();
+    addVariantRow();
+  }
+}
+
+function addVariantRow() {
+  const container = document.getElementById("variantRows");
+  const row = document.createElement("div");
+  row.className = "variant-row";
+
+  const label = document.createElement("input");
+  label.className = "variant-label";
+  label.placeholder = "اسم النوع أو الماركة والحجم (مثال: 10 غرام)";
+  label.maxLength = 100;
+  label.dataset.field = "label";
+
+  const price = document.createElement("input");
+  price.type = "number";
+  price.min = "0";
+  price.step = "0.01";
+  price.placeholder = "السعر بالدرهم";
+  price.dataset.field = "price";
+
+  const stock = document.createElement("input");
+  stock.type = "number";
+  stock.min = "0";
+  stock.step = "1";
+  stock.placeholder = "الكمية بالمخزون";
+  stock.value = "0";
+  stock.dataset.field = "stock";
+
+  const image = document.createElement("input");
+  image.className = "variant-image";
+  image.placeholder = "رابط صورة خاصة بهذا النوع (اختياري)";
+  image.dataset.field = "image";
+
+  const remove = document.createElement("button");
+  remove.type = "button";
+  remove.className = "remove-variant";
+  remove.textContent = "حذف هذا النوع";
+  remove.addEventListener("click", () => row.remove());
+
+  row.append(label, price, stock, image, remove);
+  container.appendChild(row);
+}
+
 async function saveProduct() {
   const name = document.getElementById("name").value.trim();
   const price = Number(document.getElementById("price").value);
   const category = document.getElementById("category").value.trim();
   const stock = Number(document.getElementById("stock").value || 0);
   const description = document.getElementById("description").value.trim();
+  const hasVariants = document.getElementById("hasVariants").checked;
 
-  if (!name || !Number.isFinite(price) || price < 0) {
-    alert("المرجو إدخال اسم المنتج والثمن بشكل صحيح.");
+  if (!name || !category || (!hasVariants && (!Number.isFinite(price) || price < 0))) {
+    alert("المرجو إدخال اسم المنتج والقسم والسعر بشكل صحيح.");
     return;
   }
 
@@ -747,21 +818,43 @@ async function saveProduct() {
     const file = imageFileInput.files[0];
     if (file) image = await uploadImage(file);
 
-    await api("/api/products", {
-      method: "POST",
-      body: JSON.stringify({
-        name,
-        price,
-        category,
-        stock,
-        description,
-        image,
-        branch_id: Number(document.getElementById("branchSelect").value)
-      })
-    });
+    if (hasVariants) {
+      const variants = [...document.querySelectorAll(".variant-row")].map(row => {
+        const value = field => row.querySelector('[data-field="' + field + '"]').value.trim();
+        return {
+          label: value("label"),
+          price: Number(value("price")),
+          stock: Number(value("stock")),
+          image: value("image")
+        };
+      });
 
-    alert("تمت إضافة المنتج بنجاح.");
+      if (variants.length < 2 || variants.some(v =>
+        !v.label || !Number.isFinite(v.price) || v.price < 0 ||
+        !Number.isInteger(v.stock) || v.stock < 0
+      )) {
+        alert("أضف نوعين على الأقل، وتأكد من اسم وسعر وكمية كل نوع.");
+        return;
+      }
 
+      await api("/api/product-groups", {
+        method: "POST",
+        body: JSON.stringify({
+          name, category, description, image, variants,
+          branch_id: Number(document.getElementById("branchSelect").value)
+        })
+      });
+    } else {
+      await api("/api/products", {
+        method: "POST",
+        body: JSON.stringify({
+          name, price, category, stock, description, image,
+          branch_id: Number(document.getElementById("branchSelect").value)
+        })
+      });
+    }
+
+    alert(hasVariants ? "تمت إضافة المنتج وأنواعه بنجاح." : "تمت إضافة المنتج بنجاح.");
     document.getElementById("name").value = "";
     document.getElementById("price").value = "";
     document.getElementById("stock").value = "0";
@@ -770,11 +863,11 @@ async function saveProduct() {
     document.getElementById("image").value = "";
     imageFileInput.value = "";
     imagePreview.style.display = "none";
-
     previewUrl = "";
-
+    document.getElementById("hasVariants").checked = false;
+    document.getElementById("variantRows").replaceChildren();
+    document.getElementById("variantEditor").style.display = "none";
     await loadProducts();
-
   } catch (error) {
     console.error(error);
     alert("تعذرت إضافة المنتج: " + error.message);
