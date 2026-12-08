@@ -329,9 +329,10 @@ async function loadBranches() {
 }
  
 function getProductStatus(product) {
-  const stock = Number(product.stock || 0);
+  const stock = Number(product.stock_quantity ?? product.stock ?? 0);
+  const available = product.is_available ?? product.available;
 
-  if (product.available === 0 || product.available === false) {
+  if (available === 0 || available === false) {
     return "غير متوفر";
   }
 
@@ -344,11 +345,12 @@ function getProductStatus(product) {
 function updateStats() {
   const total = allProducts.length;
   const lowStock = allProducts.filter(p =>
-    Number(p.stock || 0) <= 5
+    Number(p.stock_quantity ?? p.stock ?? 0) > 0 &&
+    Number(p.stock_quantity ?? p.stock ?? 0) <= 5
   ).length;
 
   const outOfStock = allProducts.filter(p =>
-    Number(p.stock || 0) <= 0
+    Number(p.stock_quantity ?? p.stock ?? 0) <= 0
   ).length;
 
   const totalEl = document.getElementById("totalProducts");
@@ -442,7 +444,7 @@ function renderProducts(products = allProducts) {
 
     const stock = document.createElement("p");
     stock.textContent =
-      "المخزون: " + Number(product.stock || 0);
+      "المخزون: " + Number(product.stock_quantity ?? product.stock ?? 0);
 
     const category = document.createElement("p");
     category.textContent =
