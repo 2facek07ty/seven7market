@@ -169,6 +169,12 @@ function validOfferData(data) {
   };
 }
 
+async function ensureProductGroupingSchema(db) {
+  try { await db.prepare("ALTER TABLE products ADD COLUMN parent_product_id INTEGER").run(); } catch {}
+  try { await db.prepare("ALTER TABLE products ADD COLUMN variant_label TEXT NOT NULL DEFAULT ''").run(); } catch {}
+  await db.prepare("CREATE INDEX IF NOT EXISTS idx_products_parent_product_id ON products(parent_product_id)").run();
+}
+
 async function getDefaultBranch(db) {
   return db.prepare(
     "SELECT id, name FROM branches WHERE is_active = 1 ORDER BY id LIMIT 1"
@@ -185,6 +191,8 @@ export default {
       if (!env.ADMIN_PASSWORD) {
         return json({ error: "إعداد كلمة مرور الإدارة غير موجود" }, 500);
       }
+
+      await ensureProductGroupingSchema(env.DB);
 
       if (path === "/api/login" && method === "POST") {
         if (request.headers.get("Origin") !== url.origin) {
@@ -266,36 +274,50 @@ export default {
 
           const { results } = await env.DB.prepare(`
             SELECT
-              p.id,
-              p.name,
-              bp.price AS price,
-              p.category,
-              p.image,
-              p.description,
-              p.created_at,
-              bp.stock_quantity,
-              bp.is_available,
-              bp.branch_id,
-              bp.is_offer,
-              bp.offer_price,
-              bp.offer_ends_at,
-              bp.is_new_featured
+              p.id, p.name, bp.price AS price, p.category, p.image,
+              p.description, p.created_at, bp.stock_quantity,
+              bp.is_available, bp.branch_id, bp.is_offer,
+              bp.offer_price, bp.offer_ends_at, bp.is_new_featured,
+              p.parent_product_id, p.variant_label
             FROM products p
-            INNER JOIN branch_products bp
+            LEFT JOIN branch_products bp
               ON bp.product_id = p.id
               AND bp.branch_id = COALESCE(
                 ?,
-                (SELECT id FROM branches
-                 WHERE is_active = 1
-                 ORDER BY id
-                 LIMIT 1)
+                (SELECT id FROM branches WHERE is_active = 1 ORDER BY id LIMIT 1)
               )
-            WHERE bp.is_available = 1
-              AND bp.stock_quantity > 0
+            WHERE p.parent_product_id IS NULL
+              AND (
+                (bp.is_available = 1 AND bp.stock_quantity > 0)
+                OR EXISTS (SELECT 1 FROM products child WHERE child.parent_product_id = p.id)
+              )
             ORDER BY p.id DESC
           `).bind(branchId).all();
 
-          return json(results);
+          const branch = branchId
+            ? { id: branchId }
+            : await getDefaultBranch(env.DB);
+          const variantsResult = branch ? await env.DB.prepare(`
+            SELECT p.id, p.name, p.parent_product_id, p.variant_label,
+              p.image, bp.price, bp.stock_quantity, bp.is_available,
+              bp.is_offer, bp.offer_price, bp.offer_ends_at, bp.branch_id
+            FROM products p
+            JOIN branch_products bp ON bp.product_id = p.id
+            WHERE p.parent_product_id IS NOT NULL AND bp.branch_id = ?
+            ORDER BY p.id
+          `).bind(branch.id).all() : { results: [] };
+
+          const variantsByParent = new Map();
+          for (const variant of variantsResult.results) {
+            const parentId = Number(variant.parent_product_id);
+            if (!variantsByParent.has(parentId)) variantsByParent.set(parentId, []);
+            variantsByParent.get(parentId).push(variant);
+          }
+
+          return json(results.map(product => {
+            const variants = variantsByParent.get(Number(product.id)) || [];
+            return variants.length ? { ...product, has_variants: true, variants } : product;
+          }));
         } catch {
           return json({ error: "تعذر قراءة المنتجات" }, 500);
         }
@@ -322,6 +344,8 @@ export default {
               p.category,
               p.image,
               p.description,
+              p.parent_product_id,
+              p.variant_label,
               bp.price,
               bp.stock_quantity,
               bp.is_available,
@@ -485,6 +509,7 @@ export default {
               SELECT
                 p.id,
                 p.name,
+                p.variant_label,
                 bp.price,
                 bp.stock_quantity,
                 bp.is_available,
@@ -539,7 +564,9 @@ export default {
 
             orderItems.push({
               product_id: product.id,
-              product_name: product.name,
+              product_name: product.variant_label
+                ? product.name + " - " + product.variant_label
+                : product.name,
               unit_price: unitPrice,
               quantity,
               line_total: lineTotal
@@ -908,6 +935,53 @@ export default {
               id: productId,
               branch_id: branch.id
             }, 201);
+          }
+
+          // إنشاء منتج رئيسي مع أنواعه وأسعار ومخزون مستقل لكل نوع
+          if (path === "/api/product-groups" && method === "POST") {
+            const data = await request.json();
+            const variants = Array.isArray(data.variants) ? data.variants : [];
+            const name = typeof data.name === "string" ? data.name.trim() : "";
+            const category = typeof data.category === "string" ? data.category.trim() : "";
+            if (!name || name.length > 150 || !category || category.length > 60 ||
+                variants.length < 2 || variants.length > 40) {
+              return json({ error: "أدخل اسم المنتج والقسم ونوعين على الأقل" }, 400);
+            }
+            for (const variant of variants) {
+              const label = typeof variant.label === "string" ? variant.label.trim() : "";
+              const price = Number(variant.price);
+              const stock = Number(variant.stock);
+              if (!label || label.length > 100 || !Number.isFinite(price) || price < 0 ||
+                  !Number.isInteger(stock) || stock < 0 ||
+                  (variant.image !== undefined && typeof variant.image !== "string")) {
+                return json({ error: "تحقق من اسم كل نوع وسعره ومخزونه" }, 400);
+              }
+            }
+            const requestedBranchId = Number(data.branch_id);
+            const branch = Number.isInteger(requestedBranchId) && requestedBranchId > 0
+              ? await env.DB.prepare("SELECT id FROM branches WHERE id = ? AND is_active = 1").bind(requestedBranchId).first()
+              : await getDefaultBranch(env.DB);
+            if (!branch) return json({ error: "الفرع المحدد غير موجود أو غير نشط" }, 400);
+
+            const parentResult = await env.DB.prepare(`
+              INSERT INTO products (name, price, category, image, description, parent_product_id, variant_label)
+              VALUES (?, 0, ?, ?, ?, NULL, '')
+            `).bind(name, category, data.image || "", data.description || "").run();
+            const parentId = Number(parentResult.meta.last_row_id);
+            const childStatements = variants.map(variant => env.DB.prepare(`
+              INSERT INTO products (name, price, category, image, description, parent_product_id, variant_label)
+              VALUES (?, 0, ?, ?, ?, ?, ?)
+            `).bind(name, category, variant.image || data.image || "", data.description || "", parentId, variant.label.trim()));
+            await env.DB.batch(childStatements);
+            const children = await env.DB.prepare(
+              "SELECT id FROM products WHERE parent_product_id = ? ORDER BY id"
+            ).bind(parentId).all();
+            const stockStatements = children.results.map((child, index) => env.DB.prepare(`
+              INSERT INTO branch_products (branch_id, product_id, price, stock_quantity, is_available)
+              VALUES (?, ?, ?, ?, 1)
+            `).bind(branch.id, Number(child.id), Number(variants[index].price), Number(variants[index].stock)));
+            await env.DB.batch(stockStatements);
+            return json({ success: true, id: parentId, variants_count: children.results.length }, 201);
           }
 
           // تعديل بيانات المنتج الأساسية
