@@ -103,6 +103,7 @@ function validProduct(data) {
     data.category.length <= 60 &&
     (data.image === undefined || typeof data.image === "string") &&
     (data.description === undefined || typeof data.description === "string") &&
+    (data.variant_label === undefined || (typeof data.variant_label === "string" && data.variant_label.length <= 100)) &&
     (data.stock === undefined ||
       (Number.isInteger(Number(data.stock)) && Number(data.stock) >= 0));
 }
@@ -1069,10 +1070,13 @@ export default {
             }
 
             const productId = Number(productMatch[1]);
-            const branch = await getDefaultBranch(env.DB);
+            const requestedBranchId = Number(data.branch_id);
+            const branch = Number.isInteger(requestedBranchId) && requestedBranchId > 0
+              ? await env.DB.prepare("SELECT id FROM branches WHERE id = ? AND is_active = 1").bind(requestedBranchId).first()
+              : await getDefaultBranch(env.DB);
 
             if (!branch) {
-              return json({ error: "لا يوجد فرع نشط" }, 400);
+              return json({ error: "الفرع المحدد غير موجود أو غير نشط" }, 400);
             }
 
             const existing = await env.DB.prepare(
@@ -1085,13 +1089,14 @@ export default {
 
             await env.DB.prepare(`
               UPDATE products
-              SET name = ?, category = ?, image = ?, description = ?
+              SET name = ?, category = ?, image = ?, description = ?, variant_label = ?
               WHERE id = ?
             `).bind(
               data.name.trim(),
               data.category.trim(),
               data.image || "",
               data.description || "",
+              data.variant_label || "",
               productId
             ).run();
 
