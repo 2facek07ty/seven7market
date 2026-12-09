@@ -884,6 +884,38 @@ button,input,select,textarea{font:inherit}
 .variant-swatch{display:inline-block;width:15px;height:15px;flex:0 0 15px;border:1px solid #d5d5d8;border-radius:50%;box-shadow:inset 0 0 0 1px #ffffff35}
 
 .subcategory-filters{display:flex;flex-wrap:wrap;gap:9px;margin:0 0 18px;padding:4px 0}.subcategory-filters[hidden]{display:none}.subcategory-chip{border:1px solid #e5e5e5;background:#fff;color:#333;border-radius:999px;padding:9px 14px;font:inherit;font-size:13px;cursor:pointer}.subcategory-chip small{display:inline-block;margin-inline-start:5px;color:#888}.subcategory-chip.active{background:#c90024;border-color:#c90024;color:#fff}.subcategory-chip.active small{color:#fff}
+
+/* Compact image-led managed campaign carousel */
+.hero-carousel{min-height:210px!important;height:210px;border-radius:18px}
+.hero-slide{min-height:210px;padding:24px 34px 52px!important;gap:18px}
+.hero h1{font-size:clamp(22px,3vw,34px);line-height:1.3;margin:8px 0}
+.hero p{font-size:13px;line-height:1.6;margin:5px 0}
+.hero-art{transform:scale(.78);transform-origin:center}
+.hero-controls{bottom:10px;left:16px;right:16px}
+.hero-slide.ad-slide{padding:0!important;align-items:stretch;gap:0;overflow:hidden}
+.ad-slide .ad-image{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.ad-slide:after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,#15151ddd 0%,#15151d99 54%,#15151d12 100%)}
+.ad-slide .hero-copy{z-index:2;max-width:60%;align-self:center;padding:18px 26px;color:#fff}
+.ad-slide .hero-kicker{background:#ffffff20;color:#fff;border-color:#ffffff50}
+.ad-slide h1,.ad-slide p,.ad-slide .hero-caption{color:#fff}
+.ad-slide .hero-cta{display:inline-flex;margin-top:8px;text-decoration:none}
+@media(max-width:700px){
+ .hero-carousel{height:190px;min-height:190px!important;margin:12px 0 14px;border-radius:14px}
+ .hero-slide{min-height:190px;padding:16px 15px 42px!important}
+ .hero h1{font-size:20px;line-height:1.3;margin:6px 0}
+ .hero p{font-size:10px;line-height:1.5;max-width:100%}
+ .hero-kicker{font-size:8px;padding:5px 8px}
+ .hero-actions{margin-top:7px;gap:6px}
+ .hero-cta{padding:7px 10px;font-size:10px}
+ .hero-caption{font-size:8px}
+ .hero-art{transform:scale(.48);transform-origin:left bottom;left:4px;bottom:35px}
+ .hero-controls{bottom:8px;left:12px;right:12px}
+ .ad-slide .hero-copy{max-width:76%;padding:12px 14px}
+ .ad-slide h1{font-size:19px}
+ .ad-slide p{font-size:10px;max-width:95%}
+ .ad-slide .hero-cta{padding:7px 10px;font-size:10px}
+}
+
 </style>
 </head>
 
@@ -2018,6 +2050,41 @@ window.addEventListener("scroll", () => {
   });
 }, { passive:true });
 
+
+async function loadHeroAds() {
+  const carousel = document.getElementById("homeCarousel");
+  if (!carousel) return;
+  try {
+    const response = await fetch("/api/ads/public", {cache:"no-store"});
+    if (!response.ok) return;
+    const ads = await response.json();
+    if (!Array.isArray(ads) || !ads.length) return;
+    const slides = ads.map((ad,index) => {
+      const title = escapeHTML(ad.title || "");
+      const description = escapeHTML(ad.description || "");
+      const image = escapeHTML(ad.image_url || "");
+      const href = typeof ad.link_url === "string" &&
+        (ad.link_url.startsWith("/") || ad.link_url.startsWith("https://") || ad.link_url === "#shop")
+        ? escapeHTML(ad.link_url) : "#shop";
+      return '<div class="hero-slide ad-slide ' + (index === 0 ? "is-active" : "") + '" data-slide="' + index + '" aria-hidden="' + (index === 0 ? "false" : "true") + '">' +
+        '<img class="ad-image" src="' + image + '" alt="" loading="' + (index === 0 ? "eager" : "lazy") + '">' +
+        '<div class="hero-copy"><span class="hero-kicker">SEVEN MARKET TANGER</span><h1>' + title + '</h1>' +
+        (description ? '<p>' + description + '</p>' : "") +
+        '<div class="hero-actions"><a class="hero-cta" href="' + href + '">اكتشف العرض ←</a></div></div></div>';
+    }).join("");
+    const dots = ads.map((ad,index) =>
+      '<button class="hero-dot ' + (index === 0 ? "is-active" : "") + '" type="button" aria-label="الإعلان ' + (index + 1) + '" aria-pressed="' + (index === 0 ? "true" : "false") + '" onclick="showHeroSlide(' + index + ')"></button>'
+    ).join("");
+    carousel.innerHTML = slides + '<div class="hero-controls"><div class="hero-dots" role="group" aria-label="اختيار الإعلان">' + dots +
+      '</div><div class="hero-arrows"><button type="button" aria-label="الإعلان السابق" onclick="changeHeroSlide(-1)">‹</button><button type="button" aria-label="الإعلان التالي" onclick="changeHeroSlide(1)">›</button></div></div>';
+    window.heroAdDurations = ads.map(ad => Math.max(3,Math.min(10,Number(ad.duration_seconds)||5))*1000);
+    showHeroSlide(0);
+    restartHeroSlideTimer();
+  } catch (error) {
+    // Keep the built-in slides if the ad service is temporarily unavailable.
+  }
+}
+
 let heroSlideIndex = 0;
 let heroSlideTimer = null;
 function showHeroSlide(index) {
@@ -2044,10 +2111,11 @@ function restartHeroSlideTimer() {
   if (heroSlideTimer) clearInterval(heroSlideTimer);
   const carousel = document.getElementById("homeCarousel");
   if (!carousel || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-  heroSlideTimer = setInterval(() => {
-    if (document.hidden) return;
-    showHeroSlide(heroSlideIndex + 1);
-  }, 5500);
+  const delay = Array.isArray(window.heroAdDurations) ? (window.heroAdDurations[heroSlideIndex] || 5000) : 5500;
+  heroSlideTimer = setTimeout(() => {
+    if (!document.hidden) showHeroSlide(heroSlideIndex + 1);
+    restartHeroSlideTimer();
+  }, delay);
 }
 const heroCarousel = document.getElementById("homeCarousel");
 if (heroCarousel) {
@@ -2064,6 +2132,7 @@ if (heroCarousel) {
 
 loadSavedCart();
 loadProducts();
+loadHeroAds();
 </script>
 
 </body>
