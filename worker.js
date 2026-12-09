@@ -544,7 +544,8 @@ export default {
             return json({ success: true });
           }
         } catch (error) {
-          return json({ error: "تعذر إدارة حسابات الموظفين. تأكد من تطبيق ترحيل قاعدة بيانات POS." }, 500);
+          console.error("POS employees API error:", error instanceof Error ? error.message : String(error));
+          return json({ error: "تعذر إتمام العملية. تم تسجيل تفاصيل الخطأ للمراجعة في سجلات Worker." }, 500);
         }
       }
 
