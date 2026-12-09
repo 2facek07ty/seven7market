@@ -320,6 +320,43 @@ button.secondary{background:#343a40}
 .edit-category-picker select,.edit-category-picker input[type="text"]{width:100%;min-height:43px;padding:10px 12px;border:1px solid #d9dce1;border-radius:9px;background:#fff;font:inherit;font-weight:400}
 .edit-category-picker select:focus,.edit-category-picker input:focus{outline:2px solid #f2b5bb;border-color:#D71920}
 
+
+/* SEVEN MARKET admin dashboard visual refresh */
+:root{--sm-red:#c90024;--sm-ink:#171717;--sm-muted:#74777f;--sm-line:#e9eaee;--sm-bg:#f5f6f8}
+body{background:var(--sm-bg);color:var(--sm-ink);font-family:Arial,Tahoma,sans-serif}
+body>header{position:relative;text-align:right;padding:22px max(20px,calc((100% - 1240px)/2));background:linear-gradient(112deg,#171717 0%,#252124 72%,#4a0c19 100%);box-shadow:0 8px 25px #17171716}
+body>header:after{content:"7";position:absolute;left:calc(max(20px,(100% - 1240px)/2) + 10px);top:-42px;font-size:190px;line-height:1;font-weight:900;color:#ffffff09;pointer-events:none}
+body>header h1{font-size:24px;letter-spacing:.2px;position:relative;z-index:1}
+body>header p{color:#e4dadd;font-size:13px;position:relative;z-index:1}
+main{max-width:1280px;margin:24px auto;padding:0 20px 40px}
+#dashboard>.card,#dashboard>.home-shortcuts,.card[data-view="home"]{border:1px solid var(--sm-line);border-radius:16px;box-shadow:0 6px 24px #17171708;padding:19px}
+#dashboard>.card:first-child{display:flex;align-items:center;gap:18px;flex-wrap:wrap;background:#fff}
+#dashboard>.card:first-child h2{font-size:16px;margin:0;min-width:115px}
+#branchSelect{width:auto;min-width:220px;max-width:100%;margin:0;border-radius:10px}
+#dashboard>.card:first-child .status{margin:0}
+.admin-nav{display:flex;gap:8px;overflow-x:auto;padding:5px 2px 12px;margin:14px 0 18px;scrollbar-width:thin}
+.admin-nav button{flex:1 0 125px;min-width:0;border-radius:11px;background:#fff;color:#444;border:1px solid var(--sm-line);padding:12px 10px;font-size:13px;box-shadow:0 2px 8px #17171705}
+.admin-nav button.active{background:var(--sm-red);color:#fff;border-color:var(--sm-red);box-shadow:0 5px 14px #c9002426}
+#dashboard .card{border-radius:16px;box-shadow:0 6px 24px #17171708;border:1px solid var(--sm-line)}
+#dashboard .card h2{font-size:18px;color:#1c1c1c}
+#dashboard .home-shortcuts{background:#fff}
+.home-shortcut-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.home-shortcut-grid button{display:flex;flex-direction:column;align-items:flex-start;text-align:right;gap:7px;min-height:112px;margin:0;padding:14px;border:1px solid var(--sm-line);border-radius:13px;background:#fff;color:#222;transition:transform .15s,border-color .15s,background .15s}
+.home-shortcut-grid button:hover{transform:translateY(-2px);border-color:#efb4bd;background:#fff9fa}
+.home-shortcut-grid button>span{width:34px;height:34px;display:grid;place-items:center;border-radius:10px;background:#fff0f2;color:var(--sm-red);font-size:18px}
+.home-shortcut-grid button strong{font-size:13px}
+.home-shortcut-grid button small{font-size:11px;color:#858585;line-height:1.5}
+.card[data-view="home"] .stats{gap:12px}
+.card[data-view="home"] .stat{background:#fafafa;border:1px solid #f0f0f2;border-radius:12px;padding:15px 8px}
+.card[data-view="home"] .stat strong{font-size:25px;color:var(--sm-red)}
+#login{max-width:430px;margin:9vh auto;padding:26px;border:1px solid var(--sm-line);border-radius:20px;box-shadow:0 18px 55px #17171712}
+#login h2{text-align:center}
+#login input{width:100%;margin:10px 0;border-radius:11px}
+#login button{border-radius:11px}
+button{border-radius:10px}
+input,select{border-radius:10px}
+@media(max-width:760px){main{padding:0 12px 28px;margin:16px auto}body>header{padding:18px 16px}body>header h1{font-size:20px}body>header:after{font-size:130px;top:-24px;left:8px}#dashboard>.card:first-child{gap:10px;padding:14px}#dashboard>.card:first-child h2{width:100%}#branchSelect{width:100%;min-width:0}.admin-nav{gap:7px;margin:10px 0 14px}.admin-nav button{flex:0 0 112px;font-size:12px;padding:11px 7px}.home-shortcut-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.home-shortcut-grid button{min-height:102px;padding:11px}.card[data-view="home"] .stats{gap:8px}.card[data-view="home"] .stat{padding:12px 5px}.card[data-view="home"] .stat strong{font-size:22px}}
+
 </style>
 </head>
 
@@ -339,6 +376,15 @@ button.secondary{background:#343a40}
 </section>
 
 <section id="dashboard" class="hidden">
+
+<div class="admin-welcome" style="display:flex;align-items:center;justify-content:space-between;gap:16px;padding:22px 24px;margin:0 0 16px;border-radius:18px;background:linear-gradient(110deg,#fff 0%,#fff 68%,#fff0f2 100%);border:1px solid #f0dfe2;box-shadow:0 7px 24px #17171708">
+  <div>
+    <div style="font-size:11px;font-weight:bold;color:#c90024;margin-bottom:8px">SEVEN MARKET TANGER · OWNER CONTROL</div>
+    <h2 style="margin:0 0 6px;font-size:22px">لوحة القيادة الرئيسية</h2>
+    <p style="margin:0;color:#777;font-size:12px;line-height:1.8">مرحباً بك. من هنا يمكنك متابعة وإدارة عمليات المتجر.</p>
+  </div>
+  <div style="padding:12px 15px;border-radius:12px;background:#171717;color:#fff;font-size:12px;line-height:1.8;text-align:center;white-space:nowrap"><strong style="display:block;color:#ffb9c4;font-size:14px">SEVEN</strong>إدارة المتجر</div>
+</div>
 
 <div class="card">
 <h2>اختيار الفرع</h2>
