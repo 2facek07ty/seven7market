@@ -184,6 +184,13 @@ async function ensureProductGroupingSchema(db) {
   await db.prepare("CREATE INDEX IF NOT EXISTS idx_products_parent_product_id ON products(parent_product_id)").run();
 }
 
+async function ensureCategorySchema(db) {
+  await db.prepare("CREATE TABLE IF NOT EXISTS product_categories (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, parent_name TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, UNIQUE(name, parent_name))").run();
+  await db.prepare("CREATE INDEX IF NOT EXISTS idx_product_categories_parent ON product_categories(parent_name)").run();
+  await db.prepare("INSERT OR IGNORE INTO product_categories (name, parent_name) SELECT DISTINCT trim(category), '' FROM products WHERE trim(COALESCE(category, '')) <> ''").run();
+  await db.prepare("INSERT OR IGNORE INTO product_categories (name, parent_name) SELECT DISTINCT trim(subcategory), trim(category) FROM products WHERE trim(COALESCE(subcategory, '')) <> '' AND trim(COALESCE(category, '')) <> ''").run();
+}
+
 async function ensureOrderArchiveSchema(db) {
   try {
     await db.prepare("ALTER TABLE orders ADD COLUMN archived_at TEXT").run();
@@ -211,6 +218,7 @@ export default {
       }
 
       await ensureProductGroupingSchema(env.DB);
+      await ensureCategorySchema(env.DB);
 
       if (path === "/api/login" && method === "POST") {
         if (request.headers.get("Origin") !== url.origin) {
@@ -277,6 +285,69 @@ export default {
           return json(results);
         } catch {
           return json({ error: "تعذر قراءة الفروع" }, 500);
+        }
+      }
+
+      // إدارة الأقسام الرئيسية والفرعية — خاصة بالمدير
+      if (path === "/api/categories" || /^\/api\/categories\/\d+$/.test(path)) {
+        if (!(await verifySession(request, env.ADMIN_PASSWORD))) {
+          return json({ error: "يجب تسجيل الدخول أولاً" }, 401);
+        }
+        try {
+          if (path === "/api/categories" && method === "GET") {
+            const rows = await env.DB.prepare("SELECT id, name, parent_name FROM product_categories ORDER BY CASE WHEN parent_name = '' THEN 0 ELSE 1 END, parent_name, name").all();
+            return json(rows.results);
+          }
+          if (path === "/api/categories" && method === "POST") {
+            const data = await request.json();
+            const name = typeof data.name === "string" ? data.name.trim() : "";
+            const parentName = typeof data.parent_name === "string" ? data.parent_name.trim() : "";
+            if (!name || name.length > 60 || parentName.length > 60) return json({ error: "اسم القسم مطلوب، والحد الأقصى 60 حرفاً" }, 400);
+            if (parentName) {
+              const parent = await env.DB.prepare("SELECT id FROM product_categories WHERE name = ? AND parent_name = ''").bind(parentName).first();
+              if (!parent) return json({ error: "القسم الرئيسي المحدد غير موجود" }, 400);
+            }
+            const duplicate = await env.DB.prepare("SELECT id FROM product_categories WHERE lower(name) = lower(?) AND lower(parent_name) = lower(?)").bind(name, parentName).first();
+            if (duplicate) return json({ error: "هذا القسم موجود بالفعل" }, 409);
+            await env.DB.prepare("INSERT INTO product_categories (name, parent_name) VALUES (?, ?)").bind(name, parentName).run();
+            return json({ success: true }, 201);
+          }
+          const categoryMatch = path.match(/^\/api\/categories\/(\d+)$/);
+          if (categoryMatch && method === "PUT") {
+            const id = Number(categoryMatch[1]);
+            const data = await request.json();
+            const name = typeof data.name === "string" ? data.name.trim() : "";
+            if (!name || name.length > 60) return json({ error: "اسم القسم مطلوب ولا يتجاوز 60 حرفاً" }, 400);
+            const current = await env.DB.prepare("SELECT id, name, parent_name FROM product_categories WHERE id = ?").bind(id).first();
+            if (!current) return json({ error: "القسم غير موجود" }, 404);
+            const duplicate = await env.DB.prepare("SELECT id FROM product_categories WHERE id <> ? AND lower(name) = lower(?) AND lower(parent_name) = lower(?)").bind(id, name, current.parent_name).first();
+            if (duplicate) return json({ error: "يوجد قسم آخر بنفس الاسم في هذا المستوى" }, 409);
+            await env.DB.prepare("UPDATE product_categories SET name = ? WHERE id = ?").bind(name, id).run();
+            if (current.parent_name === "") {
+              await env.DB.prepare("UPDATE products SET category = ? WHERE category = ?").bind(name, current.name).run();
+              await env.DB.prepare("UPDATE product_categories SET parent_name = ? WHERE parent_name = ?").bind(name, current.name).run();
+            } else {
+              await env.DB.prepare("UPDATE products SET subcategory = ? WHERE category = ? AND subcategory = ?").bind(name, current.parent_name, current.name).run();
+            }
+            return json({ success: true });
+          }
+          if (categoryMatch && method === "DELETE") {
+            const id = Number(categoryMatch[1]);
+            const current = await env.DB.prepare("SELECT id, name, parent_name FROM product_categories WHERE id = ?").bind(id).first();
+            if (!current) return json({ error: "القسم غير موجود" }, 404);
+            if (current.parent_name === "") {
+              const products = await env.DB.prepare("SELECT COUNT(*) AS total FROM products WHERE category = ?").bind(current.name).first();
+              const children = await env.DB.prepare("SELECT COUNT(*) AS total FROM product_categories WHERE parent_name = ?").bind(current.name).first();
+              if (Number(products?.total || 0) || Number(children?.total || 0)) return json({ error: "لا يمكن حذف قسم رئيسي يحتوي على منتجات أو أقسام فرعية. انقل محتوياته أولاً." }, 409);
+            } else {
+              const products = await env.DB.prepare("SELECT COUNT(*) AS total FROM products WHERE category = ? AND subcategory = ?").bind(current.parent_name, current.name).first();
+              if (Number(products?.total || 0)) return json({ error: "لا يمكن حذف قسم فرعي يحتوي على منتجات. انقل المنتجات أولاً." }, 409);
+            }
+            await env.DB.prepare("DELETE FROM product_categories WHERE id = ?").bind(id).run();
+            return json({ success: true });
+          }
+        } catch (error) {
+          return json({ error: "تعذر تنفيذ إدارة الأقسام" }, 500);
         }
       }
 
