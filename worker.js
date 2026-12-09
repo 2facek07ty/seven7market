@@ -176,6 +176,12 @@ function validOfferData(data) {
   };
 }
 
+
+async function ensureAdsSchema(db) {
+  await db.prepare("CREATE TABLE IF NOT EXISTS store_ads (id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT NOT NULL, description TEXT NOT NULL DEFAULT '', image_url TEXT NOT NULL, link_url TEXT NOT NULL DEFAULT '#shop', duration_seconds INTEGER NOT NULL DEFAULT 5, is_active INTEGER NOT NULL DEFAULT 1, sort_order INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)").run();
+  await db.prepare("CREATE INDEX IF NOT EXISTS idx_store_ads_active_order ON store_ads(is_active, sort_order, id)").run();
+}
+
 async function ensureProductGroupingSchema(db) {
   try { await db.prepare("ALTER TABLE products ADD COLUMN parent_product_id INTEGER").run(); } catch {}
   try { await db.prepare("ALTER TABLE products ADD COLUMN variant_label TEXT NOT NULL DEFAULT ''").run(); } catch {}
@@ -281,11 +287,23 @@ export default {
     const path = url.pathname;
     const method = request.method;
 
+
+    if (path === "/api/ads/public" && method === "GET") {
+      try {
+        await ensureAdsSchema(env.DB);
+        const rows = await env.DB.prepare("SELECT id, title, description, image_url, link_url, duration_seconds FROM store_ads WHERE is_active = 1 ORDER BY sort_order ASC, id DESC LIMIT 12").all();
+        return json(rows.results || [], 200, { "Cache-Control": "public, max-age=30, stale-while-revalidate=60" });
+      } catch {
+        return json({ error: "تعذر تحميل الإعلانات" }, 500);
+      }
+    }
+
     if (path.startsWith("/api/")) {
       if (!env.ADMIN_PASSWORD) {
         return json({ error: "إعداد كلمة مرور الإدارة غير موجود" }, 500);
       }
 
+      await ensureAdsSchema(env.DB);
       await ensureProductGroupingSchema(env.DB);
       await ensureCategorySchema(env.DB);
 
@@ -653,6 +671,57 @@ export default {
           return json({ success: true, updated: Number(updated.meta?.changes || ids.length) });
         } catch (error) {
           return json({ error: "تعذر تحديث تصنيف المنتجات" }, 500);
+        }
+      }
+
+
+      if (path === "/api/ads" || /^\/api\/ads\/\d+$/.test(path)) {
+        if (!(await verifySession(request, env.ADMIN_PASSWORD))) return json({ error: "يجب تسجيل الدخول أولاً" }, 401);
+        try {
+          if (path === "/api/ads" && method === "GET") {
+            const rows = await env.DB.prepare("SELECT id, title, description, image_url, link_url, duration_seconds, is_active, sort_order, created_at, updated_at FROM store_ads ORDER BY sort_order ASC, id DESC").all();
+            return json(rows.results || []);
+          }
+          if (path === "/api/ads" && method === "POST") {
+            if (request.headers.get("Origin") !== url.origin) return json({ error: "طلب غير مسموح" }, 403);
+            const data = await request.json();
+            const title = typeof data.title === "string" ? data.title.trim() : "";
+            const description = typeof data.description === "string" ? data.description.trim() : "";
+            const imageUrl = typeof data.image_url === "string" ? data.image_url.trim() : "";
+            const linkUrl = typeof data.link_url === "string" ? data.link_url.trim() : "#shop";
+            const duration = Number(data.duration_seconds || 5);
+            if (!title || title.length > 100 || description.length > 240 || !/^https:\/\//i.test(imageUrl) || imageUrl.length > 1500 || !(linkUrl === "#shop" || linkUrl.startsWith("/") || /^https:\/\//i.test(linkUrl)) || linkUrl.length > 1500 || ![3,4,5,6,7,8,9,10].includes(duration)) return json({ error: "تحقق من العنوان والوصف والصورة والرابط ومدة الإعلان" }, 400);
+            const active = data.is_active === false || data.is_active === 0 ? 0 : 1;
+            const orderRow = await env.DB.prepare("SELECT COALESCE(MAX(sort_order), 0) + 1 AS next_order FROM store_ads").first();
+            await env.DB.prepare("INSERT INTO store_ads (title, description, image_url, link_url, duration_seconds, is_active, sort_order) VALUES (?, ?, ?, ?, ?, ?, ?)").bind(title, description, imageUrl, linkUrl, duration, active, Number(orderRow?.next_order || 1)).run();
+            return json({ success: true }, 201);
+          }
+          const match = path.match(/^\/api\/ads\/(\d+)$/);
+          if (match && method === "PUT") {
+            if (request.headers.get("Origin") !== url.origin) return json({ error: "طلب غير مسموح" }, 403);
+            const id = Number(match[1]);
+            const current = await env.DB.prepare("SELECT id FROM store_ads WHERE id = ?").bind(id).first();
+            if (!current) return json({ error: "الإعلان غير موجود" }, 404);
+            const data = await request.json();
+            const title = typeof data.title === "string" ? data.title.trim() : "";
+            const description = typeof data.description === "string" ? data.description.trim() : "";
+            const imageUrl = typeof data.image_url === "string" ? data.image_url.trim() : "";
+            const linkUrl = typeof data.link_url === "string" ? data.link_url.trim() : "#shop";
+            const duration = Number(data.duration_seconds || 5);
+            const sortOrder = Number.isInteger(Number(data.sort_order)) ? Math.max(0, Math.min(9999, Number(data.sort_order))) : Number(current.sort_order || 0);
+            if (!title || title.length > 100 || description.length > 240 || !/^https:\/\//i.test(imageUrl) || imageUrl.length > 1500 || !(linkUrl === "#shop" || linkUrl.startsWith("/") || /^https:\/\//i.test(linkUrl)) || linkUrl.length > 1500 || ![3,4,5,6,7,8,9,10].includes(duration)) return json({ error: "تحقق من العنوان والوصف والصورة والرابط ومدة الإعلان" }, 400);
+            const active = data.is_active === false || data.is_active === 0 ? 0 : 1;
+            await env.DB.prepare("UPDATE store_ads SET title=?, description=?, image_url=?, link_url=?, duration_seconds=?, is_active=?, sort_order=?, updated_at=CURRENT_TIMESTAMP WHERE id=?").bind(title, description, imageUrl, linkUrl, duration, active, sortOrder, id).run();
+            return json({ success: true });
+          }
+          if (match && method === "DELETE") {
+            if (request.headers.get("Origin") !== url.origin) return json({ error: "طلب غير مسموح" }, 403);
+            const result = await env.DB.prepare("DELETE FROM store_ads WHERE id = ?").bind(Number(match[1])).run();
+            if (!result.meta?.changes) return json({ error: "الإعلان غير موجود" }, 404);
+            return json({ success: true });
+          }
+        } catch {
+          return json({ error: "تعذر تنفيذ إدارة الإعلانات" }, 500);
         }
       }
 
