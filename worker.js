@@ -409,7 +409,44 @@ export default {
           return json({ error: "تعذر التحقق من جلسة الكاشير" }, 500);
         }
       }
-\n      // إدارة موظفي وأجهزة الكاشير — للمدير العام فقط
+\n
+      // فحص آمن لهيكلة قاعدة بيانات POS دون إجراء أي تعديل
+      if (path === "/api/pos/schema-status" && method === "GET") {
+        if (!(await verifySession(request, env.ADMIN_PASSWORD))) {
+          return json({ error: "يجب تسجيل الدخول بحساب المدير" }, 401);
+        }
+        try {
+          const productColumns = await env.DB.prepare("PRAGMA table_info(products)").all();
+          const tableRows = await env.DB.prepare(
+            "SELECT name FROM sqlite_master WHERE type = 'table' AND name LIKE 'pos_%' ORDER BY name"
+          ).all();
+          const branches = await env.DB.prepare(
+            "SELECT id, name, is_active FROM branches ORDER BY id"
+          ).all();
+          const requiredTables = [
+            "pos_employees", "pos_terminals", "pos_employee_sessions",
+            "pos_shifts", "pos_sales", "pos_sale_items",
+            "pos_stock_movements", "pos_returns", "pos_return_items",
+            "pos_audit_logs"
+          ];
+          const existingTables = new Set((tableRows.results || []).map(row => row.name));
+          const existingColumns = new Set((productColumns.results || []).map(row => row.name));
+          return json({
+            checked_at: new Date().toISOString(),
+            migration_ready: requiredTables.every(name => existingTables.has(name)) &&
+              ["barcode", "search_aliases", "unit_type"].every(name => existingColumns.has(name)),
+            product_columns: ["barcode", "search_aliases", "unit_type"].map(name => ({
+              name, exists: existingColumns.has(name)
+            })),
+            pos_tables: requiredTables.map(name => ({ name, exists: existingTables.has(name) })),
+            branches: branches.results || []
+          });
+        } catch {
+          return json({ error: "تعذر فحص قاعدة البيانات" }, 500);
+        }
+      }
+
+      // إدارة موظفي وأجهزة الكاشير — للمدير العام فقط
       if (path === "/api/pos/employees" || /^\/api\/pos\/employees\/\d+$/.test(path)) {
         if (!(await verifySession(request, env.ADMIN_PASSWORD))) {
           return json({ error: "يجب تسجيل الدخول بحساب المدير" }, 401);
