@@ -824,6 +824,39 @@ button,input,select,textarea{font:inherit}
   .product h3{font-size:14px!important}
 }
 
+
+/* هوية SEVEN MARKET مستوحاة من لافتة المتجر الأصلية */
+.brand{gap:0}
+.brand-mark{display:none!important}
+.logo{
+  display:inline-block;padding:8px 13px;border:1px solid #c89b45;
+  border-radius:10px;background:linear-gradient(135deg,#741b18,#a72a1d);
+  color:#e9bd65!important;font-size:20px;font-weight:900;letter-spacing:.15px;
+  line-height:1.15;text-shadow:0 1px 1px #43100d;box-shadow:0 5px 14px #6f1a1820
+}
+.logo span{color:#e9bd65}
+.brand-sub{font-size:9px;letter-spacing:1.1px;margin-top:5px}
+.hero-seven{
+  width:205px;height:105px;border:1px solid #d6ad62;border-radius:15px;
+  display:grid;place-items:center;text-align:center;padding:10px;
+  font-size:27px;line-height:1.12;letter-spacing:1px;font-weight:900;
+  color:#e8bd68;transform:rotate(-4deg);
+  background:linear-gradient(135deg,#711b17,#a72b1d);
+  text-shadow:0 2px 2px #3d100d;box-shadow:0 18px 36px #5c171b25
+}
+.weekly-mark{
+  width:94px;height:62px;border:1px solid #d6ad62;border-radius:12px;
+  background:linear-gradient(135deg,#711b17,#a72b1d);color:#e8bd68;
+  font-size:14px;line-height:1.1;letter-spacing:.4px;text-align:center;
+  transform:none;box-shadow:0 7px 17px #5c171b20
+}
+@media(max-width:700px){
+  .logo{font-size:16px;padding:7px 10px;border-radius:9px}
+  .brand-sub{font-size:8px;letter-spacing:.7px}
+  .hero-seven{width:112px;height:68px;font-size:15px;border-radius:11px;padding:6px}
+  .weekly-mark{width:62px;height:48px;font-size:10px}
+}
+
 </style>
 </head>
 
@@ -831,9 +864,9 @@ button,input,select,textarea{font:inherit}
 
 <header id="home">
   <div class="brand">
-    <div class="brand-mark">7</div>
+    
     <div class="brand-copy">
-      <div class="logo">SEVEN<span> MARKET</span></div>
+      <div class="logo" aria-label="SEVEN MARKET">SEVEN MARKET</div>
       <div class="brand-sub">TANGER · YOUR DAILY MARKET</div>
     </div>
   </div>
@@ -856,7 +889,7 @@ button,input,select,textarea{font:inherit}
         </div>
       </div>
       <div class="hero-art hero-art-market" aria-hidden="true">
-        <div class="hero-orbit"></div><div class="hero-seven">7</div>
+        <div class="hero-orbit"></div><div class="hero-seven">SEVEN<br>MARKET</div>
         <div class="hero-float hero-float-one">🥑</div><div class="hero-float hero-float-two">🥛</div>
         <div class="hero-float hero-float-three">🧺</div>
       </div>
@@ -924,26 +957,6 @@ button,input,select,textarea{font:inherit}
     <input class="search" id="searchInput" type="search" placeholder="مثلاً: قهوة، حليب، عصير..." oninput="handleProductSearch()">
   </div>
 
-  <section class="new-section">
-    <div class="section-heading">
-      <h2>✨ وصل حديثاً</h2>
-      <span>منتجات مختارة بعناية</span>
-    </div>
-    <section class="products" id="recentProducts"></section>
-  </section>
-
-  <section class="offers-section" id="offersSection">
-    <div class="weekly-banner">
-      <div>
-        <span class="weekly-kicker">SEVEN MARKET · WEEKLY</span>
-        <h2>🔥 عروض هذا الأسبوع</h2>
-        <p>اختيارات مميزة وأسعار خاصة تتجدد كل أسبوع</p>
-      </div>
-      <div class="weekly-mark">7</div>
-    </div>
-    <section class="products" id="offerProducts"></section>
-  </section>
-
   <section class="category-discovery" id="categoryDiscovery">
     <div class="category-discovery-heading">
       <div>
@@ -959,6 +972,26 @@ button,input,select,textarea{font:inherit}
       <div><strong>ركن المناسبات</strong><span>حضّر لمناسباتك واكتشف مستلزماتها</span></div>
       <button type="button" onclick="filterCategory('birthday',this)">اكتشف الآن ←</button>
     </div>
+  </section>
+
+  <section class="new-section">
+    <div class="section-heading">
+      <h2>✨ وصل حديثاً</h2>
+      <span>منتجات مختارة بعناية</span>
+    </div>
+    <section class="products" id="recentProducts"></section>
+  </section>
+
+  <section class="offers-section" id="offersSection">
+    <div class="weekly-banner">
+      <div>
+        <span class="weekly-kicker">SEVEN MARKET · WEEKLY</span>
+        <h2>🔥 عروض هذا الأسبوع</h2>
+        <p>اختيارات مميزة وأسعار خاصة تتجدد كل أسبوع</p>
+      </div>
+      <div class="weekly-mark">SEVEN<br>MARKET</div>
+    </div>
+    <section class="products" id="offerProducts"></section>
   </section>
 
   <div class="layout" id="shop">
