@@ -292,12 +292,13 @@ export default {
 
           // واجهة المتجر: صفحات صغيرة وبحث وتصنيف من قاعدة البيانات
           const paginated = url.searchParams.has("page") || url.searchParams.has("limit") ||
-            url.searchParams.has("search") || url.searchParams.has("category");
+            url.searchParams.has("search") || url.searchParams.has("category") || url.searchParams.has("subcategory");
           if (paginated) {
             const page = Number(url.searchParams.get("page") || 1);
             const limit = Number(url.searchParams.get("limit") || 24);
             const search = String(url.searchParams.get("search") || "").trim().slice(0, 100);
             const category = String(url.searchParams.get("category") || "").trim().slice(0, 60);
+            const subcategory = String(url.searchParams.get("subcategory") || "").trim().slice(0, 60);
             if (!Number.isInteger(page) || page < 1 || !Number.isInteger(limit) || limit < 1 || limit > 48) {
               return json({ error: "رقم الصفحة أو عدد المنتجات غير صحيح" }, 400);
             }
@@ -311,6 +312,7 @@ export default {
                 OR EXISTS (SELECT 1 FROM products child WHERE child.parent_product_id = p.id)
               )
               AND (? = '' OR p.category = ?)
+              AND (? = '' OR p.subcategory = ?)
               AND (
                 ? = '' OR lower(p.name) LIKE lower(?)
                 OR lower(COALESCE(p.description, '')) LIKE lower(?)
@@ -326,7 +328,7 @@ export default {
               LEFT JOIN branch_products bp ON bp.product_id = p.id
                 AND bp.branch_id = COALESCE(?, (SELECT id FROM branches WHERE is_active = 1 ORDER BY id LIMIT 1))
               WHERE ${filterSql}
-            `).bind(activeBranchId, category, category, search, searchLike, searchLike, searchLike).first();
+            `).bind(activeBranchId, category, category, subcategory, subcategory, search, searchLike, searchLike, searchLike).first();
             const total = Number(countRow?.total || 0);
             const offset = (page - 1) * limit;
             const pageResult = await env.DB.prepare(`
@@ -339,7 +341,7 @@ export default {
                 AND bp.branch_id = COALESCE(?, (SELECT id FROM branches WHERE is_active = 1 ORDER BY id LIMIT 1))
               WHERE ${filterSql}
               ORDER BY p.id DESC LIMIT ? OFFSET ?
-            `).bind(activeBranchId, category, category, search, searchLike, searchLike, searchLike, limit, offset).all();
+            `).bind(activeBranchId, category, category, subcategory, subcategory, search, searchLike, searchLike, searchLike, limit, offset).all();
 
             const categoryResult = await env.DB.prepare(`
               SELECT p.category, COUNT(*) AS total
@@ -359,6 +361,24 @@ export default {
                 )
               GROUP BY p.category
             `).bind(activeBranchId, activeBranchId).all();
+
+            const subcategoryResult = await env.DB.prepare(`
+              SELECT p.subcategory, COUNT(*) AS total
+              FROM products p
+              LEFT JOIN branch_products bp ON bp.product_id = p.id
+                AND bp.branch_id = COALESCE(?, (SELECT id FROM branches WHERE is_active = 1 ORDER BY id LIMIT 1))
+              WHERE p.parent_product_id IS NULL AND p.category = ? AND p.subcategory <> ''
+                AND (
+                  (bp.is_available = 1 AND bp.stock_quantity > 0)
+                  OR EXISTS (
+                    SELECT 1 FROM products child JOIN branch_products cbp ON cbp.product_id = child.id
+                    WHERE child.parent_product_id = p.id
+                      AND cbp.branch_id = COALESCE(?, (SELECT id FROM branches WHERE is_active = 1 ORDER BY id LIMIT 1))
+                      AND cbp.is_available = 1 AND cbp.stock_quantity > 0
+                  )
+                )
+              GROUP BY p.subcategory ORDER BY p.subcategory
+            `).bind(activeBranchId, category, activeBranchId).all();
 
             const recentResult = await env.DB.prepare(`
               SELECT p.id, p.name, bp.price, p.category, p.subcategory, p.image, p.description,
@@ -416,6 +436,7 @@ export default {
               recent: attachVariants(recentResult.results),
               offers: attachVariants(offersResult.results),
               category_counts: Object.fromEntries(categoryResult.results.map(row => [row.category, Number(row.total || 0)])),
+              subcategory_counts: Object.fromEntries(subcategoryResult.results.map(row => [row.subcategory, Number(row.total || 0)])),
               total, page, limit, has_more: offset + pageResult.results.length < total
             });
           }
