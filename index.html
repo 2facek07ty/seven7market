@@ -143,6 +143,9 @@ footer{text-align:center;padding:26px 15px 30px;color:#85858c;background:white;m
 .display-area-section{border-color:#f1d9de;background:linear-gradient(180deg,#fff 0%,#fffafb 100%)}
 .group-products{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:13px;min-width:0}
 .search-products{width:100%}
+.load-more-button{display:block;width:min(100%,320px);margin:4px auto 28px;padding:13px 18px;border:1px solid #f0cbd2;border-radius:12px;background:#fff;color:var(--red);font-size:14px;font-weight:900;box-shadow:0 4px 14px #00000006;transition:.2s}
+.load-more-button:hover{background:#fff3f5;border-color:#e8aab5;transform:translateY(-1px)}
+.load-more-button:disabled{opacity:.65;cursor:wait;transform:none}
 .product{display:flex;flex-direction:column;height:100%;padding:10px;border-radius:14px}
 .product-image{height:auto;aspect-ratio:1/1;position:relative;flex-shrink:0;margin-bottom:9px;border:1px solid #f0f0f1;background:linear-gradient(145deg,#fafafa,#f3f3f4)}
 .product-image img{padding:8px;transition:transform .25s}
@@ -917,7 +920,7 @@ button,input,select,textarea{font:inherit}
 
   <div class="search-wrap">
     <div class="search-label">ابحث عن احتياجاتك</div>
-    <input class="search" id="searchInput" type="search" placeholder="مثلاً: قهوة، حليب، عصير..." oninput="renderProducts()">
+    <input class="search" id="searchInput" type="search" placeholder="مثلاً: قهوة، حليب، عصير..." oninput="handleProductSearch()">
   </div>
 
   <section class="new-section">
@@ -964,6 +967,7 @@ button,input,select,textarea{font:inherit}
         <span id="productsCount">تصفح منتجاتنا بسهولة</span>
       </div>
       <section class="products" id="products"></section>
+      <button type="button" class="load-more-button" id="loadMoreProducts" onclick="loadMoreProducts()" hidden>عرض المزيد من المنتجات</button>
       <div id="displayAreas"></div>
     </section>
   </div>
@@ -1009,6 +1013,15 @@ button,input,select,textarea{font:inherit}
 let products = [];
 let selectedCategory = "all";
 let cart = [];
+let categoryCounts = {};
+let recentProducts = [];
+let offerProducts = [];
+let totalProducts = 0;
+let currentPage = 1;
+let hasMoreProducts = false;
+let isLoadingProducts = false;
+let searchRequestTimer = null;
+const PRODUCTS_PER_PAGE = 24;
 
 const icons = {
   dairy:"🥛", drinks:"🥤", bakery:"🥖", grocery:"🛒",
@@ -1076,9 +1089,7 @@ function renderDisplayAreas(search = "") {
 }
 
 function categoryProductCount(category) {
-  return products.filter(product =>
-    product.category === category && catalogAvailable(product)
-  ).length;
+  return Number(categoryCounts[category] || 0);
 }
 
 function renderCategoryCards() {
@@ -1102,7 +1113,7 @@ function renderCategoryCards() {
       ? `<img src="${escapeHTML(imageProduct.image)}" alt="" loading="lazy" decoding="async">`
       : `<span>${icons[category] || "🛍️"}</span><i></i>`;
     return `
-      <button type="button" class="category-card${active}" onclick="filterCategory('${category}',this)" aria-pressed="${selectedCategory === category}">
+      <button type="button" class="category-card${active}" data-category="${escapeHTML(category)}" onclick="filterCategory('${category}',this)" aria-pressed="${selectedCategory === category}">
         <span class="category-card-art">${categoryArtwork}</span>
         <span class="category-card-info"><strong>${escapeHTML(categoryNames[category])}</strong><small>${count} ${count === 1 ? "منتج" : "منتجات"}</small></span>
         <span class="category-card-arrow">←</span>
@@ -1193,7 +1204,7 @@ function getSellableProduct(id) {
       if (variant) return { ...variant, name: product.name, category: product.category, parent_name: product.name };
     }
   }
-  return null;
+  return cart.find(item => Number(item.id) === Number(id)) || null;
 }
 
 function catalogAvailable(product) {
@@ -1248,38 +1259,66 @@ function productCard(product) {
   </article>`;
 }
 
-async function loadProducts() {
+async function loadProducts(reset = true) {
+  if (isLoadingProducts) return;
   const container = document.getElementById("products");
-
-  container.innerHTML =
-    '<div class="empty">جاري تحميل المنتجات...</div>';
-
+  const loadMoreButton = document.getElementById("loadMoreProducts");
+  const search = document.getElementById("searchInput").value.trim();
+  if (reset) {
+    currentPage = 1;
+    hasMoreProducts = false;
+    if (container) container.innerHTML = '<div class="empty">جاري تحميل المنتجات...</div>';
+    if (loadMoreButton) loadMoreButton.hidden = true;
+  }
+  isLoadingProducts = true;
+  if (loadMoreButton && !reset) {
+    loadMoreButton.disabled = true;
+    loadMoreButton.textContent = "جاري تحميل المزيد...";
+  }
   try {
-    const response = await fetch("/api/products", {
-      cache:"no-store"
-    });
-
+    const params = new URLSearchParams({page:String(reset ? 1 : currentPage + 1),limit:String(PRODUCTS_PER_PAGE)});
+    if (selectedCategory !== "all") params.set("category", selectedCategory);
+    if (search) params.set("search", search);
+    const response = await fetch("/api/products?" + params.toString(), {cache:"no-store"});
     if (!response.ok) throw new Error("API error");
-
     const data = await response.json();
-
-    if (!Array.isArray(data)) {
-      throw new Error("Invalid data");
-    }
-
-    products = data;
-
+    if (!data || !Array.isArray(data.items)) throw new Error("Invalid data");
+    products = reset ? data.items : [...products, ...data.items];
+    currentPage = Number(data.page || 1);
+    hasMoreProducts = Boolean(data.has_more);
+    totalProducts = Number(data.total || 0);
+    categoryCounts = data.category_counts || {};
+    recentProducts = data.recent || [];
+    offerProducts = data.offers || [];
     syncCartWithProducts();
     renderCategoryCards();
     renderProducts();
     renderRecentProducts();
     renderOffers();
     renderCart();
-
+    if (loadMoreButton) {
+      loadMoreButton.hidden = !hasMoreProducts;
+      loadMoreButton.disabled = false;
+      loadMoreButton.textContent = "عرض المزيد من المنتجات";
+    }
   } catch (error) {
-    container.innerHTML =
-      '<div class="empty">تعذر تحميل المنتجات. حاول تحديث الصفحة.</div>';
+    if (reset && container) container.innerHTML = '<div class="empty">تعذر تحميل المنتجات. حاول تحديث الصفحة.</div>';
+    else if (loadMoreButton) {
+      loadMoreButton.disabled = false;
+      loadMoreButton.textContent = "حاول تحميل المزيد";
+    }
+  } finally {
+    isLoadingProducts = false;
   }
+}
+
+function loadMoreProducts() {
+  if (!isLoadingProducts && hasMoreProducts) loadProducts(false);
+}
+
+function handleProductSearch() {
+  if (searchRequestTimer) clearTimeout(searchRequestTimer);
+  searchRequestTimer = setTimeout(() => loadProducts(true), 300);
 }
 
 function syncCartWithProducts() {
@@ -1301,134 +1340,80 @@ function getDate(product) {
 function renderRecentProducts() {
   const container = document.getElementById("recentProducts");
   const section = container.closest(".new-section");
-
-  const recent = [...products]
-    .filter(product => isTrue(product.is_new_featured))
-    .sort((a, b) => getDate(b) - getDate(a))
-    .slice(0, 4);
-
+  const recent = recentProducts || [];
   if (!recent.length) {
     container.innerHTML = "";
     if (section) section.style.display = "none";
     return;
   }
-
   if (section) section.style.display = "block";
   container.innerHTML = recent.map(productCard).join("");
 }
 
 function renderOffers() {
-  const offers = products
-    .filter(product => isOfferActive(product))
-    .slice(0, 4);
-
+  const offers = offerProducts || [];
   const section = document.getElementById("offersSection");
   const container = document.getElementById("offerProducts");
-
   if (!offers.length) {
     section.style.display = "none";
     container.innerHTML = "";
     return;
   }
-
   section.style.display = "block";
   container.innerHTML = offers.map(productCard).join("");
 }
 
 function filterCategory(category, element) {
   selectedCategory = category;
-
   document.querySelectorAll(".category-card").forEach(item => {
-    item.classList.remove("active");
-    item.setAttribute("aria-pressed", "false");
+    const active = item.dataset.category === category;
+    item.classList.toggle("active", active);
+    item.setAttribute("aria-pressed", active ? "true" : "false");
   });
-
-  if (element && element.classList.contains("category-card")) {
-    element.classList.add("active");
-    element.setAttribute("aria-pressed", "true");
-  }
-
-  document.getElementById("productsTitle").textContent =
-    categoryNames[category] || "المنتجات";
-
   renderCategoryCards();
-  renderProducts();
+  loadProducts(true);
   const productArea = document.getElementById("productArea");
   if (productArea) setTimeout(() => productArea.scrollIntoView({behavior:"smooth",block:"start"}), 60);
 }
 
 function renderProducts() {
-  const search = document.getElementById("searchInput")
-    .value.trim().toLowerCase();
-
+  const search = document.getElementById("searchInput").value.trim();
   const container = document.getElementById("products");
   renderDisplayAreas(search);
-
-  const filtered = products.filter(product => {
-    const matchesCategory =
-      selectedCategory === "all" ||
-      product.category === selectedCategory;
-
-    const categoryLabel = categoryNames[product.category] || "";
-    const text = [
-      product.name || "",
-      product.category || "",
-      categoryLabel,
-      product.description || "",
-      ...(product.variants || []).map(variant => variant.variant_label || "")
-    ].join(" ").toLowerCase();
-
-    return matchesCategory && text.includes(search);
-  });
-
   const title = document.getElementById("productsTitle");
   if (title) {
     title.textContent = selectedCategory === "all"
-      ? (search ? "نتائج البحث" : "تسوق حسب الأقسام")
+      ? (search ? "نتائج البحث" : "جميع المنتجات")
       : (categoryNames[selectedCategory] || "المنتجات");
   }
-
   const count = document.getElementById("productsCount");
-  if (count) count.textContent = filtered.length + " منتج";
-
-  if (!filtered.length) {
+  if (count) count.textContent = products.length + " من " + totalProducts + " منتج";
+  if (!products.length) {
     container.innerHTML = '<div class="empty">لا توجد منتجات مطابقة حالياً ❤️</div>';
     return;
   }
-
-  // عند عرض جميع المنتجات، نقسمها إلى أقسام مستقلة حتى لا تختلط الفئات.
   if (selectedCategory === "all" && !search) {
     const orderedCategories = Object.keys(categoryNames).filter(key => key !== "all");
     const groups = orderedCategories
-      .map(category => ({
-        category,
-        items: filtered.filter(product => product.category === category)
-      }))
+      .map(category => ({category,items:products.filter(product => product.category === category)}))
       .filter(group => group.items.length);
-
     const knownIds = new Set(orderedCategories);
-    const otherItems = filtered.filter(product => !knownIds.has(product.category));
+    const otherItems = products.filter(product => !knownIds.has(product.category));
     if (otherItems.length) groups.push({category:"other",items:otherItems});
-
     container.innerHTML = groups.map(group => {
       const label = categoryNames[group.category] || "منتجات أخرى";
       return `
         <section class="category-group">
           <div class="category-group-heading">
-            <div>
-              <h3>${escapeHTML(label)}</h3>
-              <span>اختيارات SEVEN MARKET</span>
-            </div>
-            <span class="group-count">${group.items.length} منتج</span>
+            <div><h3>${escapeHTML(label)}</h3><span>اختيارات SEVEN MARKET</span></div>
+            <span class="group-count">${group.items.length} من ${categoryProductCount(group.category)} منتج</span>
           </div>
           <div class="group-products">${group.items.map(productCard).join("")}</div>
         </section>`;
     }).join("");
     return;
   }
-
-  container.innerHTML = '<div class="group-products search-products">' +
-    filtered.map(productCard).join("") + '</div>';
+  container.innerHTML = '<div class="group-products search-products">' + products.map(productCard).join("") + '</div>';
 }
 
 function openProductDetails(id) {
