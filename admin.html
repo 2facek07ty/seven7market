@@ -598,10 +598,29 @@ input:focus,select:focus,textarea:focus{
 <button type="button" data-section="orders" onclick="showSection('orders')">الطلبات</button>
 <button type="button" data-section="add" onclick="showSection('add')">إضافة منتج</button>
 <button type="button" data-section="inventory" onclick="showSection('inventory')">المخزون</button>
+<button type="button" data-section="ads" onclick="showSection(&quot;ads&quot;)">إدارة الإعلانات</button>
 <button type="button" data-section="categories" onclick="showSection('categories')">إدارة الأقسام</button>
 <button type="button" data-section="club" onclick="showSection('club')">SEVEN CLUB</button>
 <button type="button" data-section="staff" onclick="showSection('staff')">الموظفون والأجهزة</button>
 </nav>
+
+<div class="card hidden" data-view="ads" id="adsManagementCard">
+<h2>إدارة إعلانات واجهة المتجر</h2>
+<p class="status">أضف إعلاناً بصورة وعنوان ورابط. يمكنك تعديله أو إيقافه أو حذفه، وسيظهر الإعلان النشط تلقائياً في واجهة الزبون.</p>
+<div class="add-product-section">
+<h3 id="adFormHeading">إضافة إعلان جديد</h3><input type="hidden" id="adId">
+<label for="adTitle">عنوان الإعلان</label><input id="adTitle" maxlength="100" placeholder="مثال: عروض نهاية الأسبوع">
+<label for="adDescription">وصف قصير (اختياري)</label><textarea id="adDescription" maxlength="240" rows="2" placeholder="جملة قصيرة تظهر بجانب الصورة"></textarea>
+<label for="adImageFile">صورة الإعلان</label><input id="adImageFile" type="file" accept="image/jpeg,image/png,image/webp">
+<img id="adImagePreview" alt="معاينة صورة الإعلان" style="display:none;width:100%;max-width:320px;max-height:150px;object-fit:cover;border-radius:12px;margin-top:10px">
+<label for="adImageUrl">رابط الصورة</label><input id="adImageUrl" type="url" placeholder="https://..." dir="ltr">
+<label for="adLinkUrl">الرابط عند الضغط على الإعلان</label><input id="adLinkUrl" value="#shop" placeholder="#shop أو رابط صفحة">
+<label for="adDuration">مدة عرض الإعلان</label><select id="adDuration"><option value="3">3 ثوانٍ</option><option value="4">4 ثوانٍ</option><option value="5" selected>5 ثوانٍ</option><option value="6">6 ثوانٍ</option><option value="7">7 ثوانٍ</option><option value="8">8 ثوانٍ</option><option value="9">9 ثوانٍ</option><option value="10">10 ثوانٍ</option></select>
+<label style="display:flex;align-items:center;gap:8px;margin-top:12px"><input id="adActive" type="checkbox" checked style="width:auto"> نشر الإعلان مباشرة</label>
+<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px"><button type="button" id="saveAdButton" onclick="saveAd()">حفظ الإعلان</button><button type="button" class="secondary" onclick="resetAdForm()">إلغاء التعديل</button></div>
+<div id="adsMessage" class="status" role="status" aria-live="polite"></div></div>
+<div class="add-product-section"><h3>الإعلانات المحفوظة</h3><button type="button" class="secondary" onclick="loadAds()">تحديث القائمة</button><div id="adsList" class="status">جار تحميل الإعلانات...</div></div>
+</div>
 
 <div class="card hidden" data-view="staff" id="staffManagementCard">
 <h2>إدارة موظفي SEVEN MARKET STORE</h2>
@@ -1149,6 +1168,7 @@ function showSection(section) {
   if (section === "orders") loadOrders(true);
   if (section === "inventory") loadProducts();
   if (section === "categories") loadCategories();
+  if (section === "ads") loadAds();
   if (section === "club") loadClub();
   if (section === "staff") loadStoreStaff();
 }
