@@ -883,6 +883,7 @@ button,input,select,textarea{font:inherit}
 .variant-option{display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap}
 .variant-swatch{display:inline-block;width:15px;height:15px;flex:0 0 15px;border:1px solid #d5d5d8;border-radius:50%;box-shadow:inset 0 0 0 1px #ffffff35}
 
+.subcategory-filters{display:flex;flex-wrap:wrap;gap:9px;margin:0 0 18px;padding:4px 0}.subcategory-filters[hidden]{display:none}.subcategory-chip{border:1px solid #e5e5e5;background:#fff;color:#333;border-radius:999px;padding:9px 14px;font:inherit;font-size:13px;cursor:pointer}.subcategory-chip small{display:inline-block;margin-inline-start:5px;color:#888}.subcategory-chip.active{background:#c90024;border-color:#c90024;color:#fff}.subcategory-chip.active small{color:#fff}
 </style>
 </head>
 
@@ -1029,6 +1030,7 @@ button,input,select,textarea{font:inherit}
         </div>
         <button type="button" class="show-all-categories" id="backToCategories" onclick="backToCategories()" hidden>← رجوع إلى الأقسام</button>
       </div>
+      <div id="subcategoryFilters" class="subcategory-filters" hidden aria-label="الأقسام الفرعية"></div>
       <section class="products" id="products"></section>
       <button type="button" class="load-more-button" id="loadMoreProducts" onclick="loadMoreProducts()" hidden>عرض المزيد من المنتجات</button>
       <div id="displayAreas"></div>
@@ -1075,6 +1077,8 @@ button,input,select,textarea{font:inherit}
 <script>
 let products = [];
 let selectedCategory = "all";
+let selectedSubcategory = "";
+let subcategoryCounts = {};
 let cart = [];
 let categoryCounts = {};
 let recentProducts = [];
@@ -1204,6 +1208,24 @@ function renderCategoryCards() {
 function toggleAllCategories() {
   showAllCategories = !showAllCategories;
   renderCategoryCards();
+}
+
+function renderSubcategoryFilters() {
+  const host = document.getElementById("subcategoryFilters");
+  if (!host) return;
+  const entries = Object.entries(subcategoryCounts || {}).filter(([name, count]) => name && Number(count) > 0);
+  if (selectedCategory === "all" || !entries.length) { host.hidden = true; host.innerHTML = ""; return; }
+  host.hidden = false;
+  const total = entries.reduce((sum, entry) => sum + Number(entry[1] || 0), 0);
+  const allButton = '<button type="button" class="subcategory-chip' + (selectedSubcategory ? '' : ' active') + '" data-subcategory="" onclick="filterSubcategory(this.dataset.subcategory)">الكل <small>' + total + '</small></button>';
+  const chips = entries.map(([name, count]) => '<button type="button" class="subcategory-chip' + (selectedSubcategory === name ? ' active' : '') + '" data-subcategory="' + escapeHTML(name) + '" onclick="filterSubcategory(this.dataset.subcategory)">' + escapeHTML(name) + ' <small>' + Number(count) + '</small></button>').join('');
+  host.innerHTML = allButton + chips;
+}
+
+function filterSubcategory(subcategory) {
+  selectedSubcategory = String(subcategory || "");
+  renderSubcategoryFilters();
+  loadProducts(true);
 }
 
 function escapeHTML(value) {
@@ -1364,6 +1386,7 @@ async function loadProducts(reset = true) {
   try {
     const params = new URLSearchParams({page:String(reset ? 1 : currentPage + 1),limit:String(PRODUCTS_PER_PAGE)});
     if (selectedCategory !== "all") params.set("category", selectedCategory);
+    if (selectedSubcategory) params.set("subcategory", selectedSubcategory);
     if (search) params.set("search", search);
     const response = await fetch("/api/products?" + params.toString(), {cache:"no-store"});
     if (!response.ok) throw new Error("API error");
@@ -1374,6 +1397,8 @@ async function loadProducts(reset = true) {
     hasMoreProducts = Boolean(data.has_more);
     totalProducts = Number(data.total || 0);
     categoryCounts = data.category_counts || {};
+    subcategoryCounts = data.subcategory_counts || {};
+    renderSubcategoryFilters();
     recentProducts = data.recent || [];
     offerProducts = data.offers || [];
     syncCartWithProducts();
@@ -1451,6 +1476,7 @@ function renderOffers() {
 
 function filterCategory(category, element) {
   selectedCategory = category;
+  selectedSubcategory = "";
   const searchInput = document.getElementById("searchInput");
   if (searchInput) searchInput.value = "";
   document.querySelectorAll(".category-card").forEach(item => {
@@ -1466,6 +1492,9 @@ function filterCategory(category, element) {
 
 function backToCategories() {
   selectedCategory = "all";
+  selectedSubcategory = "";
+  subcategoryCounts = {};
+  renderSubcategoryFilters();
   const searchInput = document.getElementById("searchInput");
   if (searchInput) searchInput.value = "";
   products = [];
