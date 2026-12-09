@@ -1171,28 +1171,6 @@ function renderProducts(products = inventoryFilteredProducts) {
     pagination.append(previous, info, next);
   }
 }
-function dateToLocalInput(date) {
-  if (!date) return "";
-
-  const d = new Date(date);
-  if (Number.isNaN(d.getTime())) return "";
-
-  const local = new Date(
-    d.getTime() - d.getTimezoneOffset() * 60000
-  );
-
-  return local.toISOString().slice(0, 16);
-}
-
-function localInputToISO(value) {
-  if (!value) return null;
-
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return null;
-
-  return date.toISOString();
-}
-
 async function deleteProduct(product, button) {
   const productId = Number(product.product_id || product.id);
   if (!Number.isInteger(productId) || productId <= 0) {
