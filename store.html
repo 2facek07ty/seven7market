@@ -49,7 +49,7 @@
 <div id="appShell">
 <header class="top">
   <div class="brand"><span class="mark">7</span><span><b>SEVEN</b> MARKET <small style="font-size:11px;color:#888">STORE</small></span></div>
-  <div class="topright"><span class="online">● متصل</span><span class="branchtop">فرع طنجة</span><span>حساب الموظف ▾</span></div>
+  <div class="topright"><span class="online">● متصل</span><span class="branchtop">فرع طنجة</span><span>حساب الموظف ▾</span><button class="btn secondary" id="staffLogoutButton" type="button" onclick="staffLogout()">تسجيل الخروج</button></div>
 </header>
 <div class="layout">
 <aside>
@@ -121,6 +121,19 @@ const loginMessage = document.getElementById("staffLoginMessage");
 const loginButton = document.getElementById("staffLoginButton");
 const terminalInput = document.getElementById("terminalCode");
 const deviceSetup = document.getElementById("deviceSetup");
+
+async function staffLogout() {
+  const button = document.getElementById("staffLogoutButton");
+  if (button) { button.disabled = true; button.textContent = "جار الخروج..."; }
+  try {
+    await fetch("/api/pos/logout", {method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:"{}"});
+  } catch (_) {}
+  document.getElementById("appShell").style.display = "none";
+  document.getElementById("storeLogin").style.display = "grid";
+  document.getElementById("staffPin").value = "";
+  loginMessage.textContent = "تم إنهاء الجلسة على هذا الجهاز.";
+  if (button) { button.disabled = false; button.textContent = "تسجيل الخروج"; }
+}
 
 function showStoreApp(employee) {
   document.getElementById("storeLogin").style.display = "none";
