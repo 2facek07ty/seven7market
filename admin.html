@@ -255,6 +255,8 @@ button.secondary{background:#343a40}
 @media(max-width:700px){.home-shortcut-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.home-shortcut-grid button{min-height:112px;padding:12px}}
 
 
+.category-create-box{background:#fafafa;border:1px solid #e8eaed;border-radius:12px;padding:13px;margin:12px 0}.category-create-box h3{font-size:15px;margin:0 0 8px}.category-create-box .fields{align-items:center}.category-create-box button{margin:7px 0}.category-group{border:1px solid #e7e8eb;border-radius:12px;padding:12px;margin:10px 0;background:#fff}.category-group-head{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}.category-group-head strong{font-size:15px}.category-row{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:9px 0;border-top:1px solid #f0f0f0}.category-row:first-of-type{margin-top:8px}.category-actions{display:flex;gap:6px}.category-actions button{width:auto;min-height:36px;margin:0;padding:7px 10px;font-size:12px}.category-actions .category-delete{background:#fff0f0;color:#a51b28;border:1px solid #f2d5d8}@media(max-width:550px){.category-create-box .fields{grid-template-columns:1fr}.category-row{align-items:flex-start}.category-actions button{padding:7px;font-size:11px}}
+
 /* إدارة المنتجات: جدول مرن مع بحث وفلاتر وتقسيم الصفحات */
 .inventory-summary-bar{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px;margin:14px 0}
 .inventory-summary-bar>div{background:#f7f8fa;border:1px solid #e8eaed;border-radius:11px;padding:11px;text-align:center}
@@ -340,6 +342,7 @@ button.secondary{background:#343a40}
 <button type="button" data-section="orders" onclick="showSection('orders')">الطلبات</button>
 <button type="button" data-section="add" onclick="showSection('add')">إضافة منتج</button>
 <button type="button" data-section="inventory" onclick="showSection('inventory')">المخزون</button>
+<button type="button" data-section="categories" onclick="showSection('categories')">إدارة الأقسام</button>
 <button type="button" data-section="club" onclick="showSection('club')">SEVEN CLUB</button>
 </nav>
 
@@ -559,6 +562,22 @@ button.secondary{background:#343a40}
 <div id="inventoryPagination" class="inventory-pagination"></div>
 </div>
 
+<div id="categoriesView" class="card" data-view="categories">
+<h2>إدارة الأقسام</h2>
+<p class="status">نظام من مستويين فقط: قسم رئيسي ثم قسم فرعي. الأقسام الحالية المستعملة في المنتجات تم جلبها تلقائياً.</p>
+<div class="category-create-box">
+  <h3>إضافة قسم رئيسي</h3>
+  <div class="fields"><input id="newMainCategoryName" maxlength="60" placeholder="مثلاً: المواد الغذائية"><button type="button" onclick="createCategory('')">إضافة القسم الرئيسي</button></div>
+</div>
+<div class="category-create-box">
+  <h3>إضافة قسم فرعي</h3>
+  <div class="fields"><select id="newSubcategoryParent"><option value="">اختر القسم الرئيسي</option></select><input id="newSubcategoryName" maxlength="60" placeholder="مثلاً: الشاي والسكر"></div>
+  <button type="button" onclick="createSubcategory()">إضافة القسم الفرعي</button>
+</div>
+<div id="categoriesMessage" class="status" aria-live="polite"></div>
+<div id="categoriesList">جار تحميل الأقسام...</div>
+</div>
+
 <button class="secondary" onclick="logout()">تسجيل الخروج</button>
 
 </section>
@@ -732,7 +751,77 @@ function showSection(section) {
 
   if (section === "orders") loadOrders(true);
   if (section === "inventory") loadProducts();
+  if (section === "categories") loadCategories();
   if (section === "club") loadClub();
+}
+
+async function loadCategories() {
+  const list = document.getElementById("categoriesList");
+  const parentSelect = document.getElementById("newSubcategoryParent");
+  if (!list || !parentSelect) return;
+  list.textContent = "جار تحميل الأقسام...";
+  try {
+    const categories = await api("/api/categories");
+    const mains = categories.filter(item => !item.parent_name);
+    parentSelect.replaceChildren();
+    const placeholder = document.createElement("option");
+    placeholder.value = ""; placeholder.textContent = "اختر القسم الرئيسي";
+    parentSelect.appendChild(placeholder);
+    mains.forEach(item => { const option=document.createElement("option"); option.value=item.name; option.textContent=item.name; parentSelect.appendChild(option); });
+    list.replaceChildren();
+    if (!mains.length) { list.textContent = "لا توجد أقسام بعد. أضف أول قسم رئيسي أعلاه."; return; }
+    mains.forEach(main => {
+      const group=document.createElement("section"); group.className="category-group";
+      const head=document.createElement("div"); head.className="category-group-head";
+      const title=document.createElement("strong"); title.textContent=main.name;
+      const actions=document.createElement("div"); actions.className="category-actions";
+      const rename=document.createElement("button"); rename.type="button"; rename.className="secondary"; rename.textContent="تعديل الاسم"; rename.onclick=()=>renameCategory(main);
+      const remove=document.createElement("button"); remove.type="button"; remove.className="category-delete"; remove.textContent="حذف"; remove.onclick=()=>deleteCategory(main);
+      actions.append(rename,remove); head.append(title,actions); group.appendChild(head);
+      categories.filter(item=>item.parent_name===main.name).forEach(sub=>{
+        const row=document.createElement("div"); row.className="category-row";
+        const name=document.createElement("span"); name.textContent="↳ "+sub.name;
+        const buttons=document.createElement("div"); buttons.className="category-actions";
+        const edit=document.createElement("button"); edit.type="button"; edit.className="secondary"; edit.textContent="تعديل"; edit.onclick=()=>renameCategory(sub);
+        const del=document.createElement("button"); del.type="button"; del.className="category-delete"; del.textContent="حذف"; del.onclick=()=>deleteCategory(sub);
+        buttons.append(edit,del); row.append(name,buttons); group.appendChild(row);
+      });
+      list.appendChild(group);
+    });
+  } catch(error) { list.textContent="تعذر تحميل الأقسام: "+error.message; }
+}
+
+async function createCategory(parentName) {
+  const input=parentName ? document.getElementById("newSubcategoryName") : document.getElementById("newMainCategoryName");
+  const name=input.value.trim(), message=document.getElementById("categoriesMessage");
+  if(!name){message.textContent="اكتب اسم القسم أولاً.";return;}
+  try {
+    await api("/api/categories",{method:"POST",body:JSON.stringify({name,parent_name:parentName})});
+    input.value=""; message.textContent="تمت إضافة القسم بنجاح.";
+    await loadCategories(); await loadProducts();
+  } catch(error){message.textContent=error.message;}
+}
+async function createSubcategory(){
+  const parent=document.getElementById("newSubcategoryParent").value;
+  if(!parent){document.getElementById("categoriesMessage").textContent="اختر القسم الرئيسي أولاً.";return;}
+  await createCategory(parent);
+}
+async function renameCategory(category){
+  const name=prompt("اكتب الاسم الجديد للقسم:",category.name);
+  if(name===null||!name.trim()||name.trim()===category.name)return;
+  try{
+    await api("/api/categories/"+category.id,{method:"PUT",body:JSON.stringify({name:name.trim()})});
+    document.getElementById("categoriesMessage").textContent="تم تعديل الاسم وتحديث تصنيف المنتجات المرتبطة.";
+    await loadCategories(); await loadProducts();
+  }catch(error){alert(error.message);}
+}
+async function deleteCategory(category){
+  if(!confirm("هل تريد حذف القسم «"+category.name+"»؟ لن يسمح النظام بالحذف إذا كان يحتوي على منتجات أو أقسام فرعية."))return;
+  try{
+    await api("/api/categories/"+category.id,{method:"DELETE"});
+    document.getElementById("categoriesMessage").textContent="تم حذف القسم.";
+    await loadCategories(); await loadProducts();
+  }catch(error){alert(error.message);}
 }
 
 async function loadClub() {
