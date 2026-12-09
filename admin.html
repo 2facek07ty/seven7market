@@ -285,6 +285,12 @@ button.small{width:auto;padding:10px 14px;font-size:14px;min-height:42px}
   <input id="name" placeholder="مثال: خميرة الخبز أو شامبو">
   <label class="field-label" for="category">القسم</label>
   <input id="category" list="categorySuggestions" placeholder="اختر أو اكتب القسم">
+  <label class="field-label" for="subcategory">القسم الفرعي (اختياري)</label>
+  <input id="subcategory" list="subcategorySuggestions" placeholder="مثال: شامبو الأطفال أو حفاضات">
+  <datalist id="subcategorySuggestions">
+    <option value="شامبو الأطفال"></option><option value="حفاضات"></option><option value="الرضاعة"></option>
+    <option value="مستلزمات الرضع"></option><option value="ألعاب تعليمية"></option><option value="سيارات وألعاب"></option><option value="دمى"></option>
+  </datalist>
   <datalist id="categorySuggestions">
     <option value="مواد غذائية"></option>
     <option value="مشروبات"></option>
@@ -957,7 +963,8 @@ function openProductEditor(product, card) {
   };
   makeField("اسم المنتج", "name", product.name || "");
   if (product.parent_product_id) makeField("اسم النكهة / النوع", "variant_label", product.variant_label || "");
-  makeField("القسم", "category", product.category || "");
+  makeField("القسم الرئيسي", "category", product.category || "");
+  makeField("القسم الفرعي (اختياري)", "subcategory", product.subcategory || "");
   const areaPicker = document.createElement("div");
   areaPicker.className = "display-area-picker";
   areaPicker.innerHTML = '<strong>أماكن عرض إضافية</strong><div class="display-area-options">' +
@@ -1050,6 +1057,7 @@ async function saveProductEdits(product, panel, button) {
   const read = key => panel.querySelector('[data-edit="' + key + '"]');
   const name = read("name").value.trim();
   const category = read("category").value.trim();
+  const subcategory = read("subcategory").value.trim();
   const price = Number(read("price").value);
   const description = read("description").value.trim();
   let image = read("image").value.trim();
@@ -1097,7 +1105,7 @@ async function saveProductEdits(product, panel, button) {
     });
 
     const payload = {
-      name, category, price, description, image,
+      name, category, subcategory, price, description, image,
       display_areas: selectedDisplayAreas(panel.querySelector(".display-area-picker")),
       branch_id: Number(document.getElementById("branchSelect").value),
       variant_label: product.parent_product_id ? read("variant_label").value.trim() : ""
@@ -1251,6 +1259,7 @@ async function saveProduct() {
   const name = document.getElementById("name").value.trim();
   const price = Number(document.getElementById("price").value);
   const category = document.getElementById("category").value.trim();
+  const subcategory = document.getElementById("subcategory").value.trim();
   const stock = Number(document.getElementById("stock").value || 0);
   const description = document.getElementById("description").value.trim();
   const hasVariants = document.getElementById("hasVariants").checked;
@@ -1300,7 +1309,7 @@ async function saveProduct() {
       await api("/api/product-groups", {
         method: "POST",
         body: JSON.stringify({
-          name, category, description, image, variants,
+          name, category, subcategory, description, image, variants,
           display_areas: selectedDisplayAreas(document.getElementById("newDisplayAreas")),
           branch_id: Number(document.getElementById("branchSelect").value)
         })
@@ -1309,7 +1318,7 @@ async function saveProduct() {
       await api("/api/products", {
         method: "POST",
         body: JSON.stringify({
-          name, price, category, stock, description, image,
+          name, price, category, subcategory, stock, description, image,
           display_areas: selectedDisplayAreas(document.getElementById("newDisplayAreas")),
           branch_id: Number(document.getElementById("branchSelect").value)
         })
@@ -1321,6 +1330,7 @@ async function saveProduct() {
     document.getElementById("price").value = "";
     document.getElementById("stock").value = "0";
     document.getElementById("category").value = "";
+    document.getElementById("subcategory").value = "";
     setDisplayAreas(document.getElementById("newDisplayAreas"), []);
     document.getElementById("description").value = "";
     document.getElementById("image").value = "";
