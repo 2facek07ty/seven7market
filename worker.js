@@ -288,6 +288,136 @@ export default {
             return json({ error: "رقم الفرع غير صحيح" }, 400);
           }
 
+          // واجهة المتجر: صفحات صغيرة وبحث وتصنيف من قاعدة البيانات
+          const paginated = url.searchParams.has("page") || url.searchParams.has("limit") ||
+            url.searchParams.has("search") || url.searchParams.has("category");
+          if (paginated) {
+            const page = Number(url.searchParams.get("page") || 1);
+            const limit = Number(url.searchParams.get("limit") || 24);
+            const search = String(url.searchParams.get("search") || "").trim().slice(0, 100);
+            const category = String(url.searchParams.get("category") || "").trim().slice(0, 60);
+            if (!Number.isInteger(page) || page < 1 || !Number.isInteger(limit) || limit < 1 || limit > 48) {
+              return json({ error: "رقم الصفحة أو عدد المنتجات غير صحيح" }, 400);
+            }
+            const branch = branchId ? { id: branchId } : await getDefaultBranch(env.DB);
+            const activeBranchId = branch?.id || null;
+            const searchLike = "%" + search + "%";
+            const filterSql = `
+              p.parent_product_id IS NULL
+              AND (
+                (bp.is_available = 1 AND bp.stock_quantity > 0)
+                OR EXISTS (SELECT 1 FROM products child WHERE child.parent_product_id = p.id)
+              )
+              AND (? = '' OR p.category = ?)
+              AND (
+                ? = '' OR lower(p.name) LIKE lower(?)
+                OR lower(COALESCE(p.description, '')) LIKE lower(?)
+                OR EXISTS (
+                  SELECT 1 FROM products child
+                  WHERE child.parent_product_id = p.id
+                    AND lower(COALESCE(child.variant_label, '')) LIKE lower(?)
+                )
+              )
+            `;
+            const countRow = await env.DB.prepare(`
+              SELECT COUNT(*) AS total FROM products p
+              LEFT JOIN branch_products bp ON bp.product_id = p.id
+                AND bp.branch_id = COALESCE(?, (SELECT id FROM branches WHERE is_active = 1 ORDER BY id LIMIT 1))
+              WHERE ${filterSql}
+            `).bind(activeBranchId, category, category, search, searchLike, searchLike, searchLike).first();
+            const total = Number(countRow?.total || 0);
+            const offset = (page - 1) * limit;
+            const pageResult = await env.DB.prepare(`
+              SELECT p.id, p.name, bp.price AS price, p.category, p.image,
+                p.description, p.display_areas, p.created_at, bp.stock_quantity,
+                bp.is_available, bp.branch_id, bp.is_offer, bp.offer_price,
+                bp.offer_ends_at, bp.is_new_featured, p.parent_product_id, p.variant_label
+              FROM products p
+              LEFT JOIN branch_products bp ON bp.product_id = p.id
+                AND bp.branch_id = COALESCE(?, (SELECT id FROM branches WHERE is_active = 1 ORDER BY id LIMIT 1))
+              WHERE ${filterSql}
+              ORDER BY p.id DESC LIMIT ? OFFSET ?
+            `).bind(activeBranchId, category, category, search, searchLike, searchLike, searchLike, limit, offset).all();
+
+            const categoryResult = await env.DB.prepare(`
+              SELECT p.category, COUNT(*) AS total
+              FROM products p
+              LEFT JOIN branch_products bp ON bp.product_id = p.id
+                AND bp.branch_id = COALESCE(?, (SELECT id FROM branches WHERE is_active = 1 ORDER BY id LIMIT 1))
+              WHERE p.parent_product_id IS NULL
+                AND (
+                  (bp.is_available = 1 AND bp.stock_quantity > 0)
+                  OR EXISTS (
+                    SELECT 1 FROM products child
+                    JOIN branch_products cbp ON cbp.product_id = child.id
+                    WHERE child.parent_product_id = p.id
+                      AND cbp.branch_id = COALESCE(?, (SELECT id FROM branches WHERE is_active = 1 ORDER BY id LIMIT 1))
+                      AND cbp.is_available = 1 AND cbp.stock_quantity > 0
+                  )
+                )
+              GROUP BY p.category
+            `).bind(activeBranchId, activeBranchId).all();
+
+            const recentResult = await env.DB.prepare(`
+              SELECT p.id, p.name, bp.price, p.category, p.image, p.description,
+                p.display_areas, p.created_at, bp.stock_quantity, bp.is_available,
+                bp.branch_id, bp.is_offer, bp.offer_price, bp.offer_ends_at,
+                bp.is_new_featured, p.parent_product_id, p.variant_label
+              FROM products p JOIN branch_products bp ON bp.product_id = p.id
+                AND bp.branch_id = COALESCE(?, (SELECT id FROM branches WHERE is_active = 1 ORDER BY id LIMIT 1))
+              WHERE p.parent_product_id IS NULL AND bp.is_new_featured = 1
+                AND bp.is_available = 1 AND bp.stock_quantity > 0
+              ORDER BY p.created_at DESC, p.id DESC LIMIT 4
+            `).bind(activeBranchId).all();
+
+            const offersResult = await env.DB.prepare(`
+              SELECT p.id, p.name, bp.price, p.category, p.image, p.description,
+                p.display_areas, p.created_at, bp.stock_quantity, bp.is_available,
+                bp.branch_id, bp.is_offer, bp.offer_price, bp.offer_ends_at,
+                bp.is_new_featured, p.parent_product_id, p.variant_label
+              FROM products p JOIN branch_products bp ON bp.product_id = p.id
+                AND bp.branch_id = COALESCE(?, (SELECT id FROM branches WHERE is_active = 1 ORDER BY id LIMIT 1))
+              WHERE p.parent_product_id IS NULL AND bp.is_offer = 1
+                AND bp.is_available = 1 AND bp.stock_quantity > 0
+                AND bp.offer_price > 0 AND bp.offer_price < bp.price
+                AND bp.offer_ends_at IS NOT NULL
+                AND julianday(bp.offer_ends_at) > julianday('now')
+              ORDER BY bp.offer_ends_at ASC, p.id DESC LIMIT 4
+            `).bind(activeBranchId).all();
+
+            const combined = [...pageResult.results, ...recentResult.results, ...offersResult.results];
+            const parentIds = [...new Set(combined.map(row => Number(row.id)))];
+            const variantsByParent = new Map();
+            if (activeBranchId && parentIds.length) {
+              const placeholders = parentIds.map(() => "?").join(",");
+              const variantsResult = await env.DB.prepare(`
+                SELECT p.id, p.name, p.parent_product_id, p.variant_label, p.image,
+                  bp.price, bp.stock_quantity, bp.is_available, bp.is_offer,
+                  bp.offer_price, bp.offer_ends_at, bp.branch_id
+                FROM products p JOIN branch_products bp ON bp.product_id = p.id
+                WHERE p.parent_product_id IN (${placeholders}) AND bp.branch_id = ?
+                ORDER BY p.id
+              `).bind(...parentIds, activeBranchId).all();
+              for (const variant of variantsResult.results) {
+                const parentId = Number(variant.parent_product_id);
+                if (!variantsByParent.has(parentId)) variantsByParent.set(parentId, []);
+                variantsByParent.get(parentId).push(variant);
+              }
+            }
+            const attachVariants = rows => rows.map(product => {
+              const variants = variantsByParent.get(Number(product.id)) || [];
+              const description = String(product.description || "").replace(/\\s*\\[SEVEN_DEMO_TEMP\\]/g, "").trim();
+              return variants.length ? { ...product, description, has_variants:true, variants } : { ...product, description };
+            });
+            return json({
+              items: attachVariants(pageResult.results),
+              recent: attachVariants(recentResult.results),
+              offers: attachVariants(offersResult.results),
+              category_counts: Object.fromEntries(categoryResult.results.map(row => [row.category, Number(row.total || 0)])),
+              total, page, limit, has_more: offset + pageResult.results.length < total
+            });
+          }
+
           const { results } = await env.DB.prepare(`
             SELECT
               p.id, p.name, bp.price AS price, p.category, p.image,
