@@ -441,6 +441,122 @@ input,select{border-radius:10px}
 }
 </style>
 
+
+<style id="seven-admin-visual-system">
+/* SEVEN MARKET — توحيد الألوان وترتيب لوحة المدير */
+:root{
+  --sm-red:#c90024;
+  --sm-red-dark:#a9001e;
+  --sm-ink:#171717;
+  --sm-text:#292929;
+  --sm-muted:#70757d;
+  --sm-line:#e7e8ec;
+  --sm-bg:#f5f6f8;
+  --sm-soft-red:#fff1f3;
+  --sm-white:#fff;
+}
+html{background:var(--sm-bg)}
+body{background:var(--sm-bg);color:var(--sm-text);font-family:Arial,Tahoma,sans-serif}
+body>header{
+  background:linear-gradient(115deg,#171717 0%,#242124 72%,#3b101a 100%);
+  color:#fff;border-bottom:3px solid var(--sm-red);
+  box-shadow:0 7px 22px #17171712;
+}
+body>header h1{letter-spacing:.2px}
+body>header p{color:#e7e7e7}
+main{max-width:1180px}
+#dashboard>.card,
+#dashboard>.home-shortcuts,
+#dashboard .card[data-view="home"]{
+  background:var(--sm-white);
+  border:1px solid var(--sm-line);
+  border-radius:15px;
+  box-shadow:0 3px 14px #17171708;
+}
+#dashboard .card h2,
+#dashboard>.card h2{color:var(--sm-ink);font-weight:700}
+#dashboard .status{color:var(--sm-muted)}
+.admin-welcome{
+  background:linear-gradient(110deg,#fff 0%,#fff 78%,#fff1f3 100%)!important;
+  border:1px solid #f0dce0!important;
+  box-shadow:0 4px 16px #17171708!important;
+}
+.admin-welcome h2{color:var(--sm-ink)}
+.admin-nav button{
+  background:#fff;color:#3b3b3b;border:1px solid var(--sm-line);
+  border-radius:10px;box-shadow:none;font-weight:700;
+}
+.admin-nav button.active{
+  background:var(--sm-red);color:#fff;border-color:var(--sm-red);
+  box-shadow:0 3px 10px #c9002422;
+}
+button{background:var(--sm-red);color:#fff;border-radius:10px;font-weight:700}
+button:hover{filter:brightness(.96)}
+button.secondary,.order-alert-settings button.secondary{
+  background:#292929;color:#fff;
+}
+button.delete{background:#737373;color:#fff}
+input,select,textarea{
+  border:1px solid #dfe1e6;background:#fff;color:var(--sm-text);
+  border-radius:9px;outline-color:var(--sm-red);
+}
+input:focus,select:focus,textarea:focus{
+  border-color:var(--sm-red);box-shadow:0 0 0 3px #c9002412;
+}
+.add-product-section,.inventory-toolbar,.category-create-box{
+  background:#fafafa;border-color:var(--sm-line);
+}
+.product-card,.product,.order-card,.category-group,.inventory-product{
+  background:#fff;border-color:var(--sm-line);
+  box-shadow:0 2px 8px #17171705;
+}
+.stat,.home-order-stat,.club-stat{
+  background:#f7f8fa;border:1px solid #eceef1;border-radius:11px;
+}
+.stat strong,.home-order-stat strong,.club-stat strong{color:var(--sm-red)}
+.order-card{border-radius:13px}
+.order-head,.home-recent-row{border-color:#eceef1}
+.order-items{background:#f6f7f9}
+.order-total,.order-number,.home-recent-total{color:var(--sm-red)}
+#ordersNotice{background:#fff5df;color:#72500b;border-color:#f0dfb4}
+.order-filter button{background:#f0f1f4;color:#333;border:1px solid #e4e6ea}
+.order-filter button.active{background:var(--sm-red);color:#fff;border-color:var(--sm-red)}
+.offer-panel,.product-edit-panel{background:#fff5f6;border-color:#f0d6da}
+.club-note,.add-product-tip{background:#fff8e9;border-color:#f0e1bd;color:#66521e}
+.club-member.selected{border:2px solid var(--sm-red);background:#fff5f6}
+#login{background:#fff;border-color:var(--sm-line)}
+#login h2{color:var(--sm-ink)}
+#login button{background:var(--sm-red)}
+#message,#loginMessage{color:var(--sm-red)}
+.success{color:#167447!important}
+.home-shortcuts{background:#fff}
+#dashboard .home-shortcut-grid{grid-template-columns:minmax(0,1fr);gap:10px}
+#dashboard .home-shortcut-grid button{
+  min-height:74px;padding:12px 15px;border:1px solid var(--sm-line);
+  border-radius:13px;background:#fff;color:var(--sm-ink);
+  box-shadow:0 2px 8px #17171706;
+}
+#dashboard .home-shortcut-grid button>span{
+  background:var(--sm-soft-red);color:var(--sm-red);
+}
+#dashboard .home-shortcut-grid button:hover{
+  border-color:#e6aab4;background:#fffafb;
+}
+.home-order-stats{gap:9px}
+.home-order-stat{background:#f7f8fa;border-color:#eceef1}
+.home-data-note-grid>div{border-radius:11px}
+@media(max-width:760px){
+  main{padding:0 12px 28px}
+  #dashboard>.card,#dashboard>.home-shortcuts,#dashboard .card[data-view="home"]{padding:14px}
+  .admin-welcome{padding:16px!important;gap:10px!important}
+  .admin-welcome h2{font-size:19px!important}
+  #dashboard .home-shortcut-grid{grid-template-columns:minmax(0,1fr);gap:9px}
+  #dashboard .home-shortcut-grid button{min-height:70px;padding:10px 12px}
+  .home-order-stats{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .home-data-note-grid{grid-template-columns:1fr}
+}
+</style>
+
 </head>
 
 <body>
