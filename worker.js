@@ -406,7 +406,7 @@ export default {
             }
             const attachVariants = rows => rows.map(product => {
               const variants = variantsByParent.get(Number(product.id)) || [];
-              const description = String(product.description || "").replace(/\\s*\\[SEVEN_DEMO_TEMP\\]/g, "").trim();
+              const description = String(product.description || "").replace(/\s*\[SEVEN_DEMO_TEMP\]/g, "").trim();
               return variants.length ? { ...product, description, has_variants:true, variants } : { ...product, description };
             });
             return json({
