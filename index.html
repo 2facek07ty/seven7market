@@ -637,7 +637,7 @@ header{
 .seasonal-category strong{font-size:13px;color:#27252a}
 .seasonal-category span{font-size:11px;color:#77717a}
 .seasonal-category button{margin-right:auto;border:0;background:#c90024;color:#fff;border-radius:9px;padding:10px 13px;font-size:11px;font-weight:800;white-space:nowrap;cursor:pointer}
-@media(max-width:760px){.category-discovery{padding:15px;border-radius:17px;margin-bottom:22px}.category-discovery-heading h2{font-size:18px}.category-cards{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.category-card{padding:9px;gap:9px}.category-card-art{flex-basis:52px;width:52px;height:52px;border-radius:12px}.category-card-art span{font-size:26px}.category-card-info strong{font-size:11px}.category-card-info small{font-size:10px}.category-card-arrow{font-size:16px}.show-all-categories{padding:9px 10px;font-size:10px}}
+@media(max-width:760px){.category-discovery{padding:15px;border-radius:17px;margin-bottom:22px}.category-discovery-heading h2{font-size:18px}.category-cards{grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}.category-card{display:flex;flex-direction:column;justify-content:flex-start;align-items:stretch;gap:7px;padding:7px;border-radius:13px;min-height:0;text-align:center;aspect-ratio:1/1}.category-card-art{flex:0 0 auto;width:100%;height:auto;aspect-ratio:1/1;border-radius:10px}.category-card-art span{font-size:26px}.category-card-info{align-items:center;gap:3px;flex:1;justify-content:center}.category-card-info strong{font-size:10px;line-height:1.35;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}.category-card-info small{font-size:9px}.category-card-arrow{display:none}.show-all-categories{display:none!important}}
 @media(max-width:420px){.category-discovery-heading{align-items:flex-start}.category-discovery-heading p{font-size:10px}.category-cards{gap:7px}.category-card{gap:7px;padding:8px}.category-card-art{flex-basis:44px;width:44px;height:44px}.category-card-art span{font-size:23px}.category-card-info strong{font-size:10px}.category-card-arrow{display:none}.seasonal-category{gap:8px;padding:10px}.seasonal-category span{font-size:9px}.seasonal-category button{padding:9px;font-size:10px}}
 
 /* SEVEN MARKET — readable typography and contrast */
@@ -1319,8 +1319,8 @@ function renderCategoryCards() {
 
   const featured = featuredCategoryIds.filter(category => availableCategories.includes(category));
   const remaining = availableCategories.filter(category => !featured.includes(category));
-  // اعرض الأقسام البارزة، ثم أول ثلاثة أقسام إضافية حتى لا تختفي الأقسام العربية المضافة من لوحة الإدارة.
-  const visible = showAllCategories ? [...featured, ...remaining] : [...featured, ...remaining.slice(0, 3)];
+  // عرض جميع الأقسام المتاحة مباشرة دون إخفاء أي قسم خلف زر إضافي.
+  const visible = [...featured, ...remaining];
 
   grid.innerHTML = visible.map(category => {
     const count = categoryProductCount(category);
@@ -1340,13 +1340,7 @@ function renderCategoryCards() {
   }).join("");
 
   const showAllButton = document.getElementById("showAllCategories");
-  if (showAllButton) {
-    showAllButton.hidden = remaining.length <= 3;
-    showAllButton.setAttribute("aria-expanded", String(showAllCategories));
-    showAllButton.innerHTML = showAllCategories
-      ? 'عرض أقل <span>↑</span>'
-      : 'عرض جميع الأقسام <span>←</span>';
-  }
+  if (showAllButton) showAllButton.hidden = true;
 
   const seasonal = document.getElementById("seasonalCategory");
   if (seasonal) seasonal.hidden = categoryProductCount("birthday") === 0;
