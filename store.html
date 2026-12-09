@@ -157,7 +157,7 @@ loginForm.addEventListener("submit", async event => {
     loginMessage.textContent = "أدخل رمز جهاز المحل المعتمد أولاً.";
     return;
   }
-  if (!/^[a-z0-9._-]{1,40}$/.test(username) || !/^\\d{4,8}$/.test(pin)) {
+  if (!/^[a-z0-9._-]{1,40}$/.test(username) || !/^\d{4,8}$/.test(pin)) {
     loginMessage.textContent = "تحقق من اسم المستخدم والرمز السري.";
     return;
   }
