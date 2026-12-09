@@ -1023,8 +1023,11 @@ button,input,select,textarea{font:inherit}
   <div class="layout" id="shop">
     <section id="productArea">
       <div class="section-heading">
-        <h2 id="productsTitle">تسوق حسب الأقسام</h2>
-        <span id="productsCount">تصفح منتجاتنا بسهولة</span>
+        <div>
+          <h2 id="productsTitle">اختر قسماً لعرض منتجاته</h2>
+          <span id="productsCount">تصفح الأقسام ثم اختر ما تحتاجه</span>
+        </div>
+        <button type="button" class="show-all-categories" id="backToCategories" onclick="backToCategories()" hidden>← رجوع إلى الأقسام</button>
       </div>
       <section class="products" id="products"></section>
       <button type="button" class="load-more-button" id="loadMoreProducts" onclick="loadMoreProducts()" hidden>عرض المزيد من المنتجات</button>
@@ -1461,44 +1464,20 @@ function filterCategory(category, element) {
 function renderProducts() {
   const search = document.getElementById("searchInput").value.trim();
   const container = document.getElementById("products");
+  const productArea = document.getElementById("productArea");
+  const backButton = document.getElementById("backToCategories");
+  const browsing = selectedCategory !== "all" || Boolean(search);
+  if (productArea) productArea.hidden = !browsing;
+  if (backButton) backButton.hidden = !browsing;
   renderDisplayAreas(search);
   const title = document.getElementById("productsTitle");
-  if (title) {
-    title.textContent = selectedCategory === "all"
-      ? (search ? "نتائج البحث" : "جميع المنتجات")
-      : (categoryNames[selectedCategory] || "المنتجات");
-  }
+  if (title) title.textContent = search ? "نتائج البحث" : (categoryNames[selectedCategory] || selectedCategory || "المنتجات");
   const count = document.getElementById("productsCount");
-  if (count) count.textContent = products.length + " من " + totalProducts + " منتج";
-  if (!products.length) {
-    container.innerHTML = '<div class="empty">لا توجد منتجات مطابقة حالياً ❤️</div>';
-    return;
-  }
-  if (selectedCategory === "all" && !search) {
-    const orderedCategories = [...new Set([
-      ...Object.keys(categoryCounts),
-      ...products.map(product => product.category).filter(Boolean)
-    ])].filter(category => category !== "all")
-      .sort((a,b) => String(a).localeCompare(String(b),"ar"));
-    const groups = orderedCategories
-      .map(category => ({category,items:products.filter(product => product.category === category)}))
-      .filter(group => group.items.length);
-    container.innerHTML = groups.map(group => {
-      const label = categoryNames[group.category] || "منتجات أخرى";
-      return `
-        <section class="category-group">
-          <div class="category-group-heading">
-            <div><h3>${escapeHTML(label)}</h3><span>اختيارات SEVEN MARKET</span></div>
-            <span class="group-count">${group.items.length} من ${categoryProductCount(group.category)} منتج</span>
-          </div>
-          <div class="group-products">${group.items.map(productCard).join("")}</div>
-        </section>`;
-    }).join("");
-    return;
-  }
+  if (count) count.textContent = browsing ? products.length + " من " + totalProducts + " منتج" : "اختر قسماً لعرض منتجاته";
+  if (!browsing) { container.replaceChildren(); return; }
+  if (!products.length) { container.innerHTML = '<div class="empty">لا توجد منتجات مطابقة حالياً ❤️</div>'; return; }
   container.innerHTML = '<div class="group-products search-products">' + products.map(productCard).join("") + '</div>';
 }
-
 function openProductDetails(id) {
   const product = [...products, ...recentProducts, ...offerProducts]
     .find(item => Number(item.id) === Number(id));
