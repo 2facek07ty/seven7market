@@ -836,7 +836,7 @@ function selectCurrentProductPage() {
   const first = (inventoryPage - 1) * INVENTORY_PAGE_SIZE;
   const pageProducts = inventoryFilteredProducts.slice(first, first + INVENTORY_PAGE_SIZE);
   for (const product of pageProducts) {
-    const id = Number(product.id || product.product_id);
+    const id = Number(product.product_id || product.id);
     if (!Number.isInteger(id) || id <= 0 || selectedProductIds.has(id)) continue;
     if (selectedProductIds.size >= 100) break;
     selectedProductIds.add(id);
@@ -1294,10 +1294,10 @@ function renderProducts(products = inventoryFilteredProducts) {
     const selectProduct = document.createElement("input");
     selectProduct.type = "checkbox";
     selectProduct.className = "bulk-product-check";
-    selectProduct.checked = selectedProductIds.has(Number(product.id || product.product_id));
+    selectProduct.checked = selectedProductIds.has(Number(product.product_id || product.id));
     selectProduct.setAttribute("aria-label", "تحديد " + (product.name || "المنتج"));
     selectProduct.addEventListener("change", () =>
-      toggleBulkProduct(product.id || product.product_id, selectProduct.checked)
+      toggleBulkProduct(product.product_id || product.id, selectProduct.checked)
     );
     identity.appendChild(selectProduct);
     if (product.image) {
