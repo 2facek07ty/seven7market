@@ -228,6 +228,53 @@ async function hashPosPin(pin, saltHex) {
   return { salt: saltValue, hash };
 }
 
+const POS_SESSION_COOKIE = "seven_pos_session";
+
+function clearPosSessionCookie() {
+  return `${POS_SESSION_COOKIE}=; HttpOnly; Secure; SameSite=Strict; Path=/api/pos; Max-Age=0`;
+}
+
+async function sha256Hex(value) {
+  const bytes = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
+  return Array.from(new Uint8Array(bytes), byte => byte.toString(16).padStart(2, "0")).join("");
+}
+
+async function verifyPosSession(request, db) {
+  const cookie = request.headers.get("Cookie") || "";
+  const match = cookie.match(/(?:^|;\\s*)seven_pos_session=([^;]+)/);
+  if (!match) return null;
+
+  try {
+    const token = decodeURIComponent(match[1]);
+    if (!token || token.length > 200) return null;
+    const tokenHash = await sha256Hex(token);
+    return await db.prepare(`
+      SELECT
+        s.id AS session_id,
+        e.id AS employee_id,
+        e.branch_id,
+        e.username,
+        e.display_name,
+        e.role,
+        t.id AS terminal_id,
+        t.terminal_code,
+        t.terminal_name
+      FROM pos_employee_sessions s
+      JOIN pos_employees e ON e.id = s.employee_id
+      JOIN pos_terminals t ON t.id = s.terminal_id
+      WHERE s.token_hash = ?
+        AND s.revoked_at IS NULL
+        AND julianday(s.expires_at) > julianday('now')
+        AND e.is_active = 1
+        AND t.is_active = 1
+        AND e.branch_id = t.branch_id
+      LIMIT 1
+    `).bind(tokenHash).first();
+  } catch {
+    return null;
+  }
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
