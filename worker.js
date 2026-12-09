@@ -288,6 +288,50 @@ export default {
         }
       }
 
+      // نقل مجموعة منتجات إلى قسم رئيسي وفرعي — خاص بالمدير
+      if (path === "/api/products/bulk-category" && method === "POST") {
+        if (!(await verifySession(request, env.ADMIN_PASSWORD))) {
+          return json({ error: "يجب تسجيل الدخول أولاً" }, 401);
+        }
+        try {
+          const data = await request.json();
+          const ids = Array.isArray(data.product_ids)
+            ? [...new Set(data.product_ids.map(Number))]
+            : [];
+          const category = typeof data.category === "string" ? data.category.trim() : "";
+          const subcategory = typeof data.subcategory === "string" ? data.subcategory.trim() : "";
+          if (!ids.length || ids.length > 100 ||
+              !ids.every(id => Number.isInteger(id) && id > 0) ||
+              !category || category.length > 60 || subcategory.length > 60) {
+            return json({ error: "تحقق من المنتجات والأقسام المحددة (حتى 100 منتج)" }, 400);
+          }
+          const main = await env.DB.prepare(
+            "SELECT id FROM product_categories WHERE name = ? AND parent_name = ''"
+          ).bind(category).first();
+          if (!main) return json({ error: "القسم الرئيسي المحدد غير موجود" }, 400);
+          if (subcategory) {
+            const sub = await env.DB.prepare(
+              "SELECT id FROM product_categories WHERE name = ? AND parent_name = ?"
+            ).bind(subcategory, category).first();
+            if (!sub) return json({ error: "القسم الفرعي لا يتبع القسم الرئيسي المحدد" }, 400);
+          }
+          const placeholders = ids.map(() => "?").join(",");
+          const count = await env.DB.prepare(
+            "SELECT COUNT(*) AS total FROM products WHERE id IN (" + placeholders + ")"
+          ).bind(...ids).first();
+          if (Number(count?.total || 0) !== ids.length) {
+            return json({ error: "بعض المنتجات المحددة لم تعد موجودة. حدّث القائمة وحاول مجدداً." }, 409);
+          }
+          const updated = await env.DB.prepare(
+            "UPDATE products SET category = ?, subcategory = ? WHERE id IN (" + placeholders +
+            ") OR parent_product_id IN (SELECT id FROM products WHERE id IN (" + placeholders + ") AND parent_product_id IS NULL)"
+          ).bind(category, subcategory, ...ids, ...ids).run();
+          return json({ success: true, updated: Number(updated.meta?.changes || ids.length) });
+        } catch (error) {
+          return json({ error: "تعذر تحديث تصنيف المنتجات" }, 500);
+        }
+      }
+
       // إدارة الأقسام الرئيسية والفرعية — خاصة بالمدير
       if (path === "/api/categories" || /^\/api\/categories\/\d+$/.test(path)) {
         if (!(await verifySession(request, env.ADMIN_PASSWORD))) {
