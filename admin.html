@@ -1018,6 +1018,164 @@ async function api(url, options = {}) {
   return data;
 }
 
+
+let cachedAds = [];
+let adPreviewObjectUrl = null;
+
+document.getElementById("adImageFile")?.addEventListener("change", event => {
+  const file = event.target.files && event.target.files[0];
+  const preview = document.getElementById("adImagePreview");
+  if (adPreviewObjectUrl) URL.revokeObjectURL(adPreviewObjectUrl);
+  adPreviewObjectUrl = null;
+  if (!file) return;
+  if (!["image/jpeg","image/png","image/webp"].includes(file.type) || file.size > 5 * 1024 * 1024) {
+    alert("اختر صورة JPG أو PNG أو WebP لا يتجاوز حجمها 5 ميغابايت.");
+    event.target.value = "";
+    return;
+  }
+  adPreviewObjectUrl = URL.createObjectURL(file);
+  preview.src = adPreviewObjectUrl;
+  preview.style.display = "block";
+});
+
+function resetAdForm() {
+  document.getElementById("adId").value = "";
+  document.getElementById("adTitle").value = "";
+  document.getElementById("adDescription").value = "";
+  document.getElementById("adImageFile").value = "";
+  document.getElementById("adImageUrl").value = "";
+  document.getElementById("adLinkUrl").value = "#shop";
+  document.getElementById("adDuration").value = "5";
+  document.getElementById("adActive").checked = true;
+  document.getElementById("adImagePreview").style.display = "none";
+  document.getElementById("adFormHeading").textContent = "إضافة إعلان جديد";
+  document.getElementById("saveAdButton").textContent = "حفظ الإعلان";
+  document.getElementById("adsMessage").textContent = "";
+}
+
+async function loadAds() {
+  const list = document.getElementById("adsList");
+  if (!list) return;
+  list.textContent = "جار تحميل الإعلانات...";
+  try {
+    cachedAds = await api("/api/ads");
+    if (!cachedAds.length) {
+      list.textContent = "لا توجد إعلانات بعد. أضف أول إعلان من النموذج أعلاه.";
+      return;
+    }
+    list.innerHTML = cachedAds.map(ad =>
+      '<div style="display:flex;gap:12px;align-items:center;padding:12px 0;border-bottom:1px solid #eee;flex-wrap:wrap">' +
+      '<img src="' + escapeHTML(ad.image_url) + '" alt="" style="width:92px;height:66px;object-fit:cover;border-radius:9px;background:#f5f5f5">' +
+      '<div style="flex:1;min-width:150px"><strong>' + escapeHTML(ad.title) + '</strong>' +
+      '<div class="status">' + escapeHTML(ad.description || "بدون وصف") + ' · ' + Number(ad.duration_seconds) + ' ثوانٍ</div>' +
+      '<div class="status">' + (Number(ad.is_active) ? "🟢 منشور" : "⚪ متوقف") + ' · الترتيب ' + Number(ad.sort_order) + '</div></div>' +
+      '<div style="display:flex;gap:6px;flex-wrap:wrap">' +
+      '<button type="button" class="secondary small" onclick="editAd(' + Number(ad.id) + ')">تعديل</button>' +
+      '<button type="button" class="secondary small" onclick="toggleAd(' + Number(ad.id) + ')">' + (Number(ad.is_active) ? "إيقاف" : "نشر") + '</button>' +
+      '<button type="button" class="secondary small" onclick="moveAd(' + Number(ad.id) + ',-1)">↑</button>' +
+      '<button type="button" class="secondary small" onclick="moveAd(' + Number(ad.id) + ',1)">↓</button>' +
+      '<button type="button" class="secondary small" onclick="deleteAd(' + Number(ad.id) + ')">حذف</button></div></div>'
+    ).join("");
+  } catch (error) {
+    list.textContent = error.message || "تعذر تحميل الإعلانات.";
+  }
+}
+
+function editAd(id) {
+  const ad = cachedAds.find(item => Number(item.id) === Number(id));
+  if (!ad) return;
+  document.getElementById("adId").value = ad.id;
+  document.getElementById("adTitle").value = ad.title || "";
+  document.getElementById("adDescription").value = ad.description || "";
+  document.getElementById("adImageUrl").value = ad.image_url || "";
+  document.getElementById("adLinkUrl").value = ad.link_url || "#shop";
+  document.getElementById("adDuration").value = String(ad.duration_seconds || 5);
+  document.getElementById("adActive").checked = Number(ad.is_active) === 1;
+  document.getElementById("adImageFile").value = "";
+  const preview = document.getElementById("adImagePreview");
+  preview.src = ad.image_url || "";
+  preview.style.display = ad.image_url ? "block" : "none";
+  document.getElementById("adFormHeading").textContent = "تعديل الإعلان";
+  document.getElementById("saveAdButton").textContent = "حفظ التعديلات";
+  document.getElementById("adsMessage").textContent = "";
+  document.getElementById("adTitle").scrollIntoView({behavior:"smooth",block:"center"});
+}
+
+async function saveAd() {
+  const button = document.getElementById("saveAdButton");
+  const message = document.getElementById("adsMessage");
+  const id = document.getElementById("adId").value;
+  const title = document.getElementById("adTitle").value.trim();
+  const description = document.getElementById("adDescription").value.trim();
+  let image_url = document.getElementById("adImageUrl").value.trim();
+  const link_url = document.getElementById("adLinkUrl").value.trim() || "#shop";
+  const duration_seconds = Number(document.getElementById("adDuration").value);
+  const is_active = document.getElementById("adActive").checked;
+  const file = document.getElementById("adImageFile").files && document.getElementById("adImageFile").files[0];
+  if (!title) { message.textContent = "أدخل عنوان الإعلان."; return; }
+  if (file && (!["image/jpeg","image/png","image/webp"].includes(file.type) || file.size > 5 * 1024 * 1024)) {
+    message.textContent = "الصورة يجب أن تكون JPG أو PNG أو WebP وأقل من 5 ميغابايت."; return;
+  }
+  if (!file && !image_url) { message.textContent = "أضف صورة الإعلان أولاً."; return; }
+  button.disabled = true;
+  message.textContent = "جار حفظ الإعلان...";
+  try {
+    if (file) image_url = await uploadImage(file);
+    const payload = {title,description,image_url,link_url,duration_seconds,is_active};
+    await api(id ? "/api/ads/" + encodeURIComponent(id) : "/api/ads", {
+      method:id ? "PUT" : "POST", body:JSON.stringify(payload)
+    });
+    resetAdForm();
+    await loadAds();
+    document.getElementById("adsMessage").textContent = "تم حفظ الإعلان بنجاح.";
+  } catch (error) {
+    message.textContent = error.message || "تعذر حفظ الإعلان.";
+  } finally { button.disabled = false; }
+}
+
+async function toggleAd(id) {
+  const ad = cachedAds.find(item => Number(item.id) === Number(id));
+  if (!ad) return;
+  try {
+    await api("/api/ads/" + id, {method:"PUT",body:JSON.stringify({
+      title:ad.title,description:ad.description,image_url:ad.image_url,link_url:ad.link_url,
+      duration_seconds:Number(ad.duration_seconds),is_active:!Number(ad.is_active),
+      sort_order:Number(ad.sort_order)
+    })});
+    await loadAds();
+  } catch (error) { alert(error.message || "تعذر تحديث الإعلان."); }
+}
+
+async function moveAd(id, direction) {
+  const index = cachedAds.findIndex(item => Number(item.id) === Number(id));
+  const target = index + direction;
+  if (index < 0 || target < 0 || target >= cachedAds.length) return;
+  const first = cachedAds[index], second = cachedAds[target];
+  try {
+    await api("/api/ads/" + first.id, {method:"PUT",body:JSON.stringify({
+      title:first.title,description:first.description,image_url:first.image_url,link_url:first.link_url,
+      duration_seconds:Number(first.duration_seconds),is_active:Number(first.is_active)===1,
+      sort_order:Number(second.sort_order)
+    })});
+    await api("/api/ads/" + second.id, {method:"PUT",body:JSON.stringify({
+      title:second.title,description:second.description,image_url:second.image_url,link_url:second.link_url,
+      duration_seconds:Number(second.duration_seconds),is_active:Number(second.is_active)===1,
+      sort_order:Number(first.sort_order)
+    })});
+    await loadAds();
+  } catch (error) { alert(error.message || "تعذر تغيير ترتيب الإعلانات."); }
+}
+
+async function deleteAd(id) {
+  if (!confirm("هل تريد حذف هذا الإعلان نهائياً؟")) return;
+  try {
+    await api("/api/ads/" + id,{method:"DELETE"});
+    await loadAds();
+    if (Number(document.getElementById("adId").value) === Number(id)) resetAdForm();
+  } catch (error) { alert(error.message || "تعذر حذف الإعلان."); }
+}
+
+
 async function login() {
   const password = document.getElementById("password").value;
   const message = document.getElementById("loginMessage");
