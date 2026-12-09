@@ -424,7 +424,7 @@ export default {
             "SELECT id, name, is_active FROM branches ORDER BY id"
           ).all();
           const requiredTables = [
-            "pos_employees", "pos_terminals", "pos_employee_sessions",
+            "pos_employees", "pos_terminals", "pos_employee_sessions", "pos_login_attempts",
             "pos_shifts", "pos_sales", "pos_sale_items",
             "pos_stock_movements", "pos_returns", "pos_return_items",
             "pos_audit_logs"
