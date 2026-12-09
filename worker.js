@@ -513,6 +513,7 @@ export default {
 
       // إدارة موظفي وأجهزة الكاشير — للمدير العام فقط
       if (path === "/api/pos/employees" || /^\/api\/pos\/employees\/\d+$/.test(path)) {
+        if (["POST","PATCH","DELETE"].includes(method) && request.headers.get("Origin") !== url.origin) return json({ error: "طلب غير مسموح" }, 403);
         if (!(await verifySession(request, env.ADMIN_PASSWORD))) {
           return json({ error: "يجب تسجيل الدخول بحساب المدير" }, 401);
         }
@@ -568,6 +569,7 @@ export default {
       }
 
       if (path === "/api/pos/terminals" || /^\/api\/pos\/terminals\/\d+$/.test(path)) {
+        if (["POST","PATCH","DELETE"].includes(method) && request.headers.get("Origin") !== url.origin) return json({ error: "طلب غير مسموح" }, 403);
         if (!(await verifySession(request, env.ADMIN_PASSWORD))) {
           return json({ error: "يجب تسجيل الدخول بحساب المدير" }, 401);
         }
