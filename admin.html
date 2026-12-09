@@ -967,6 +967,64 @@ function openProductEditor(product, card) {
   panel.appendChild(areaPicker);
   setDisplayAreas(areaPicker, getStoredDisplayAreas(product));
   makeField("السعر بالدرهم", "price", Number(product.price || 0), "number");
+
+  const offerPanel = document.createElement("div");
+  offerPanel.className = "offer-panel";
+  const offerTitle = document.createElement("h3");
+  offerTitle.textContent = "العروض والشارات";
+  offerPanel.appendChild(offerTitle);
+
+  const offerToggleLabel = document.createElement("label");
+  offerToggleLabel.className = "check-row";
+  const offerToggle = document.createElement("input");
+  offerToggle.type = "checkbox";
+  offerToggle.dataset.edit = "is_offer";
+  offerToggle.checked = Number(product.is_offer) === 1 || product.is_offer === true;
+  const offerToggleText = document.createElement("span");
+  offerToggleText.textContent = "تفعيل عرض خاص لهذا المنتج";
+  offerToggleLabel.append(offerToggle, offerToggleText);
+  offerPanel.appendChild(offerToggleLabel);
+
+  const offerFields = document.createElement("div");
+  offerFields.dataset.edit = "offerFields";
+  const offerPriceLabel = document.createElement("label");
+  offerPriceLabel.textContent = "ثمن العرض بالدرهم";
+  const offerPriceInput = document.createElement("input");
+  offerPriceInput.type = "number";
+  offerPriceInput.min = "0.01";
+  offerPriceInput.step = "0.01";
+  offerPriceInput.dataset.edit = "offer_price";
+  offerPriceInput.value = product.offer_price ?? "";
+  offerPriceLabel.appendChild(offerPriceInput);
+
+  const offerEndLabel = document.createElement("label");
+  offerEndLabel.textContent = "ينتهي العرض في";
+  const offerEndInput = document.createElement("input");
+  offerEndInput.type = "datetime-local";
+  offerEndInput.dataset.edit = "offer_ends_at";
+  offerEndInput.value = dateToLocalInput(product.offer_ends_at);
+  offerEndLabel.appendChild(offerEndInput);
+  offerFields.append(offerPriceLabel, offerEndLabel);
+  offerPanel.appendChild(offerFields);
+
+  const newLabel = document.createElement("label");
+  newLabel.className = "check-row";
+  const newToggle = document.createElement("input");
+  newToggle.type = "checkbox";
+  newToggle.dataset.edit = "is_new_featured";
+  newToggle.checked = Number(product.is_new_featured) === 1 || product.is_new_featured === true;
+  const newText = document.createElement("span");
+  newText.textContent = "إظهار شارة «وصل حديثاً»";
+  newLabel.append(newToggle, newText);
+  offerPanel.appendChild(newLabel);
+
+  const updateOfferFields = () => {
+    offerFields.classList.toggle("hidden", !offerToggle.checked);
+  };
+  offerToggle.addEventListener("change", updateOfferFields);
+  updateOfferFields();
+  panel.appendChild(offerPanel);
+
   makeField("الوصف", "description", product.description || "");
   makeField("رابط الصورة (اختياري)", "image", product.image || "");
   const file = makeField("أو اختر صورة جديدة من الهاتف", "imageFile", "", "file");
@@ -1006,6 +1064,37 @@ async function saveProductEdits(product, panel, button) {
   button.disabled = true;
   try {
     if (file) image = await uploadImage(file);
+    const isOffer = read("is_offer").checked;
+    const offerPrice = Number(read("offer_price").value);
+    const offerEndsAt = localInputToISO(read("offer_ends_at").value);
+
+    if (isOffer && (
+      !Number.isFinite(offerPrice) ||
+      offerPrice <= 0 ||
+      offerPrice >= price ||
+      !offerEndsAt ||
+      new Date(offerEndsAt).getTime() <= Date.now()
+    )) {
+      alert("تحقق من ثمن العرض: يجب أن يكون أقل من الثمن الأصلي، وحدد تاريخ انتهاء في المستقبل.");
+      button.disabled = false;
+      return;
+    }
+
+    await api("/api/branch-products/" + encodeURIComponent(product.id), {
+      method: "PUT",
+      body: JSON.stringify({
+        price,
+        stock_quantity: Number(product.stock_quantity ?? product.stock ?? 0),
+        is_available: product.is_available === undefined
+          ? true
+          : Boolean(product.is_available),
+        is_offer: isOffer ? 1 : 0,
+        offer_price: isOffer ? offerPrice : null,
+        offer_ends_at: isOffer ? offerEndsAt : null,
+        is_new_featured: read("is_new_featured").checked ? 1 : 0
+      })
+    });
+
     const payload = {
       name, category, price, description, image,
       display_areas: selectedDisplayAreas(panel.querySelector(".display-area-picker")),
@@ -1016,7 +1105,7 @@ async function saveProductEdits(product, panel, button) {
       method: "PUT",
       body: JSON.stringify(payload)
     });
-    alert("تم حفظ معلومات المنتج بنجاح.");
+    alert("تم حفظ معلومات المنتج والعروض والشارات بنجاح.");
     await loadProducts();
   } catch (error) {
     alert("تعذر تعديل المنتج: " + error.message);
