@@ -254,6 +254,54 @@ button.secondary{background:#343a40}
 .home-shortcut-grid button small{font-size:12px;font-weight:normal;color:#777;line-height:1.5}
 @media(max-width:700px){.home-shortcut-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.home-shortcut-grid button{min-height:112px;padding:12px}}
 
+
+/* إدارة المنتجات: جدول مرن مع بحث وفلاتر وتقسيم الصفحات */
+.inventory-summary-bar{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px;margin:14px 0}
+.inventory-summary-bar>div{background:#f7f8fa;border:1px solid #e8eaed;border-radius:11px;padding:11px;text-align:center}
+.inventory-summary-bar strong{display:block;font-size:21px;color:#D71920}
+.inventory-summary-bar span{font-size:12px;color:#666}
+.inventory-toolbar{background:#fafafa;border:1px solid #e8eaed;border-radius:13px;padding:12px;margin:12px 0}
+.inventory-toolbar>#productSearch{margin:0 0 9px;background:#fff}
+.inventory-filter-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.inventory-filter-grid select{margin:0;font-size:13px;padding:10px}
+.inventory-table-head{display:grid;grid-template-columns:minmax(220px,2fr) minmax(130px,1fr) minmax(90px,.7fr) minmax(110px,.8fr) minmax(140px,1fr);gap:10px;padding:10px 13px;color:#777;font-size:12px;font-weight:bold}
+.inventory-row{display:grid;grid-template-columns:minmax(220px,2fr) minmax(130px,1fr) minmax(90px,.7fr) minmax(110px,.8fr) minmax(140px,1fr);gap:10px;align-items:center;padding:11px 13px;margin:0 0 8px;background:#fff;border:1px solid #e8eaed;border-radius:12px}
+.inventory-identity{display:flex;align-items:center;gap:10px;min-width:0}
+.inventory-identity img,.inventory-image-placeholder{width:48px;height:48px;flex:0 0 48px;object-fit:contain;border-radius:9px;background:#f6f7f8;border:1px solid #eee}
+.inventory-image-placeholder{display:grid;place-items:center;font-size:22px}
+.inventory-identity>div,.inventory-category{display:flex;flex-direction:column;gap:4px;min-width:0}
+.inventory-identity strong,.inventory-category strong{font-size:13px;line-height:1.5;overflow-wrap:anywhere}
+.inventory-identity small,.inventory-category small,.inventory-availability small{font-size:11px;color:#777;line-height:1.5}
+.inventory-price{font-size:13px;white-space:nowrap;color:#252525}
+.inventory-availability{display:flex;flex-direction:column;align-items:flex-start;gap:5px}
+.inventory-status{display:inline-block;padding:5px 8px;border-radius:20px;background:#e4f7eb;color:#137333;font-size:11px;font-weight:bold;white-space:nowrap}
+.inventory-status.is-low{background:#fff3cd;color:#805b00}.inventory-status.is-out{background:#ffe3e6;color:#b00020}.inventory-status.is-stopped{background:#eee;color:#555}
+.inventory-actions{display:flex;gap:6px}
+.inventory-actions button{width:auto;flex:1;min-height:38px;margin:0;padding:8px 10px;font-size:12px}
+.inventory-actions .inventory-delete{background:#fff0f0;color:#a51b28;border:1px solid #f2d5d8}
+.inventory-stock-editor{grid-column:1/-1;display:flex;justify-content:flex-end;gap:7px;border-top:1px solid #f0f0f0;padding-top:8px}
+.inventory-stock-editor input{width:100px;margin:0;padding:8px;font-size:13px}
+.inventory-stock-editor button{width:auto;margin:0;min-height:38px;padding:8px 12px;font-size:12px}
+.inventory-pagination{display:flex;justify-content:center;align-items:center;gap:10px;flex-wrap:wrap;padding:12px 0}
+.inventory-pagination span{font-size:12px;color:#666}
+.inventory-pagination button{width:auto;min-width:85px;margin:0;padding:9px 13px;font-size:13px}
+.inventory-empty{padding:25px 15px;text-align:center;background:#fafafa;border:1px dashed #ddd;border-radius:12px;color:#777}
+@media(max-width:760px){
+ .inventory-filter-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .inventory-table-head{display:none}
+ .inventory-row{grid-template-columns:minmax(0,1fr) auto;gap:9px;padding:11px}
+ .inventory-identity{grid-column:1/-1}
+ .inventory-category{grid-column:1/-1;display:block;font-size:12px}
+ .inventory-category strong{margin-left:7px}
+ .inventory-price{grid-column:1;grid-row:3}
+ .inventory-availability{grid-column:2;grid-row:3;align-items:flex-end}
+ .inventory-actions{grid-column:1/-1}
+ .inventory-actions button{min-height:42px;font-size:13px}
+ .inventory-stock-editor{justify-content:stretch}
+ .inventory-stock-editor input{flex:1;width:auto}
+}
+@media(max-width:420px){.inventory-summary-bar{gap:5px}.inventory-summary-bar>div{padding:9px 4px}.inventory-summary-bar strong{font-size:18px}.inventory-filter-grid{gap:6px}.inventory-filter-grid select{font-size:12px;padding:9px 6px}}
+
 </style>
 </head>
 
@@ -470,14 +518,40 @@ button.secondary{background:#343a40}
 <button type="button" class="secondary" onclick="deleteDemoProducts()">حذف المنتجات التجريبية</button>
 </div>
 <div class="status">المنتجات التجريبية لا تقبل الطلبات، ويمكن حذفها من هنا بعد انتهاء المعاينة.</div>
-<input id="productSearch" placeholder="ابحث عن منتج أو ماركة أو حجم..." oninput="filterProducts()">
-<select id="productStockFilter" aria-label="تصفية المنتجات حسب المخزون" onchange="filterProducts()">
-<option value="all">كل المنتجات</option>
-<option value="low">المخزون المنخفض</option>
-<option value="out">نفد المخزون</option>
-<option value="stopped">المتوقف للبيع</option>
-</select>
-<div id="products">جار تحميل المنتجات...</div>
+<div class="inventory-summary-bar">
+  <div><strong id="inventoryResultCount">0</strong><span>منتج / نوع ظاهر</span></div>
+  <div><strong id="inventoryTotalCount">0</strong><span>إجمالي السجلات</span></div>
+  <div><strong id="inventoryCategoryCount">0</strong><span>أقسام مستخدمة</span></div>
+</div>
+<div class="inventory-toolbar">
+  <input id="productSearch" placeholder="ابحث بالاسم أو الماركة أو النوع أو الحجم..." oninput="filterProducts()">
+  <div class="inventory-filter-grid">
+    <select id="productCategoryFilter" aria-label="القسم الرئيسي" onchange="refreshSubcategoryFilter();filterProducts()">
+      <option value="all">جميع الأقسام الرئيسية</option>
+    </select>
+    <select id="productSubcategoryFilter" aria-label="القسم الفرعي" onchange="filterProducts()">
+      <option value="all">جميع الأقسام الفرعية</option>
+    </select>
+    <select id="productStockFilter" aria-label="حالة التوفر" onchange="filterProducts()">
+      <option value="all">كل حالات التوفر</option>
+      <option value="low">المخزون المنخفض</option>
+      <option value="out">نفد المخزون</option>
+      <option value="stopped">المتوقف للبيع</option>
+    </select>
+    <select id="productSort" aria-label="ترتيب المنتجات" onchange="filterProducts()">
+      <option value="newest">الأحدث إضافة</option>
+      <option value="name">الاسم: أ إلى ي</option>
+      <option value="price-low">السعر: من الأقل</option>
+      <option value="price-high">السعر: من الأعلى</option>
+      <option value="stock-low">الكمية: من الأقل</option>
+    </select>
+  </div>
+  <div class="inventory-table-head" aria-hidden="true">
+    <span>المنتج</span><span>القسم / النوع</span><span>السعر</span><span>التوفر</span><span>الإجراءات</span>
+  </div>
+</div>
+<div id="products" aria-live="polite">جار تحميل المنتجات...</div>
+<div id="inventoryPagination" class="inventory-pagination"></div>
 </div>
 
 <button class="secondary" onclick="logout()">تسجيل الخروج</button>
@@ -492,6 +566,9 @@ const CLOUDINARY_UPLOAD_PRESET = "sevenmarket";
 let branches = [];
 let previewUrl = null;
 let allProducts = [];
+let inventoryFilteredProducts = [];
+let inventoryPage = 1;
+const INVENTORY_PAGE_SIZE = 30;
 let productSaveInProgress = false;
 let ordersPollTimer = null;
 let knownOrderIds = new Set();
@@ -862,41 +939,237 @@ async function loadProducts() {
   }
 }
 
-function filterProducts() {
-  const searchInput = document.getElementById("productSearch");
-  const search = searchInput
-    ? searchInput.value.trim().toLowerCase()
-    : "";
+function refreshInventoryFilters() {
+  const categorySelect = document.getElementById("productCategoryFilter");
+  if (!categorySelect) return;
+  const selectedCategory = categorySelect.value || "all";
+  const categories = [...new Set(allProducts.map(p => String(p.category || "").trim()).filter(Boolean))]
+    .sort((a,b) => a.localeCompare(b, "ar"));
+  categorySelect.replaceChildren();
+  const allOption = document.createElement("option");
+  allOption.value = "all";
+  allOption.textContent = "جميع الأقسام الرئيسية";
+  categorySelect.appendChild(allOption);
+  categories.forEach(category => {
+    const option = document.createElement("option");
+    option.value = category;
+    option.textContent = category;
+    categorySelect.appendChild(option);
+  });
+  categorySelect.value = categories.includes(selectedCategory) ? selectedCategory : "all";
+  refreshSubcategoryFilter();
+}
+
+function refreshSubcategoryFilter() {
+  const select = document.getElementById("productSubcategoryFilter");
+  if (!select) return;
+  const selected = select.value || "all";
+  const category = document.getElementById("productCategoryFilter")?.value || "all";
+  const subcategories = [...new Set(allProducts
+    .filter(p => category === "all" || String(p.category || "") === category)
+    .map(p => String(p.subcategory || "").trim()).filter(Boolean))]
+    .sort((a,b) => a.localeCompare(b, "ar"));
+  select.replaceChildren();
+  const allOption = document.createElement("option");
+  allOption.value = "all";
+  allOption.textContent = "جميع الأقسام الفرعية";
+  select.appendChild(allOption);
+  subcategories.forEach(subcategory => {
+    const option = document.createElement("option");
+    option.value = subcategory;
+    option.textContent = subcategory;
+    select.appendChild(option);
+  });
+  select.value = subcategories.includes(selected) ? selected : "all";
+}
+
+function filterProducts(resetPage = true) {
+  if (resetPage) inventoryPage = 1;
+  const search = document.getElementById("productSearch")?.value.trim().toLowerCase() || "";
   const stockFilter = document.getElementById("productStockFilter")?.value || "all";
+  const categoryFilter = document.getElementById("productCategoryFilter")?.value || "all";
+  const subcategoryFilter = document.getElementById("productSubcategoryFilter")?.value || "all";
+  const sort = document.getElementById("productSort")?.value || "newest";
 
-  const filtered = allProducts.filter(product => {
-    const name = String(product.name || "").toLowerCase();
-    const category = String(product.category || "").toLowerCase();
-    const variant = String(product.variant_label || "").toLowerCase();
-    const matchesSearch =
-      name.includes(search) ||
-      category.includes(search) ||
-      variant.includes(search);
-
+  inventoryFilteredProducts = allProducts.filter(product => {
+    const searchable = [product.name, product.category, product.subcategory, product.variant_label, product.description]
+      .map(value => String(value || "").toLowerCase()).join(" ");
+    const matchesSearch = searchable.includes(search);
+    const matchesCategory = categoryFilter === "all" || String(product.category || "") === categoryFilter;
+    const matchesSubcategory = subcategoryFilter === "all" || String(product.subcategory || "") === subcategoryFilter;
     const stock = Number(product.stock_quantity ?? product.stock ?? 0);
-    const stopped =
-      product.is_available === 0 ||
-      product.is_available === false ||
-      product.available === 0 ||
-      product.available === false;
-
-    const matchesStock =
-      stockFilter === "all" ||
+    const stopped = product.is_available === 0 || product.is_available === false ||
+      product.available === 0 || product.available === false;
+    const matchesStock = stockFilter === "all" ||
       (stockFilter === "low" && stock > 0 && stock <= 5) ||
       (stockFilter === "out" && stock <= 0) ||
       (stockFilter === "stopped" && stopped);
-
-    return matchesSearch && matchesStock;
+    return matchesSearch && matchesCategory && matchesSubcategory && matchesStock;
   });
 
-  renderProducts(filtered);
+  inventoryFilteredProducts.sort((a,b) => {
+    if (sort === "name") return String(a.name || "").localeCompare(String(b.name || ""), "ar");
+    if (sort === "price-low") return Number(a.price || 0) - Number(b.price || 0);
+    if (sort === "price-high") return Number(b.price || 0) - Number(a.price || 0);
+    if (sort === "stock-low") return Number(a.stock_quantity ?? a.stock ?? 0) - Number(b.stock_quantity ?? b.stock ?? 0);
+    return Number(b.id || 0) - Number(a.id || 0);
+  });
+  const resultCount = document.getElementById("inventoryResultCount");
+  const totalCount = document.getElementById("inventoryTotalCount");
+  const categoryCount = document.getElementById("inventoryCategoryCount");
+  if (resultCount) resultCount.textContent = inventoryFilteredProducts.length;
+  if (totalCount) totalCount.textContent = allProducts.length;
+  if (categoryCount) categoryCount.textContent = new Set(allProducts.map(p => p.category).filter(Boolean)).size;
+  renderProducts(inventoryFilteredProducts);
 }
 
+function dateToLocalInput(date) {
+  if (!date) return "";
+
+  const d = new Date(date);
+  if (Number.isNaN(d.getTime())) return "";
+
+  const local = new Date(
+    d.getTime() - d.getTimezoneOffset() * 60000
+  );
+
+  return local.toISOString().slice(0, 16);
+}
+
+function localInputToISO(value) {
+  if (!value) return null;
+
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return null;
+
+  return date.toISOString();
+}
+
+function renderProducts(products = inventoryFilteredProducts) {
+  const container = document.getElementById("products");
+  const pagination = document.getElementById("inventoryPagination");
+  if (!container) return;
+  container.replaceChildren();
+  if (pagination) pagination.replaceChildren();
+
+  if (!products.length) {
+    const empty = document.createElement("div");
+    empty.className = "inventory-empty";
+    empty.textContent = "ما لقينا حتى منتج مطابق. جرّب تبدل البحث أو الفلاتر.";
+    container.appendChild(empty);
+    return;
+  }
+
+  const pageCount = Math.max(1, Math.ceil(products.length / INVENTORY_PAGE_SIZE));
+  inventoryPage = Math.min(Math.max(1, inventoryPage), pageCount);
+  const first = (inventoryPage - 1) * INVENTORY_PAGE_SIZE;
+  const pageProducts = products.slice(first, first + INVENTORY_PAGE_SIZE);
+
+  pageProducts.forEach(product => {
+    const row = document.createElement("article");
+    row.className = "inventory-row";
+
+    const identity = document.createElement("div");
+    identity.className = "inventory-identity";
+    if (product.image) {
+      const image = document.createElement("img");
+      image.src = product.image;
+      image.alt = product.name || "صورة المنتج";
+      image.loading = "lazy";
+      identity.appendChild(image);
+    } else {
+      const placeholder = document.createElement("span");
+      placeholder.className = "inventory-image-placeholder";
+      placeholder.textContent = "📦";
+      identity.appendChild(placeholder);
+    }
+    const titleWrap = document.createElement("div");
+    const name = document.createElement("strong");
+    name.textContent = product.name || "منتج بدون اسم";
+    const variant = document.createElement("small");
+    variant.textContent = [product.variant_label, product.subcategory].filter(Boolean).join(" · ") || "منتج أساسي";
+    titleWrap.append(name, variant);
+    identity.appendChild(titleWrap);
+
+    const category = document.createElement("div");
+    category.className = "inventory-category";
+    const categoryMain = document.createElement("strong");
+    categoryMain.textContent = product.category || "عام";
+    const categorySub = document.createElement("small");
+    categorySub.textContent = product.subcategory || "بدون قسم فرعي";
+    category.append(categoryMain, categorySub);
+
+    const price = document.createElement("strong");
+    price.className = "inventory-price";
+    price.textContent = Number(product.price || 0).toLocaleString("fr-MA") + " DH";
+
+    const status = document.createElement("span");
+    status.className = "inventory-status";
+    status.textContent = getProductStatus(product);
+    const stock = Number(product.stock_quantity ?? product.stock ?? 0);
+    if (product.is_available === 0 || product.is_available === false) status.classList.add("is-stopped");
+    else if (stock <= 0) status.classList.add("is-out");
+    else if (stock <= 5) status.classList.add("is-low");
+    const availability = document.createElement("div");
+    availability.className = "inventory-availability";
+    availability.append(status);
+    const stockText = document.createElement("small");
+    stockText.textContent = "الكمية: " + stock;
+    availability.appendChild(stockText);
+
+    const actions = document.createElement("div");
+    actions.className = "inventory-actions";
+    const editButton = document.createElement("button");
+    editButton.type = "button";
+    editButton.className = "secondary";
+    editButton.textContent = "تعديل";
+    editButton.addEventListener("click", () => openProductEditor(product, row));
+    const deleteButton = document.createElement("button");
+    deleteButton.type = "button";
+    deleteButton.className = "inventory-delete";
+    deleteButton.textContent = "حذف";
+    deleteButton.addEventListener("click", () => deleteProduct(product, deleteButton));
+    actions.append(editButton, deleteButton);
+
+    const stockEditor = document.createElement("div");
+    stockEditor.className = "inventory-stock-editor";
+    const stockInput = document.createElement("input");
+    stockInput.type = "number";
+    stockInput.min = "0";
+    stockInput.step = "1";
+    stockInput.value = stock;
+    stockInput.setAttribute("aria-label", "الكمية الجديدة للمخزون");
+    const stockButton = document.createElement("button");
+    stockButton.type = "button";
+    stockButton.className = "secondary";
+    stockButton.textContent = "حفظ الكمية";
+    stockButton.addEventListener("click", () => saveStock(product, stockInput, stockButton));
+    stockEditor.append(stockInput, stockButton);
+
+    row.append(identity, category, price, availability, actions, stockEditor);
+    container.appendChild(row);
+  });
+
+  if (pagination && pageCount > 1) {
+    const info = document.createElement("span");
+    info.textContent = "صفحة " + inventoryPage + " من " + pageCount + " · عرض " +
+      (first + 1) + "–" + Math.min(first + INVENTORY_PAGE_SIZE, products.length) +
+      " من " + products.length;
+    const previous = document.createElement("button");
+    previous.type = "button";
+    previous.className = "secondary";
+    previous.textContent = "السابق";
+    previous.disabled = inventoryPage <= 1;
+    previous.addEventListener("click", () => { inventoryPage--; renderProducts(inventoryFilteredProducts); });
+    const next = document.createElement("button");
+    next.type = "button";
+    next.className = "secondary";
+    next.textContent = "التالي";
+    next.disabled = inventoryPage >= pageCount;
+    next.addEventListener("click", () => { inventoryPage++; renderProducts(inventoryFilteredProducts); });
+    pagination.append(previous, info, next);
+  }
+}
 function dateToLocalInput(date) {
   if (!date) return "";
 
