@@ -513,6 +513,7 @@ export default {
 
       // إدارة موظفي وأجهزة الكاشير — للمدير العام فقط
       if (path === "/api/pos/employees" || /^\/api\/pos\/employees\/\d+$/.test(path)) {
+        if (["POST","PATCH","DELETE"].includes(method) && request.headers.get("Origin") !== url.origin) return json({ error: "طلب غير مسموح" }, 403);
         if (!(await verifySession(request, env.ADMIN_PASSWORD))) {
           return json({ error: "يجب تسجيل الدخول بحساب المدير" }, 401);
         }
@@ -568,6 +569,7 @@ export default {
       }
 
       if (path === "/api/pos/terminals" || /^\/api\/pos\/terminals\/\d+$/.test(path)) {
+        if (["POST","PATCH","DELETE"].includes(method) && request.headers.get("Origin") !== url.origin) return json({ error: "طلب غير مسموح" }, 403);
         if (!(await verifySession(request, env.ADMIN_PASSWORD))) {
           return json({ error: "يجب تسجيل الدخول بحساب المدير" }, 401);
         }
@@ -632,6 +634,7 @@ export default {
 
       // نقل مجموعة منتجات إلى قسم رئيسي وفرعي — خاص بالمدير
       if (path === "/api/products/bulk-category" && method === "POST") {
+        if (request.headers.get("Origin") !== url.origin) return json({ error: "طلب غير مسموح" }, 403);
         if (!(await verifySession(request, env.ADMIN_PASSWORD))) {
           return json({ error: "يجب تسجيل الدخول أولاً" }, 401);
         }
@@ -727,6 +730,7 @@ export default {
 
       // إدارة الأقسام الرئيسية والفرعية — خاصة بالمدير
       if (path === "/api/categories" || /^\/api\/categories\/\d+$/.test(path)) {
+        if (["POST","PUT","DELETE"].includes(method) && request.headers.get("Origin") !== url.origin) return json({ error: "طلب غير مسموح" }, 403);
         if (!(await verifySession(request, env.ADMIN_PASSWORD))) {
           return json({ error: "يجب تسجيل الدخول أولاً" }, 401);
         }
@@ -1115,6 +1119,7 @@ export default {
       // أرشفة الطلب أو استرجاعه: صلاحية المدير فقط
       const orderArchiveMatch = path.match(/^\/api\/orders\/(\d+)\/(archive|restore)$/);
       if (orderArchiveMatch && method === "PUT") {
+        if (request.headers.get("Origin") !== url.origin) return json({ error: "طلب غير مسموح" }, 403);
         if (!(await verifySession(request, env.ADMIN_PASSWORD))) {
           return json({ error: "هذه العملية متاحة للمدير فقط" }, 403);
         }
@@ -1480,6 +1485,7 @@ export default {
 
         try {
           if (path === "/api/club/members" && method === "POST") {
+            if (request.headers.get("Origin") !== url.origin) return json({ error: "طلب غير مسموح" }, 403);
             await ensureClubTables(env.DB);
             const data = await request.json();
             const firstName = typeof data.first_name === "string" ? data.first_name.trim() : "";
@@ -1493,6 +1499,7 @@ export default {
           }
 
           if (path === "/api/club/purchases" && method === "POST") {
+            if (request.headers.get("Origin") !== url.origin) return json({ error: "طلب غير مسموح" }, 403);
             await ensureClubTables(env.DB);
             const data = await request.json();
             const memberId = Number(data.member_id);
@@ -1521,6 +1528,8 @@ export default {
           );
 
           if (orderStatusMatch && method === "PUT") {
+            if (request.headers.get("Origin") !== url.origin) return json({ error: "طلب غير مسموح" }, 403);
+            if (!(await verifySession(request, env.ADMIN_PASSWORD))) return json({ error: "يجب تسجيل الدخول أولاً" }, 401);
             const data = await request.json();
 
             const allowedStatuses = [
@@ -1633,6 +1642,8 @@ export default {
 
           // إنشاء وحذف مجموعة المعاينة التجريبية حصراً
           if (path === "/api/demo-products" && method === "POST") {
+            if (request.headers.get("Origin") !== url.origin) return json({ error: "طلب غير مسموح" }, 403);
+            if (!(await verifySession(request, env.ADMIN_PASSWORD))) return json({ error: "يجب تسجيل الدخول أولاً" }, 401);
             const branch = await getDefaultBranch(env.DB);
             if (!branch) return json({ error: "لا يوجد فرع نشط" }, 404);
             const existing = await env.DB.prepare(
@@ -1680,6 +1691,8 @@ export default {
           }
 
           if (path === "/api/demo-products" && method === "DELETE") {
+            if (request.headers.get("Origin") !== url.origin) return json({ error: "طلب غير مسموح" }, 403);
+            if (!(await verifySession(request, env.ADMIN_PASSWORD))) return json({ error: "يجب تسجيل الدخول أولاً" }, 401);
             const demoRows = await env.DB.prepare(
               "SELECT id FROM products WHERE description LIKE ?"
             ).bind("%[SEVEN_DEMO_TEMP]%").all();
@@ -1699,6 +1712,8 @@ export default {
 
           // إضافة منتج جديد
           if (path === "/api/products" && method === "POST") {
+            if (request.headers.get("Origin") !== url.origin) return json({ error: "طلب غير مسموح" }, 403);
+            if (!(await verifySession(request, env.ADMIN_PASSWORD))) return json({ error: "يجب تسجيل الدخول أولاً" }, 401);
             const data = await request.json();
 
             if (!validProduct(data)) {
@@ -1755,6 +1770,8 @@ export default {
 
           // إنشاء منتج رئيسي مع أنواعه وأسعار ومخزون مستقل لكل نوع
           if (path === "/api/product-groups" && method === "POST") {
+            if (request.headers.get("Origin") !== url.origin) return json({ error: "طلب غير مسموح" }, 403);
+            if (!(await verifySession(request, env.ADMIN_PASSWORD))) return json({ error: "يجب تسجيل الدخول أولاً" }, 401);
             const data = await request.json();
             const variants = Array.isArray(data.variants) ? data.variants : [];
             const name = typeof data.name === "string" ? data.name.trim() : "";
@@ -1809,6 +1826,8 @@ export default {
           const productMatch = path.match(/^\/api\/products\/(\d+)$/);
 
           if (productMatch && method === "PUT") {
+            if (request.headers.get("Origin") !== url.origin) return json({ error: "طلب غير مسموح" }, 403);
+            if (!(await verifySession(request, env.ADMIN_PASSWORD))) return json({ error: "يجب تسجيل الدخول أولاً" }, 401);
             const data = await request.json();
 
             if (!validProduct(data)) {
@@ -1861,6 +1880,8 @@ export default {
 
           // حذف منتج بالكامل مع حماية الطلبات السابقة
           if (productMatch && method === "DELETE") {
+            if (request.headers.get("Origin") !== url.origin) return json({ error: "طلب غير مسموح" }, 403);
+            if (!(await verifySession(request, env.ADMIN_PASSWORD))) return json({ error: "يجب تسجيل الدخول أولاً" }, 401);
             const productId = Number(productMatch[1]);
 
             const usedInOrders = await env.DB.prepare(`
@@ -1889,6 +1910,8 @@ export default {
 
           // إضافة منتج إلى فرع أو تحديثه
           if (path === "/api/branch-products" && method === "POST") {
+            if (request.headers.get("Origin") !== url.origin) return json({ error: "طلب غير مسموح" }, 403);
+            if (!(await verifySession(request, env.ADMIN_PASSWORD))) return json({ error: "يجب تسجيل الدخول أولاً" }, 401);
             const data = await request.json();
 
             if (!validBranchProduct(data)) {
@@ -1949,6 +1972,8 @@ export default {
           );
 
           if (branchProductMatch && method === "PUT") {
+            if (request.headers.get("Origin") !== url.origin) return json({ error: "طلب غير مسموح" }, 403);
+            if (!(await verifySession(request, env.ADMIN_PASSWORD))) return json({ error: "يجب تسجيل الدخول أولاً" }, 401);
             const data = await request.json();
 
             if (
@@ -2002,6 +2027,8 @@ export default {
 
           // إزالة منتج من فرع دون حذف المنتج المركزي
           if (branchProductMatch && method === "DELETE") {
+            if (request.headers.get("Origin") !== url.origin) return json({ error: "طلب غير مسموح" }, 403);
+            if (!(await verifySession(request, env.ADMIN_PASSWORD))) return json({ error: "يجب تسجيل الدخول أولاً" }, 401);
             await env.DB.prepare(
               "DELETE FROM branch_products WHERE id = ?"
             ).bind(Number(branchProductMatch[1])).run();
