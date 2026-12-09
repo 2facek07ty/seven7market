@@ -177,6 +177,69 @@ button.small{width:auto;padding:10px 14px;font-size:14px;min-height:42px}
  .order-actions{flex-direction:column;align-items:stretch}
  .order-actions select,.order-actions button{width:100%}
 }
+
+/* SEVEN MARKET — تنظيم لوحة الإدارة، المرحلة الأولى */
+body{background:#f3f4f6;color:#202124}
+header{
+  background:#fff;color:#202124;text-align:right;padding:18px max(18px,calc((100% - 1200px)/2));
+  border-bottom:3px solid #D71920;box-shadow:0 2px 12px #1111110b
+}
+header h1{font-size:22px;letter-spacing:.2px;color:#202124}
+header p{margin:5px 0 0;color:#737373;font-size:13px}
+main{max-width:1240px;margin:22px auto;padding:0 18px}
+#dashboard{display:block}
+#dashboard.hidden{display:none}
+#dashboard>.card:first-child{
+  display:grid;grid-template-columns:minmax(150px,.7fr) minmax(220px,1.3fr);
+  align-items:center;gap:4px 18px;padding:15px 20px;border:1px solid #e7e7e7;
+  border-right:4px solid #D71920
+}
+#dashboard>.card:first-child h2{margin:0;font-size:16px}
+#dashboard>.card:first-child select{margin:0;max-width:520px}
+#dashboard>.card:first-child .status{grid-column:1/-1;margin-top:3px}
+.admin-nav{
+  position:sticky;top:8px;z-index:20;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));
+  gap:8px;margin:14px 0 18px;padding:9px;background:#fff;border:1px solid #e8e8e8;
+  border-radius:14px;box-shadow:0 5px 18px #1111110a
+}
+.admin-nav button{
+  min-height:48px;margin:0;padding:11px 8px;border-radius:10px;background:#f1f2f4;
+  color:#454545;font-size:14px;font-weight:700;transition:background .15s ease,color .15s ease
+}
+.admin-nav button.active{background:#D71920;color:#fff;box-shadow:0 3px 9px #D7192030}
+.admin-nav button:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible{
+  outline:3px solid #D7192050;outline-offset:2px
+}
+.card{padding:21px;border:1px solid #e9eaec;border-radius:16px;margin-bottom:16px;box-shadow:0 4px 16px #11111108}
+.card>h2{font-size:19px;line-height:1.5;margin-bottom:15px;color:#242424}
+.stat{background:#f6f7f8;border:1px solid #eceef0;padding:15px 8px}
+.stat strong{font-size:24px;color:#222}
+.stat span{font-size:12px;line-height:1.5}
+.add-product-section{background:#fafafa;border-color:#e8e8e8;border-radius:13px}
+input,select{border-color:#dfe1e5}
+input:focus,select:focus{border-color:#D71920;outline:none;box-shadow:0 0 0 3px #D7192012}
+button{border-radius:10px}
+button.secondary{background:#343a40}
+.inventory-product,.order-card,.product-card{box-shadow:0 2px 8px #11111105}
+@media(max-width:700px){
+  header{padding:15px 14px}
+  header h1{font-size:19px}
+  main{margin:12px auto;padding:0 10px}
+  #dashboard>.card:first-child{grid-template-columns:1fr;gap:5px;padding:14px}
+  #dashboard>.card:first-child h2{margin-bottom:2px}
+  #dashboard>.card:first-child select{max-width:none}
+  #dashboard>.card:first-child .status{grid-column:auto}
+  .admin-nav{top:4px;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;padding:8px;margin:10px 0 14px}
+  .admin-nav button{min-height:44px;font-size:13px;padding:9px 5px}
+  .admin-nav button:last-child{grid-column:1/-1}
+  .card{padding:15px;border-radius:13px}
+  .card>h2{font-size:17px}
+}
+@media(min-width:701px) and (max-width:900px){
+  main{padding:0 14px}
+  .admin-nav button{font-size:13px}
+}
+
 </style>
 </head>
 
