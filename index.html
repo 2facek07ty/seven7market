@@ -1168,7 +1168,8 @@ function renderCategoryCards() {
 
   const featured = featuredCategoryIds.filter(category => availableCategories.includes(category));
   const remaining = availableCategories.filter(category => !featured.includes(category));
-  const visible = showAllCategories ? [...featured, ...remaining] : featured;
+  // اعرض الأقسام البارزة، ثم أول ثلاثة أقسام إضافية حتى لا تختفي الأقسام العربية المضافة من لوحة الإدارة.
+  const visible = showAllCategories ? [...featured, ...remaining] : [...featured, ...remaining.slice(0, 3)];
 
   grid.innerHTML = visible.map(category => {
     const count = categoryProductCount(category);
@@ -1189,7 +1190,7 @@ function renderCategoryCards() {
 
   const showAllButton = document.getElementById("showAllCategories");
   if (showAllButton) {
-    showAllButton.hidden = remaining.length === 0;
+    showAllButton.hidden = remaining.length <= 3;
     showAllButton.setAttribute("aria-expanded", String(showAllCategories));
     showAllButton.innerHTML = showAllCategories
       ? 'عرض أقل <span>↑</span>'
