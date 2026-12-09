@@ -632,6 +632,7 @@ export default {
 
       // نقل مجموعة منتجات إلى قسم رئيسي وفرعي — خاص بالمدير
       if (path === "/api/products/bulk-category" && method === "POST") {
+        if (request.headers.get("Origin") !== url.origin) return json({ error: "طلب غير مسموح" }, 403);
         if (!(await verifySession(request, env.ADMIN_PASSWORD))) {
           return json({ error: "يجب تسجيل الدخول أولاً" }, 401);
         }
@@ -727,6 +728,7 @@ export default {
 
       // إدارة الأقسام الرئيسية والفرعية — خاصة بالمدير
       if (path === "/api/categories" || /^\/api\/categories\/\d+$/.test(path)) {
+        if (["POST","PUT","DELETE"].includes(method) && request.headers.get("Origin") !== url.origin) return json({ error: "طلب غير مسموح" }, 403);
         if (!(await verifySession(request, env.ADMIN_PASSWORD))) {
           return json({ error: "يجب تسجيل الدخول أولاً" }, 401);
         }
@@ -1115,6 +1117,7 @@ export default {
       // أرشفة الطلب أو استرجاعه: صلاحية المدير فقط
       const orderArchiveMatch = path.match(/^\/api\/orders\/(\d+)\/(archive|restore)$/);
       if (orderArchiveMatch && method === "PUT") {
+        if (request.headers.get("Origin") !== url.origin) return json({ error: "طلب غير مسموح" }, 403);
         if (!(await verifySession(request, env.ADMIN_PASSWORD))) {
           return json({ error: "هذه العملية متاحة للمدير فقط" }, 403);
         }
@@ -1480,6 +1483,7 @@ export default {
 
         try {
           if (path === "/api/club/members" && method === "POST") {
+            if (request.headers.get("Origin") !== url.origin) return json({ error: "طلب غير مسموح" }, 403);
             await ensureClubTables(env.DB);
             const data = await request.json();
             const firstName = typeof data.first_name === "string" ? data.first_name.trim() : "";
@@ -1493,6 +1497,7 @@ export default {
           }
 
           if (path === "/api/club/purchases" && method === "POST") {
+            if (request.headers.get("Origin") !== url.origin) return json({ error: "طلب غير مسموح" }, 403);
             await ensureClubTables(env.DB);
             const data = await request.json();
             const memberId = Number(data.member_id);
