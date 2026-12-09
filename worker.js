@@ -409,7 +409,7 @@ export default {
           return json({ error: "تعذر التحقق من جلسة الكاشير" }, 500);
         }
       }
-\n
+
       // فحص آمن لهيكلة قاعدة بيانات POS دون إجراء أي تعديل
       if (path === "/api/pos/schema-status" && method === "GET") {
         if (!(await verifySession(request, env.ADMIN_PASSWORD))) {
