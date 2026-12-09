@@ -879,6 +879,10 @@ button,input,select,textarea{font:inherit}
   .hero p{max-width:100%;font-size:11px;line-height:1.85}
 }
 
+
+.variant-option{display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap}
+.variant-swatch{display:inline-block;width:15px;height:15px;flex:0 0 15px;border:1px solid #d5d5d8;border-radius:50%;box-shadow:inset 0 0 0 1px #ffffff35}
+
 </style>
 </head>
 
@@ -1086,7 +1090,8 @@ const icons = {
   "الشاي والقهوة والسكر":"🍵", "التوابل والبهارات":"🌶️",
   "العجائن والحبوب":"🍝", "الزيوت والصلصات":"🫒",
   "البسكويت والحلويات":"🍪", "الورقيات والمناديل":"🧻",
-  "مستلزمات الرضع":"🍼", "مستلزمات الحيوانات":"🐾"
+  "مستلزمات الرضع":"🍼", "مستلزمات الحيوانات":"🐾",
+  "ألعاب الأطفال":"🧸", "منتجات الأطفال":"🍼"
 };
 
 const categoryNames = {
@@ -1205,6 +1210,24 @@ function escapeHTML(value) {
     '"':"&quot;",
     "'":"&#39;"
   })[char]);
+}
+
+function variantSwatchColor(label) {
+  const value = String(label || "").toLowerCase();
+  const colors = [
+    [/أحمر|حمراء|red/, "#d71920"],
+    [/أسود|سوداء|black/, "#222222"],
+    [/برتقالي|برتقالية|orange/, "#f28c28"],
+    [/أخضر|خضراء|green/, "#269653"],
+    [/أبيض|بيضاء|white/, "#ffffff"],
+    [/أزرق|زرقاء|blue/, "#2878c8"],
+    [/أصفر|صفراء|yellow/, "#f2c230"],
+    [/وردي|وردية|pink/, "#e98cae"],
+    [/بنفسجي|بنفسجية|purple/, "#8054a5"],
+    [/بني|بنية|brown/, "#8a5a3b"]
+  ];
+  const match = colors.find(([pattern]) => pattern.test(value));
+  return match ? match[1] : "";
 }
 
 function isTrue(value) {
@@ -1498,7 +1521,7 @@ function openProductDetails(id) {
             class="variant-option"
             data-variant-id="${Number(variant.id)}"
             ${isAvailable(variant) ? "" : "disabled"}>
-            ${escapeHTML(variant.variant_label)}
+            ${variantSwatchColor(variant.variant_label) ? `<span class="variant-swatch" style="background:${variantSwatchColor(variant.variant_label)}"></span>` : ""}${escapeHTML(variant.variant_label)}
           </button>`).join("")}
       </div>
       <div class="details-variant-stock" id="detailsVariantStock" aria-live="polite"></div>`;
