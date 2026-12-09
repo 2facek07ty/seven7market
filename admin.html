@@ -288,6 +288,17 @@ button.secondary{background:#343a40}
 .inventory-pagination span{font-size:12px;color:#666}
 .inventory-pagination button{width:auto;min-width:85px;margin:0;padding:9px 13px;font-size:13px}
 .inventory-empty{padding:25px 15px;text-align:center;background:#fafafa;border:1px dashed #ddd;border-radius:12px;color:#777}
+.bulk-category-toolbar{background:#fffafa;border:1px solid #f0d5d8;border-radius:13px;padding:13px;margin:12px 0}
+.bulk-category-head{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px}
+.bulk-category-head strong{font-size:14px}
+.bulk-category-head span{font-size:12px;color:#777}
+.bulk-category-controls{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+.bulk-category-controls select,.bulk-category-controls button{margin:0;min-width:0;padding:10px;font-size:13px}
+.bulk-category-controls button{min-height:42px}
+.bulk-category-controls button:last-child{grid-column:1/-1}
+.bulk-product-check{width:19px!important;height:19px!important;margin:0 2px 0 0!important;flex:0 0 19px;accent-color:#D71920}
+.inventory-identity{gap:8px}
+@media(max-width:550px){.bulk-category-controls{grid-template-columns:1fr 1fr}.bulk-category-controls select{grid-column:1/-1}.bulk-category-head{align-items:flex-start;flex-direction:column}}
 @media(max-width:760px){
  .inventory-filter-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
  .inventory-table-head{display:none}
@@ -558,6 +569,17 @@ button.secondary{background:#343a40}
     <span>المنتج</span><span>القسم / النوع</span><span>السعر</span><span>التوفر</span><span>الإجراءات</span>
   </div>
 </div>
+<div class="bulk-category-toolbar" aria-label="النقل الجماعي للمنتجات">
+  <div class="bulk-category-head"><strong>تعديل جماعي للأقسام</strong><span id="bulkSelectionCount">لم يتم تحديد أي منتج</span></div>
+  <div class="bulk-category-controls">
+    <select id="bulkMainCategory" aria-label="القسم الرئيسي للنقل" onchange="refreshBulkSubcategoryOptions()"><option value="">اختر القسم الرئيسي الجديد</option></select>
+    <select id="bulkSubcategory" aria-label="القسم الفرعي الجديد" disabled><option value="">بدون قسم فرعي</option></select>
+    <button type="button" onclick="selectCurrentProductPage()">تحديد منتجات الصفحة</button>
+    <button type="button" class="secondary" onclick="clearBulkSelection()">إلغاء التحديد</button>
+    <button type="button" onclick="applyBulkCategory()" id="applyBulkCategoryButton">نقل المحدد</button>
+  </div>
+  <p class="status">يمكن تحديد حتى 100 منتج في العملية الواحدة. اختيار المنتج الرئيسي ينقل أنواعه التابعة معه تلقائياً.</p>
+</div>
 <div id="products" aria-live="polite">جار تحميل المنتجات...</div>
 <div id="inventoryPagination" class="inventory-pagination"></div>
 </div>
@@ -593,6 +615,8 @@ let allProducts = [];
 let inventoryFilteredProducts = [];
 let inventoryPage = 1;
 const INVENTORY_PAGE_SIZE = 30;
+const selectedProductIds = new Set();
+let bulkCategoryCache = [];
 let productSaveInProgress = false;
 let ordersPollTimer = null;
 let knownOrderIds = new Set();
@@ -753,6 +777,106 @@ function showSection(section) {
   if (section === "inventory") loadProducts();
   if (section === "categories") loadCategories();
   if (section === "club") loadClub();
+}
+
+async function loadBulkCategoryOptions() {
+  const mainSelect = document.getElementById("bulkMainCategory");
+  const subSelect = document.getElementById("bulkSubcategory");
+  if (!mainSelect || !subSelect) return;
+  try {
+    bulkCategoryCache = await api("/api/categories");
+    const mains = bulkCategoryCache.filter(item => !item.parent_name);
+    const current = mainSelect.value;
+    mainSelect.replaceChildren(new Option("اختر القسم الرئيسي الجديد", ""));
+    mains.forEach(item => mainSelect.add(new Option(item.name, item.name)));
+    mainSelect.value = mains.some(item => item.name === current) ? current : "";
+    refreshBulkSubcategoryOptions();
+  } catch (error) {
+    const option = new Option("تعذر تحميل الأقسام", "");
+    mainSelect.replaceChildren(option);
+  }
+}
+
+function refreshBulkSubcategoryOptions() {
+  const main = document.getElementById("bulkMainCategory")?.value || "";
+  const subSelect = document.getElementById("bulkSubcategory");
+  if (!subSelect) return;
+  const subs = bulkCategoryCache.filter(item => item.parent_name === main);
+  subSelect.replaceChildren(new Option("بدون قسم فرعي", ""));
+  subs.forEach(item => subSelect.add(new Option(item.name, item.name)));
+  subSelect.disabled = !main || !subs.length;
+}
+
+function updateBulkSelectionCount() {
+  const label = document.getElementById("bulkSelectionCount");
+  if (label) label.textContent = selectedProductIds.size
+    ? "تم تحديد " + selectedProductIds.size + " منتج"
+    : "لم يتم تحديد أي منتج";
+  const button = document.getElementById("applyBulkCategoryButton");
+  if (button) button.disabled = selectedProductIds.size === 0;
+}
+
+function toggleBulkProduct(id, checked) {
+  const numericId = Number(id);
+  if (!Number.isInteger(numericId) || numericId <= 0) return;
+  if (checked) {
+    if (selectedProductIds.size >= 100 && !selectedProductIds.has(numericId)) {
+      alert("يمكن تحديد 100 منتج كحد أقصى في العملية الواحدة.");
+      renderProducts();
+      return;
+    }
+    selectedProductIds.add(numericId);
+  } else {
+    selectedProductIds.delete(numericId);
+  }
+  updateBulkSelectionCount();
+}
+
+function selectCurrentProductPage() {
+  const first = (inventoryPage - 1) * INVENTORY_PAGE_SIZE;
+  const pageProducts = inventoryFilteredProducts.slice(first, first + INVENTORY_PAGE_SIZE);
+  for (const product of pageProducts) {
+    const id = Number(product.id || product.product_id);
+    if (!Number.isInteger(id) || id <= 0 || selectedProductIds.has(id)) continue;
+    if (selectedProductIds.size >= 100) break;
+    selectedProductIds.add(id);
+  }
+  renderProducts();
+  updateBulkSelectionCount();
+}
+
+function clearBulkSelection() {
+  selectedProductIds.clear();
+  renderProducts();
+  updateBulkSelectionCount();
+}
+
+async function applyBulkCategory() {
+  const ids = [...selectedProductIds];
+  const category = document.getElementById("bulkMainCategory")?.value || "";
+  const subcategory = document.getElementById("bulkSubcategory")?.value || "";
+  if (!ids.length) { alert("حدد المنتجات التي تريد نقلها أولاً."); return; }
+  if (!category) { alert("اختر القسم الرئيسي الجديد."); return; }
+  if (!confirm("هل تريد نقل " + ids.length + " منتج إلى «" + category + "»" +
+      (subcategory ? " ثم «" + subcategory + "»" : " بدون قسم فرعي") + "؟")) return;
+  const button = document.getElementById("applyBulkCategoryButton");
+  button.disabled = true;
+  button.textContent = "جارٍ النقل...";
+  try {
+    const result = await api("/api/products/bulk-category", {
+      method: "POST",
+      body: JSON.stringify({ product_ids: ids, category, subcategory })
+    });
+    selectedProductIds.clear();
+    await loadProducts();
+    updateBulkSelectionCount();
+    alert("تم تحديث تصنيف " + Number(result.updated || ids.length) + " منتج بنجاح.");
+  } catch (error) {
+    alert("تعذر نقل المنتجات: " + error.message);
+  } finally {
+    button.textContent = "نقل المحدد";
+    updateBulkSelectionCount();
+  }
 }
 
 async function loadCategories() {
@@ -1027,6 +1151,7 @@ async function loadProducts() {
     updateStats();
     refreshInventoryFilters();
     filterProducts();
+    loadBulkCategoryOptions();
 
   } catch (error) {
     console.error("Products loading error:", error);
@@ -1166,6 +1291,15 @@ function renderProducts(products = inventoryFilteredProducts) {
 
     const identity = document.createElement("div");
     identity.className = "inventory-identity";
+    const selectProduct = document.createElement("input");
+    selectProduct.type = "checkbox";
+    selectProduct.className = "bulk-product-check";
+    selectProduct.checked = selectedProductIds.has(Number(product.id || product.product_id));
+    selectProduct.setAttribute("aria-label", "تحديد " + (product.name || "المنتج"));
+    selectProduct.addEventListener("change", () =>
+      toggleBulkProduct(product.id || product.product_id, selectProduct.checked)
+    );
+    identity.appendChild(selectProduct);
     if (product.image) {
       const image = document.createElement("img");
       image.src = product.image;
@@ -1244,6 +1378,8 @@ function renderProducts(products = inventoryFilteredProducts) {
     row.append(identity, category, price, availability, actions, stockEditor);
     container.appendChild(row);
   });
+
+  updateBulkSelectionCount();
 
   if (pagination && pageCount > 1) {
     const info = document.createElement("span");
