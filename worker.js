@@ -700,7 +700,7 @@ export default {
           if (match && method === "PUT") {
             if (request.headers.get("Origin") !== url.origin) return json({ error: "طلب غير مسموح" }, 403);
             const id = Number(match[1]);
-            const current = await env.DB.prepare("SELECT id FROM store_ads WHERE id = ?").bind(id).first();
+            const current = await env.DB.prepare("SELECT id, sort_order FROM store_ads WHERE id = ?").bind(id).first();
             if (!current) return json({ error: "الإعلان غير موجود" }, 404);
             const data = await request.json();
             const title = typeof data.title === "string" ? data.title.trim() : "";
