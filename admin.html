@@ -1252,14 +1252,21 @@ function openProductEditor(product, card) {
     categoryCustom.value = currentCategory;
     categoryValue.value = currentCategory;
   }
+  const resetEditedSubcategory = () => {
+    subcategoryValue.value = "";
+    subcategoryCustom.value = "";
+    subcategoryCustom.style.display = "none";
+  };
   categorySelect.addEventListener("change", () => {
     const isNew = categorySelect.value === "__new__";
     categoryCustom.style.display = isNew ? "" : "none";
     categoryValue.value = isNew ? categoryCustom.value.trim() : categorySelect.value;
+    resetEditedSubcategory();
     refreshEditSubcategoryOptions();
   });
   categoryCustom.addEventListener("input", () => {
     categoryValue.value = categoryCustom.value.trim();
+    resetEditedSubcategory();
     refreshEditSubcategoryOptions();
   });
   categoryWrap.append(categorySelect, categoryCustom, categoryValue);
