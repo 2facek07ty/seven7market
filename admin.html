@@ -380,6 +380,67 @@ input,select{border-radius:10px}
 @media(max-width:600px){.home-order-stats{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.home-order-stat{padding:12px 7px}.home-order-stat strong{font-size:22px}.home-recent-row{align-items:flex-start}.home-data-note-grid{grid-template-columns:1fr}}
 
 </style>
+
+<style id="seven-admin-vertical-shortcuts">
+/* اختصارات المدير: بطاقات واضحة مرتبة عمودياً */
+#dashboard .home-shortcut-grid{
+  display:grid;
+  grid-template-columns:minmax(0,1fr);
+  gap:10px;
+  margin-top:14px;
+}
+#dashboard .home-shortcut-grid button{
+  width:100%;
+  min-width:0;
+  min-height:76px;
+  aspect-ratio:auto;
+  margin:0;
+  padding:13px 15px;
+  display:flex;
+  flex-direction:row;
+  align-items:center;
+  justify-content:flex-start;
+  gap:13px;
+  text-align:right;
+  background:#fff;
+  color:#222;
+  border:1px solid #e5e7eb;
+  border-radius:14px;
+  box-shadow:0 2px 8px #11111108;
+}
+#dashboard .home-shortcut-grid button>span{
+  flex:0 0 44px;
+  width:44px;
+  height:44px;
+  display:grid;
+  place-items:center;
+  border-radius:12px;
+  background:#fff0f2;
+  color:#c90024;
+  font-size:23px;
+}
+#dashboard .home-shortcut-grid button strong{
+  display:block;
+  font-size:15px;
+  line-height:1.4;
+}
+#dashboard .home-shortcut-grid button small{
+  display:block;
+  margin-top:3px;
+  font-size:12px;
+  color:#777;
+  line-height:1.45;
+}
+#dashboard .home-shortcut-grid button:hover{
+  border-color:#efb4bd;
+  background:#fffafa;
+}
+@media(max-width:760px){
+  #dashboard .home-shortcut-grid{grid-template-columns:minmax(0,1fr);gap:9px}
+  #dashboard .home-shortcut-grid button{min-height:72px;padding:11px 13px}
+}
+</style>
+
 </head>
 
 <body>
