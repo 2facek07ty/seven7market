@@ -931,6 +931,7 @@ async function loadProducts() {
       : (result.products || []);
 
     updateStats();
+    refreshInventoryFilters();
     filterProducts();
 
   } catch (error) {
