@@ -302,6 +302,11 @@ button.secondary{background:#343a40}
 }
 @media(max-width:420px){.inventory-summary-bar{gap:5px}.inventory-summary-bar>div{padding:9px 4px}.inventory-summary-bar strong{font-size:18px}.inventory-filter-grid{gap:6px}.inventory-filter-grid select{font-size:12px;padding:9px 6px}}
 
+
+.edit-category-picker{display:flex;flex-direction:column;gap:7px;margin:10px 0;font-weight:600}
+.edit-category-picker select,.edit-category-picker input[type="text"]{width:100%;min-height:43px;padding:10px 12px;border:1px solid #d9dce1;border-radius:9px;background:#fff;font:inherit;font-weight:400}
+.edit-category-picker select:focus,.edit-category-picker input:focus{outline:2px solid #f2b5bb;border-color:#D71920}
+
 </style>
 </head>
 
@@ -1211,8 +1216,118 @@ function openProductEditor(product, card) {
   };
   makeField("اسم المنتج", "name", product.name || "");
   if (product.parent_product_id) makeField("اسم النكهة / النوع", "variant_label", product.variant_label || "");
-  makeField("القسم الرئيسي", "category", product.category || "");
-  makeField("القسم الفرعي (اختياري)", "subcategory", product.subcategory || "");
+
+  // اختيار قسم موجود أو إنشاء قسم جديد أثناء تعديل منتج قديم
+  const existingCategories = [...new Set(allProducts.map(p => String(p.category || "").trim()).filter(Boolean))];
+  const categoryWrap = document.createElement("label");
+  categoryWrap.className = "edit-category-picker";
+  categoryWrap.textContent = "نقل المنتج إلى القسم الرئيسي";
+  const categorySelect = document.createElement("select");
+  categorySelect.dataset.categoryChoice = "main";
+  const addCategoryOption = document.createElement("option");
+  addCategoryOption.value = "__new__";
+  addCategoryOption.textContent = "+ إضافة قسم جديد";
+  existingCategories.sort((a,b) => a.localeCompare(b, "ar")).forEach(value => {
+    const option = document.createElement("option");
+    option.value = value;
+    option.textContent = value;
+    categorySelect.appendChild(option);
+  });
+  categorySelect.appendChild(addCategoryOption);
+  const categoryCustom = document.createElement("input");
+  categoryCustom.type = "text";
+  categoryCustom.placeholder = "اكتب اسم القسم الجديد، مثلاً: الشاي والسكر";
+  categoryCustom.maxLength = 80;
+  categoryCustom.dataset.categoryCustom = "main";
+  const categoryValue = document.createElement("input");
+  categoryValue.type = "hidden";
+  categoryValue.dataset.edit = "category";
+  const currentCategory = String(product.category || "").trim();
+  if (existingCategories.includes(currentCategory)) {
+    categorySelect.value = currentCategory;
+    categoryValue.value = currentCategory;
+    categoryCustom.style.display = "none";
+  } else {
+    categorySelect.value = "__new__";
+    categoryCustom.value = currentCategory;
+    categoryValue.value = currentCategory;
+  }
+  categorySelect.addEventListener("change", () => {
+    const isNew = categorySelect.value === "__new__";
+    categoryCustom.style.display = isNew ? "" : "none";
+    categoryValue.value = isNew ? categoryCustom.value.trim() : categorySelect.value;
+    refreshEditSubcategoryOptions();
+  });
+  categoryCustom.addEventListener("input", () => {
+    categoryValue.value = categoryCustom.value.trim();
+    refreshEditSubcategoryOptions();
+  });
+  categoryWrap.append(categorySelect, categoryCustom, categoryValue);
+  panel.appendChild(categoryWrap);
+
+  // القسم الفرعي يتغير حسب القسم الرئيسي المختار
+  const subcategoryWrap = document.createElement("label");
+  subcategoryWrap.className = "edit-category-picker";
+  subcategoryWrap.textContent = "القسم الفرعي (اختياري)";
+  const subcategorySelect = document.createElement("select");
+  subcategorySelect.dataset.categoryChoice = "sub";
+  const subcategoryCustom = document.createElement("input");
+  subcategoryCustom.type = "text";
+  subcategoryCustom.placeholder = "مثلاً: شامبو الأطفال";
+  subcategoryCustom.maxLength = 80;
+  subcategoryCustom.dataset.categoryCustom = "sub";
+  const subcategoryValue = document.createElement("input");
+  subcategoryValue.type = "hidden";
+  subcategoryValue.dataset.edit = "subcategory";
+  subcategoryWrap.append(subcategorySelect, subcategoryCustom, subcategoryValue);
+  panel.appendChild(subcategoryWrap);
+
+  function refreshEditSubcategoryOptions() {
+    const chosenMain = categoryValue.value.trim();
+    const values = [...new Set(allProducts
+      .filter(p => String(p.category || "").trim() === chosenMain)
+      .map(p => String(p.subcategory || "").trim()).filter(Boolean))]
+      .sort((a,b) => a.localeCompare(b, "ar"));
+    const current = subcategoryValue.value || String(product.subcategory || "").trim();
+    subcategorySelect.replaceChildren();
+    const allOption = document.createElement("option");
+    allOption.value = "";
+    allOption.textContent = "بدون قسم فرعي";
+    subcategorySelect.appendChild(allOption);
+    values.forEach(value => {
+      const option = document.createElement("option");
+      option.value = value;
+      option.textContent = value;
+      subcategorySelect.appendChild(option);
+    });
+    const newOption = document.createElement("option");
+    newOption.value = "__new__";
+    newOption.textContent = "+ إضافة قسم فرعي جديد";
+    subcategorySelect.appendChild(newOption);
+    if (values.includes(current)) {
+      subcategorySelect.value = current;
+      subcategoryCustom.style.display = "none";
+      subcategoryValue.value = current;
+    } else if (current) {
+      subcategorySelect.value = "__new__";
+      subcategoryCustom.style.display = "";
+      subcategoryCustom.value = current;
+      subcategoryValue.value = current;
+    } else {
+      subcategorySelect.value = "";
+      subcategoryCustom.style.display = "none";
+      subcategoryValue.value = "";
+    }
+  }
+  subcategorySelect.addEventListener("change", () => {
+    const isNew = subcategorySelect.value === "__new__";
+    subcategoryCustom.style.display = isNew ? "" : "none";
+    subcategoryValue.value = isNew ? subcategoryCustom.value.trim() : subcategorySelect.value;
+  });
+  subcategoryCustom.addEventListener("input", () => {
+    subcategoryValue.value = subcategoryCustom.value.trim();
+  });
+  refreshEditSubcategoryOptions();
   const areaPicker = document.createElement("div");
   areaPicker.className = "display-area-picker";
   areaPicker.innerHTML = '<strong>أماكن عرض إضافية</strong><div class="display-area-options">' +
