@@ -297,7 +297,119 @@ export default {
         );
       }
 
-      // إدارة موظفي وأجهزة الكاشير — للمدير العام فقط
+
+
+      // تسجيل دخول موظف الكاشير عبر PIN وجهاز مسجل
+      if (path === "/api/pos/login" && method === "POST") {
+        if (request.headers.get("Origin") !== url.origin) {
+          return json({ error: "طلب غير مسموح" }, 403);
+        }
+        try {
+          await env.DB.prepare(`
+            CREATE TABLE IF NOT EXISTS pos_login_attempts (
+              id INTEGER PRIMARY KEY AUTOINCREMENT,
+              branch_id INTEGER NOT NULL,
+              username TEXT NOT NULL,
+              terminal_code TEXT NOT NULL,
+              succeeded INTEGER NOT NULL DEFAULT 0,
+              attempted_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+            )
+          `).run();
+          const data = await request.json();
+          const branchId = Number(data.branch_id);
+          const username = typeof data.username === "string" ? data.username.trim().toLowerCase() : "";
+          const pin = typeof data.pin === "string" ? data.pin : "";
+          const terminalCode = typeof data.terminal_code === "string" ? data.terminal_code.trim().toUpperCase() : "";
+          if (!Number.isInteger(branchId) || branchId <= 0 || !/^[a-z0-9._-]{1,40}$/.test(username) ||
+              !/^\\d{4,8}$/.test(pin) || !/^[A-Z0-9_-]{2,30}$/.test(terminalCode)) {
+            return json({ error: "بيانات الدخول غير صحيحة" }, 400);
+          }
+          await env.DB.prepare("DELETE FROM pos_login_attempts WHERE attempted_at < datetime('now', '-1 day')").run();
+          const attempts = await env.DB.prepare(`
+            SELECT COUNT(*) AS count FROM pos_login_attempts
+            WHERE branch_id = ? AND username = ? AND terminal_code = ?
+              AND succeeded = 0 AND attempted_at >= datetime('now', '-15 minutes')
+          `).bind(branchId, username, terminalCode).first();
+          if (Number(attempts?.count || 0) >= 5) {
+            return json({ error: "تم إيقاف المحاولة مؤقتاً لكثرة المحاولات. حاول بعد 15 دقيقة." }, 429);
+          }
+          const employee = await env.DB.prepare(`
+            SELECT id, branch_id, username, display_name, role, pin_hash
+            FROM pos_employees
+            WHERE branch_id = ? AND username = ? AND is_active = 1
+          `).bind(branchId, username).first();
+          const terminal = await env.DB.prepare(`
+            SELECT id, branch_id FROM pos_terminals
+            WHERE branch_id = ? AND terminal_code = ? AND is_active = 1
+          `).bind(branchId, terminalCode).first();
+          let pinValid = false;
+          if (employee && terminal && employee.branch_id === terminal.branch_id) {
+            const parts = String(employee.pin_hash || "").split(":");
+            if (parts.length === 2 && /^[a-f0-9]{32}$/.test(parts[0]) && /^[a-f0-9]{64}$/.test(parts[1])) {
+              const calculated = await hashPosPin(pin, parts[0]);
+              pinValid = calculated.hash === parts[1];
+            }
+          }
+          if (!employee || !terminal || !pinValid) {
+            await env.DB.prepare(`
+              INSERT INTO pos_login_attempts (branch_id, username, terminal_code, succeeded)
+              VALUES (?, ?, ?, 0)
+            `).bind(branchId, username, terminalCode).run();
+            return json({ error: "اسم المستخدم أو PIN أو رمز الجهاز غير صحيح" }, 401);
+          }
+          const token = toBase64Url(crypto.getRandomValues(new Uint8Array(32)));
+          const tokenHash = await sha256Hex(token);
+          const expiresAt = new Date(Date.now() + SESSION_DURATION * 1000).toISOString();
+          await env.DB.prepare(`
+            INSERT INTO pos_employee_sessions (employee_id, terminal_id, token_hash, expires_at)
+            VALUES (?, ?, ?, ?)
+          `).bind(employee.id, terminal.id, tokenHash, expiresAt).run();
+          await env.DB.prepare(`
+            INSERT INTO pos_login_attempts (branch_id, username, terminal_code, succeeded)
+            VALUES (?, ?, ?, 1)
+          `).bind(branchId, username, terminalCode).run();
+          return json(
+            { success: true, employee: { id: employee.id, branch_id: employee.branch_id, username: employee.username, display_name: employee.display_name, role: employee.role }, terminal_id: terminal.id },
+            200,
+            { "Set-Cookie": `${POS_SESSION_COOKIE}=${token}; HttpOnly; Secure; SameSite=Strict; Path=/api/pos; Max-Age=${SESSION_DURATION}` }
+          );
+        } catch {
+          return json({ error: "تعذر تسجيل الدخول. تأكد من تطبيق ترحيل قاعدة بيانات POS." }, 500);
+        }
+      }
+
+      if (path === "/api/pos/logout" && method === "POST") {
+        if (request.headers.get("Origin") !== url.origin) return json({ error: "طلب غير مسموح" }, 403);
+        try {
+          const session = await verifyPosSession(request, env.DB);
+          if (session) {
+            const cookie = request.headers.get("Cookie") || "";
+            const match = cookie.match(/(?:^|;\\s*)seven_pos_session=([^;]+)/);
+            if (match) {
+              const tokenHash = await sha256Hex(decodeURIComponent(match[1]));
+              await env.DB.prepare("UPDATE pos_employee_sessions SET revoked_at = CURRENT_TIMESTAMP WHERE token_hash = ? AND revoked_at IS NULL").bind(tokenHash).run();
+            }
+          }
+          return json({ success: true }, 200, { "Set-Cookie": clearPosSessionCookie() });
+        } catch {
+          return json({ error: "تعذر إنهاء الجلسة" }, 500, { "Set-Cookie": clearPosSessionCookie() });
+        }
+      }
+
+      if (path === "/api/pos/session" && method === "GET") {
+        try {
+          const session = await verifyPosSession(request, env.DB);
+          if (!session) return json({ authenticated: false }, 401);
+          return json({
+            authenticated: true,
+            employee: { id: session.employee_id, branch_id: session.branch_id, username: session.username, display_name: session.display_name, role: session.role },
+            terminal: { id: session.terminal_id, code: session.terminal_code, name: session.terminal_name }
+          });
+        } catch {
+          return json({ error: "تعذر التحقق من جلسة الكاشير" }, 500);
+        }
+      }
+\n      // إدارة موظفي وأجهزة الكاشير — للمدير العام فقط
       if (path === "/api/pos/employees" || /^\/api\/pos\/employees\/\d+$/.test(path)) {
         if (!(await verifySession(request, env.ADMIN_PASSWORD))) {
           return json({ error: "يجب تسجيل الدخول بحساب المدير" }, 401);
