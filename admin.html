@@ -240,6 +240,20 @@ button.secondary{background:#343a40}
   .admin-nav button{font-size:13px}
 }
 
+
+/* الصفحة الرئيسية: اختصارات مباشرة للخدمات */
+.home-shortcut-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:11px;margin-top:14px}
+.home-shortcut-grid button{
+  display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:7px;
+  min-height:125px;margin:0;padding:15px;text-align:right;background:#fff;color:#242424;
+  border:1px solid #e5e7eb;border-radius:13px;box-shadow:0 2px 8px #11111106
+}
+.home-shortcut-grid button:hover{border-color:#D71920;background:#fffafa}
+.home-shortcut-grid button>span{font-size:23px;line-height:1}
+.home-shortcut-grid button strong{font-size:14px}
+.home-shortcut-grid button small{font-size:12px;font-weight:normal;color:#777;line-height:1.5}
+@media(max-width:700px){.home-shortcut-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.home-shortcut-grid button{min-height:112px;padding:12px}}
+
 </style>
 </head>
 
@@ -336,6 +350,17 @@ button.secondary{background:#343a40}
 </div>
 </div>
 <p class="status" id="inventorySummaryNote">يتم تحديث الأرقام عند تحميل منتجات الفرع المختار.</p>
+</div>
+
+<div class="card home-shortcuts" data-view="home">
+<h2>اختصارات العمل اليومي</h2>
+<p class="status">اختَر الخدمة مباشرة دون البحث في القائمة.</p>
+<div class="home-shortcut-grid">
+  <button type="button" onclick="showSection('orders')"><span>📦</span><strong>متابعة الطلبات</strong><small>عرض الطلبات الجديدة والحالية</small></button>
+  <button type="button" onclick="showSection('add')"><span>＋</span><strong>إضافة منتج</strong><small>إدخال منتج أو مجموعة أنواع</small></button>
+  <button type="button" onclick="showSection('inventory')"><span>🛍️</span><strong>إدارة المنتجات</strong><small>البحث والتعديل والأسعار</small></button>
+  <button type="button" onclick="showSection('club')"><span>⭐</span><strong>SEVEN CLUB</strong><small>الأعضاء والمشتريات والنقاط</small></button>
+</div>
 </div>
 
 <div class="card add-product-card" data-view="add" id="addProductCard">
