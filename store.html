@@ -24,6 +24,20 @@
 .login-device{background:#f8f8f8;border:1px solid #eee;padding:12px;border-radius:12px;margin:14px 0}
 .login-device small{color:#777;display:block;line-height:1.7}
 #appShell{display:none}
+
+/* Home dashboard refresh — clean red, white and black */
+.home-hero{position:relative;overflow:hidden;display:flex;align-items:center;justify-content:space-between;gap:20px;padding:26px 28px;margin-bottom:18px;border-radius:20px;background:linear-gradient(115deg,#171717 0%,#242124 72%,#3a1019 100%);color:#fff;box-shadow:0 14px 34px #17171718}
+.home-hero:after{content:"7";position:absolute;left:24px;top:-38px;font-size:190px;line-height:1;font-weight:900;color:#ffffff08;pointer-events:none}
+.hero-copy{position:relative;z-index:1}.hero-eyebrow{display:inline-flex;align-items:center;gap:7px;color:#ffdce1;font-size:11px;font-weight:700;margin-bottom:13px}.hero-eyebrow:before{content:"";width:7px;height:7px;border-radius:50%;background:#ed2444;box-shadow:0 0 0 4px #ed244426}
+.home-hero h1{font-size:27px;line-height:1.4;margin:0 0 7px;font-weight:800}.home-hero p{font-size:13px;line-height:1.8;color:#d0cdd0;margin:0}.hero-date{position:relative;z-index:1;min-width:145px;padding:13px 15px;border:1px solid #ffffff20;background:#ffffff0c;border-radius:14px;text-align:center;color:#fff;font-size:12px;line-height:1.8}.hero-date strong{display:block;font-size:14px}
+.home-section-title{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:22px 0 12px}.home-section-title h2{font-size:16px;margin:0}.home-section-title p{font-size:11px;color:#888;margin:4px 0 0}
+.home-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:20px}.home-stat{background:#fff;border:1px solid #ececef;border-radius:15px;padding:15px;min-width:0;box-shadow:0 5px 20px #17171706}.home-stat-top{display:flex;align-items:center;justify-content:space-between;gap:8px}.home-stat-label{font-size:12px;color:#555;font-weight:700}.home-stat-icon{width:35px;height:35px;display:grid;place-items:center;border-radius:11px;background:#fff0f2;color:#c90024;font-size:17px}.home-stat-value{font-size:23px;font-weight:900;display:block;margin:12px 0 3px;color:#171717}.home-stat-note{font-size:10px;color:#999;line-height:1.6}
+.home-grid{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(260px,.85fr);gap:15px;align-items:start}.home-card{background:#fff;border:1px solid #ececef;border-radius:16px;padding:17px;box-shadow:0 5px 20px #17171706;margin-bottom:15px;min-width:0}.home-card-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:13px}.home-card-head h2{font-size:15px;margin:0}.home-card-head small{font-size:11px;color:#999}.home-empty{display:flex;align-items:center;gap:12px;padding:15px 13px;background:#fafafa;border:1px dashed #e5e5e8;border-radius:12px}.home-empty-icon{width:40px;height:40px;flex:none;border-radius:12px;display:grid;place-items:center;background:#fff0f2;color:#c90024;font-size:19px}.home-empty strong{display:block;font-size:12px;margin-bottom:4px}.home-empty span{font-size:11px;color:#888;line-height:1.7}
+.quick-grid{display:grid;grid-template-columns:1fr 1fr;gap:9px}.quick-link{display:flex;align-items:center;gap:10px;text-align:right;padding:12px;border:1px solid #eee;border-radius:12px;background:#fff;color:#222;transition:.15s}.quick-link:hover{border-color:#f2b8c1;background:#fff8f9}.quick-link-icon{width:34px;height:34px;flex:none;display:grid;place-items:center;border-radius:10px;background:#171717;color:#fff;font-size:16px}.quick-link strong{display:block;font-size:11px}.quick-link small{display:block;font-size:10px;color:#999;margin-top:3px}
+.home-note{display:flex;gap:10px;align-items:flex-start;padding:13px;border-radius:12px;background:#fff7f8;border:1px solid #ffe2e6;color:#6f2632;font-size:11px;line-height:1.8}.home-note b{display:block;color:#292124;margin-bottom:2px}
+@media(max-width:950px){.home-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.home-grid{grid-template-columns:1fr}}
+@media(max-width:650px){.home-hero{padding:20px 17px;border-radius:16px;align-items:flex-start;flex-direction:column;gap:13px}.home-hero h1{font-size:22px}.home-hero:after{font-size:135px;left:10px;top:-20px}.hero-date{min-width:0;width:100%;text-align:right;padding:8px 11px}.hero-date strong{display:inline;margin-right:6px}.home-stats{gap:8px}.home-stat{padding:12px}.home-stat-label{font-size:11px}.home-stat-icon{width:31px;height:31px}.home-stat-value{font-size:21px;margin:9px 0 2px}.home-grid{gap:0}.home-card{padding:14px}.quick-grid{gap:7px}.quick-link{padding:10px 8px;gap:7px}.quick-link-icon{width:30px;height:30px}.home-section-title{margin:18px 0 10px}}
+
 </style>
 </head>
 <body>
@@ -63,21 +77,51 @@
 </aside>
 <main class="main">
 <section class="view active" id="home">
-  <div class="welcome"><div><h1>صباح الخير 👋</h1><p>مرحباً بك في مساحة العمل اليومية لفرع طنجة.</p></div><div class="branch">📍 SEVEN MARKET TANGER</div></div>
-  <div class="stats">
-    <div class="stat"><div class="stathead"><span>طلبات جديدة</span><span class="ico">♧</span></div><strong>—</strong><small>تظهر بعد ربط النظام</small></div>
-    <div class="stat"><div class="stathead"><span>قيد التحضير</span><span class="ico">◷</span></div><strong>—</strong><small>الطلبات التي تعمل عليها</small></div>
-    <div class="stat"><div class="stathead"><span>منتجات بانتظار المراجعة</span><span class="ico">▣</span></div><strong>—</strong><small>اقتراحاتك المرسلة للمدير</small></div>
-    <div class="stat"><div class="stathead"><span>نشاط اليوم</span><span class="ico">↗</span></div><strong>—</strong><small>يسجل باسم حساب الموظف</small></div>
+  <div class="home-hero">
+    <div class="hero-copy">
+      <div class="hero-eyebrow">SEVEN MARKET STORE · مساحة الموظفين</div>
+      <h1 id="homeGreeting">مرحبا بك 👋</h1>
+      <p>كل ما تحتاجه لمتابعة عملك اليومي في مكان واحد.</p>
+    </div>
+    <div class="hero-date"><span>اليوم</span><strong id="homeDate">SEVEN MARKET TANGER</strong></div>
   </div>
-  <div class="content">
+
+  <div class="home-section-title">
+    <div><h2>ملخص العمل</h2><p>نظرة سريعة على نشاط الفرع</p></div>
+    <span class="pill">فرع طنجة</span>
+  </div>
+  <div class="home-stats">
+    <div class="home-stat"><div class="home-stat-top"><span class="home-stat-label">طلبات جديدة</span><span class="home-stat-icon">▤</span></div><strong class="home-stat-value">—</strong><div class="home-stat-note">ستظهر عند ربط الطلبات</div></div>
+    <div class="home-stat"><div class="home-stat-top"><span class="home-stat-label">قيد التحضير</span><span class="home-stat-icon">◷</span></div><strong class="home-stat-value">—</strong><div class="home-stat-note">متابعة الطلبات الجارية</div></div>
+    <div class="home-stat"><div class="home-stat-top"><span class="home-stat-label">اقتراحاتي</span><span class="home-stat-icon">＋</span></div><strong class="home-stat-value">—</strong><div class="home-stat-note">بانتظار ربط نظام المراجعة</div></div>
+    <div class="home-stat"><div class="home-stat-top"><span class="home-stat-label">نشاط اليوم</span><span class="home-stat-icon">↗</span></div><strong class="home-stat-value">—</strong><div class="home-stat-note">يظهر بعد تفعيل سجل النشاط</div></div>
+  </div>
+
+  <div class="home-grid">
     <div>
-      <div class="panel"><div class="paneltitle"><h2>الطلبات الجديدة</h2><span class="pill">استقبال الطلبات</span></div><div class="empty"><b>سيتم عرض الطلبات هنا</b>عند ربط هذه الواجهة بنظام الطلبات الحالي.<br>لن تظهر بيانات تجريبية على أنها طلبات حقيقية.</div></div>
-      <div class="panel"><div class="paneltitle"><h2>آخر الطلبات قيد المعالجة</h2><span class="sub">متابعة يومية</span></div><div class="empty">لا توجد بيانات معروضة في نموذج التصميم.</div></div>
+      <div class="home-card">
+        <div class="home-card-head"><h2>الطلبات الجديدة</h2><small>آخر المستجدات</small></div>
+        <div class="home-empty"><span class="home-empty-icon">▤</span><div><strong>لا توجد بيانات معروضة حالياً</strong><span>سيتم عرض الطلبات الحقيقية هنا بعد ربط الواجهة بنظام الطلبات.</span></div></div>
+      </div>
+      <div class="home-card">
+        <div class="home-card-head"><h2>آخر النشاطات</h2><small>سجل الموظف</small></div>
+        <div class="home-empty"><span class="home-empty-icon">↻</span><div><strong>سجل النشاط غير مربوط بعد</strong><span>ستظهر هنا العمليات المرتبطة بحسابك عند تفعيل سجل الموظفين.</span></div></div>
+      </div>
     </div>
     <div>
-      <div class="panel"><div class="paneltitle"><h2>تنبيهات المحل</h2><span class="ico">♢</span></div><div class="empty">ستظهر تنبيهات الطلبات الجديدة وملاحظات الإدارة هنا.</div></div>
-      <div class="panel"><div class="paneltitle"><h2>آخر النشاطات</h2><span class="sub">سجل الموظف</span></div><div class="activity"><span class="dot"></span><div>سيتم تسجيل العمليات باسم الموظف<small>بعد تفعيل حسابات الموظفين</small></div></div><div class="activity"><span class="dot" style="background:#bbb"></span><div>اقتراحات المنتجات تنتظر موافقة المدير<small>لا يتم نشر أي منتج تلقائياً</small></div></div></div>
+      <div class="home-card">
+        <div class="home-card-head"><h2>اختصارات سريعة</h2><small>الوصول المباشر</small></div>
+        <div class="quick-grid">
+          <button class="quick-link" type="button" data-go="orders"><span class="quick-link-icon">▤</span><span><strong>الطلبات</strong><small>متابعة طلبات الزبائن</small></span></button>
+          <button class="quick-link" type="button" data-go="proposal"><span class="quick-link-icon">＋</span><span><strong>اقتراح منتج</strong><small>إرسال اقتراح للمدير</small></span></button>
+          <button class="quick-link" type="button" data-go="proposals"><span class="quick-link-icon">◷</span><span><strong>طلباتي</strong><small>متابعة حالة الاقتراحات</small></span></button>
+          <button class="quick-link" type="button" data-go="activity"><span class="quick-link-icon">↗</span><span><strong>سجل النشاط</strong><small>مراجعة عملياتك</small></span></button>
+        </div>
+      </div>
+      <div class="home-card">
+        <div class="home-card-head"><h2>تنبيهات الإدارة</h2><small>مركز التنبيهات</small></div>
+        <div class="home-note"><span>ⓘ</span><div><b>ابقَ على اطلاع</b>ستظهر هنا تنبيهات الإدارة والطلبات الجديدة بعد تفعيل الإشعارات.</div></div>
+      </div>
     </div>
   </div>
 </section>
@@ -135,7 +179,17 @@ async function staffLogout() {
   if (button) { button.disabled = false; button.textContent = "تسجيل الخروج"; }
 }
 
+function updateHomeGreeting() {
+  const hour = new Date().getHours();
+  const greeting = hour < 12 ? "صباح الخير" : hour < 18 ? "نهارك مبروك" : "مساء الخير";
+  const heading = document.getElementById("homeGreeting");
+  const date = document.getElementById("homeDate");
+  if (heading) heading.textContent = greeting + " 👋";
+  if (date) date.textContent = new Intl.DateTimeFormat("ar-MA", {weekday:"long",day:"numeric",month:"long"}).format(new Date());
+}
+
 function showStoreApp(employee) {
+  updateHomeGreeting();
   document.getElementById("storeLogin").style.display = "none";
   document.getElementById("appShell").style.display = "block";
   const name = employee && employee.display_name ? employee.display_name : "موظف المحل";
