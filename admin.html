@@ -241,18 +241,19 @@ button.secondary{background:#343a40}
 }
 
 
-/* الصفحة الرئيسية: اختصارات مباشرة للخدمات */
+/* الصفحة الرئيسية: اختصارات مربعة وواضحة */
 .home-shortcut-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:11px;margin-top:14px}
 .home-shortcut-grid button{
-  display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:7px;
-  min-height:125px;margin:0;padding:15px;text-align:right;background:#fff;color:#242424;
-  border:1px solid #e5e7eb;border-radius:13px;box-shadow:0 2px 8px #11111106
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;
+  width:100%;min-width:0;aspect-ratio:1/1;min-height:0;margin:0;padding:12px;
+  text-align:center;background:#fff;color:#242424;
+  border:1px solid #e5e7eb;border-radius:15px;box-shadow:0 2px 8px #11111108
 }
 .home-shortcut-grid button:hover{border-color:#D71920;background:#fffafa}
-.home-shortcut-grid button>span{font-size:23px;line-height:1}
-.home-shortcut-grid button strong{font-size:14px}
-.home-shortcut-grid button small{font-size:12px;font-weight:normal;color:#777;line-height:1.5}
-@media(max-width:700px){.home-shortcut-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.home-shortcut-grid button{min-height:112px;padding:12px}}
+.home-shortcut-grid button>span{font-size:27px;line-height:1}
+.home-shortcut-grid button strong{font-size:14px;line-height:1.4}
+.home-shortcut-grid button small{font-size:11px;font-weight:normal;color:#777;line-height:1.45}
+@media(max-width:700px){.home-shortcut-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.home-shortcut-grid button{padding:10px}.home-shortcut-grid button>span{font-size:25px}.home-shortcut-grid button strong{font-size:13px}.home-shortcut-grid button small{font-size:10px}}
 
 
 .category-create-box{background:#fafafa;border:1px solid #e8eaed;border-radius:12px;padding:13px;margin:12px 0}.category-create-box h3{font-size:15px;margin:0 0 8px}.category-create-box .fields{align-items:center}.category-create-box button{margin:7px 0}.category-group{border:1px solid #e7e8eb;border-radius:12px;padding:12px;margin:10px 0;background:#fff}.category-group-head{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}.category-group-head strong{font-size:15px}.category-row{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:9px 0;border-top:1px solid #f0f0f0}.category-row:first-of-type{margin-top:8px}.category-actions{display:flex;gap:6px}.category-actions button{width:auto;min-height:36px;margin:0;padding:7px 10px;font-size:12px}.category-actions .category-delete{background:#fff0f0;color:#a51b28;border:1px solid #f2d5d8}@media(max-width:550px){.category-create-box .fields{grid-template-columns:1fr}.category-row{align-items:flex-start}.category-actions button{padding:7px;font-size:11px}}
