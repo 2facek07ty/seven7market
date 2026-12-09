@@ -11,6 +11,19 @@ ALTER TABLE products ADD COLUMN unit_type TEXT NOT NULL DEFAULT 'piece'
 CREATE UNIQUE INDEX IF NOT EXISTS idx_products_barcode_unique
   ON products(barcode) WHERE barcode IS NOT NULL AND trim(barcode) <> '';
 
+
+CREATE TABLE IF NOT EXISTS pos_login_attempts (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  branch_id INTEGER NOT NULL,
+  username TEXT NOT NULL,
+  terminal_code TEXT NOT NULL,
+  succeeded INTEGER NOT NULL DEFAULT 0,
+  attempted_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE INDEX IF NOT EXISTS idx_pos_login_attempts_lookup
+  ON pos_login_attempts(branch_id, username, terminal_code, attempted_at);
+
 CREATE TABLE IF NOT EXISTS pos_employees (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   branch_id INTEGER NOT NULL,
