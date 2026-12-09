@@ -143,6 +143,7 @@ footer{text-align:center;padding:26px 15px 30px;color:#85858c;background:white;m
 .display-area-section{border-color:#f1d9de;background:linear-gradient(180deg,#fff 0%,#fffafb 100%)}
 .group-products{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:13px;min-width:0}
 .search-products{width:100%}
+.product-breadcrumb{display:flex;align-items:center;gap:9px;margin:0 0 14px;padding:10px 13px;border:1px solid #f0e5e8;border-radius:12px;background:#fff;color:#817980;font-size:12px}.product-breadcrumb button{border:0;background:transparent;color:#bd1835;font:inherit;font-weight:800;padding:0;cursor:pointer}.product-breadcrumb strong{color:#26252a;font-weight:900}.product-breadcrumb[hidden]{display:none}
 .load-more-button{display:block;width:min(100%,320px);margin:4px auto 28px;padding:13px 18px;border:1px solid #f0cbd2;border-radius:12px;background:#fff;color:var(--red);font-size:14px;font-weight:900;box-shadow:0 4px 14px #00000006;transition:.2s}
 .load-more-button:hover{background:#fff3f5;border-color:#e8aab5;transform:translateY(-1px)}
 .load-more-button:disabled{opacity:.65;cursor:wait;transform:none}
@@ -1170,6 +1171,10 @@ button,input,select,textarea{font:inherit}
 
   <div class="layout" id="shop">
     <section id="productArea" hidden>
+      <div class="product-breadcrumb" id="productBreadcrumb">
+        <button type="button" onclick="backToCategories()">الرئيسية</button>
+        <span>←</span><strong id="breadcrumbCategory">القسم</strong>
+      </div>
       <div class="section-heading">
         <div>
           <h2 id="productsTitle">اختر قسماً لعرض منتجاته</h2>
@@ -1615,6 +1620,20 @@ function renderOffers() {
   container.innerHTML = offers.map(productCard).join("");
 }
 
+function setStoreBrowseView(browsing) {
+  const homeSections = [
+    document.getElementById("homeCarousel"),
+    document.getElementById("categoryDiscovery"),
+    document.querySelector(".new-section"),
+    document.getElementById("offersSection")
+  ];
+  homeSections.forEach(section => {
+    if (section) section.hidden = browsing;
+  });
+  const searchWrap = document.querySelector(".search-wrap");
+  if (searchWrap) searchWrap.hidden = false;
+}
+
 function filterCategory(category, element) {
   selectedCategory = category;
   selectedSubcategory = "";
@@ -1652,8 +1671,13 @@ function renderProducts() {
   const productArea = document.getElementById("productArea");
   const backButton = document.getElementById("backToCategories");
   const browsing = selectedCategory !== "all" || Boolean(search);
+  setStoreBrowseView(browsing);
   if (productArea) productArea.hidden = !browsing;
   if (backButton) backButton.hidden = !browsing;
+  const breadcrumb = document.getElementById("productBreadcrumb");
+  const breadcrumbCategory = document.getElementById("breadcrumbCategory");
+  if (breadcrumb) breadcrumb.hidden = !browsing;
+  if (breadcrumbCategory) breadcrumbCategory.textContent = search ? "نتائج البحث" : (categoryNames[selectedCategory] || selectedCategory || "المنتجات");
   renderDisplayAreas(search);
   const title = document.getElementById("productsTitle");
   if (title) title.textContent = search ? "نتائج البحث" : (categoryNames[selectedCategory] || selectedCategory || "المنتجات");
