@@ -206,6 +206,28 @@ async function getDefaultBranch(db) {
   ).first();
 }
 
+
+async function hashPosPin(pin, saltHex) {
+  const salt = saltHex
+    ? Uint8Array.from(saltHex.match(/.{1,2}/g).map(byte => parseInt(byte, 16)))
+    : crypto.getRandomValues(new Uint8Array(16));
+  const key = await crypto.subtle.importKey(
+    "raw",
+    new TextEncoder().encode(pin),
+    "PBKDF2",
+    false,
+    ["deriveBits"]
+  );
+  const bits = await crypto.subtle.deriveBits(
+    { name: "PBKDF2", salt, iterations: 120000, hash: "SHA-256" },
+    key,
+    256
+  );
+  const hash = Array.from(new Uint8Array(bits), byte => byte.toString(16).padStart(2, "0")).join("");
+  const saltValue = Array.from(salt, byte => byte.toString(16).padStart(2, "0")).join("");
+  return { salt: saltValue, hash };
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
@@ -273,6 +295,111 @@ export default {
           200,
           { "Set-Cookie": clearSessionCookie() }
         );
+      }
+
+      // إدارة موظفي وأجهزة الكاشير — للمدير العام فقط
+      if (path === "/api/pos/employees" || /^\/api\/pos\/employees\/\d+$/.test(path)) {
+        if (!(await verifySession(request, env.ADMIN_PASSWORD))) {
+          return json({ error: "يجب تسجيل الدخول بحساب المدير" }, 401);
+        }
+        try {
+          if (path === "/api/pos/employees" && method === "GET") {
+            const branchId = Number(url.searchParams.get("branch_id") || 0);
+            if (!Number.isInteger(branchId) || branchId <= 0) return json({ error: "رقم الفرع غير صحيح" }, 400);
+            const rows = await env.DB.prepare(
+              "SELECT id, branch_id, username, display_name, role, is_active, created_at FROM pos_employees WHERE branch_id = ? ORDER BY display_name"
+            ).bind(branchId).all();
+            return json(rows.results);
+          }
+          if (path === "/api/pos/employees" && method === "POST") {
+            const data = await request.json();
+            const branchId = Number(data.branch_id);
+            const username = typeof data.username === "string" ? data.username.trim().toLowerCase() : "";
+            const displayName = typeof data.display_name === "string" ? data.display_name.trim() : "";
+            const pin = typeof data.pin === "string" ? data.pin : "";
+            const role = data.role === "branch_manager" ? "branch_manager" : "cashier";
+            if (!Number.isInteger(branchId) || branchId <= 0 || !username || username.length > 40 ||
+                !/^[a-z0-9._-]+$/.test(username) || !displayName || displayName.length > 80 ||
+                !/^\d{4,8}$/.test(pin)) {
+              return json({ error: "تحقق من الفرع واسم المستخدم والاسم ورقم PIN (من 4 إلى 8 أرقام)" }, 400);
+            }
+            const branch = await env.DB.prepare("SELECT id FROM branches WHERE id = ? AND is_active = 1").bind(branchId).first();
+            if (!branch) return json({ error: "الفرع غير موجود أو غير نشط" }, 404);
+            const existing = await env.DB.prepare("SELECT id FROM pos_employees WHERE branch_id = ? AND username = ?").bind(branchId, username).first();
+            if (existing) return json({ error: "اسم المستخدم مستخدم بالفعل في هذا الفرع" }, 409);
+            const credentials = await hashPosPin(pin);
+            await env.DB.prepare(
+              "INSERT INTO pos_employees (branch_id, username, display_name, pin_hash) VALUES (?, ?, ?, ?)"
+            ).bind(branchId, username, displayName, credentials.salt + ":" + credentials.hash).run();
+            return json({ success: true, message: "تم إنشاء حساب الموظف" }, 201);
+          }
+          const match = path.match(/^\/api\/pos\/employees\/(\d+)$/);
+          if (match && method === "PATCH") {
+            const id = Number(match[1]);
+            const data = await request.json();
+            const active = data.is_active === true || data.is_active === 1 ? 1 :
+              data.is_active === false || data.is_active === 0 ? 0 : null;
+            if (active === null) return json({ error: "حالة الحساب غير صحيحة" }, 400);
+            const result = await env.DB.prepare("UPDATE pos_employees SET is_active = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?").bind(active, id).run();
+            if (!Number(result.meta?.changes || 0)) return json({ error: "الموظف غير موجود" }, 404);
+            if (!active) {
+              await env.DB.prepare("UPDATE pos_employee_sessions SET revoked_at = CURRENT_TIMESTAMP WHERE employee_id = ? AND revoked_at IS NULL").bind(id).run();
+            }
+            return json({ success: true });
+          }
+        } catch (error) {
+          return json({ error: "تعذر إدارة حسابات الموظفين. تأكد من تطبيق ترحيل قاعدة بيانات POS." }, 500);
+        }
+      }
+
+      if (path === "/api/pos/terminals" || /^\/api\/pos\/terminals\/\d+$/.test(path)) {
+        if (!(await verifySession(request, env.ADMIN_PASSWORD))) {
+          return json({ error: "يجب تسجيل الدخول بحساب المدير" }, 401);
+        }
+        try {
+          if (path === "/api/pos/terminals" && method === "GET") {
+            const branchId = Number(url.searchParams.get("branch_id") || 0);
+            if (!Number.isInteger(branchId) || branchId <= 0) return json({ error: "رقم الفرع غير صحيح" }, 400);
+            const rows = await env.DB.prepare(
+              "SELECT id, branch_id, terminal_code, terminal_name, device_type, is_active, created_at FROM pos_terminals WHERE branch_id = ? ORDER BY id"
+            ).bind(branchId).all();
+            return json(rows.results);
+          }
+          if (path === "/api/pos/terminals" && method === "POST") {
+            const data = await request.json();
+            const branchId = Number(data.branch_id);
+            const code = typeof data.terminal_code === "string" ? data.terminal_code.trim().toUpperCase() : "";
+            const name = typeof data.terminal_name === "string" ? data.terminal_name.trim() : "";
+            const deviceType = ["computer", "tablet", "phone"].includes(data.device_type) ? data.device_type : "computer";
+            if (!Number.isInteger(branchId) || branchId <= 0 || !/^[A-Z0-9_-]{2,30}$/.test(code) || !name || name.length > 80) {
+              return json({ error: "تحقق من الفرع ورمز الجهاز واسمه" }, 400);
+            }
+            const branch = await env.DB.prepare("SELECT id FROM branches WHERE id = ? AND is_active = 1").bind(branchId).first();
+            if (!branch) return json({ error: "الفرع غير موجود أو غير نشط" }, 404);
+            await env.DB.prepare(
+              "INSERT INTO pos_terminals (branch_id, terminal_code, terminal_name, device_type) VALUES (?, ?, ?, ?)"
+            ).bind(branchId, code, name, deviceType).run();
+            return json({ success: true, message: "تم تسجيل جهاز الكاشير" }, 201);
+          }
+          const match = path.match(/^\/api\/pos\/terminals\/(\d+)$/);
+          if (match && method === "PATCH") {
+            const id = Number(match[1]);
+            const data = await request.json();
+            const active = data.is_active === true || data.is_active === 1 ? 1 :
+              data.is_active === false || data.is_active === 0 ? 0 : null;
+            if (active === null) return json({ error: "حالة الجهاز غير صحيحة" }, 400);
+            const result = await env.DB.prepare("UPDATE pos_terminals SET is_active = ? WHERE id = ?").bind(active, id).run();
+            if (!Number(result.meta?.changes || 0)) return json({ error: "الجهاز غير موجود" }, 404);
+            if (!active) {
+              await env.DB.prepare(
+                "UPDATE pos_employee_sessions SET revoked_at = CURRENT_TIMESTAMP WHERE terminal_id = ? AND revoked_at IS NULL"
+              ).bind(id).run();
+            }
+            return json({ success: true });
+          }
+        } catch (error) {
+          return json({ error: "تعذر إدارة أجهزة الكاشير. تأكد من تطبيق ترحيل قاعدة بيانات POS." }, 500);
+        }
       }
 
       // الفروع النشطة
