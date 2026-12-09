@@ -1216,7 +1216,7 @@ function renderSubcategoryFilters() {
   const entries = Object.entries(subcategoryCounts || {}).filter(([name, count]) => name && Number(count) > 0);
   if (selectedCategory === "all" || !entries.length) { host.hidden = true; host.innerHTML = ""; return; }
   host.hidden = false;
-  const total = entries.reduce((sum, entry) => sum + Number(entry[1] || 0), 0);
+  const total = categoryProductCount(selectedCategory);
   const allButton = '<button type="button" class="subcategory-chip' + (selectedSubcategory ? '' : ' active') + '" data-subcategory="" onclick="filterSubcategory(this.dataset.subcategory)">الكل <small>' + total + '</small></button>';
   const chips = entries.map(([name, count]) => '<button type="button" class="subcategory-chip' + (selectedSubcategory === name ? ' active' : '') + '" data-subcategory="' + escapeHTML(name) + '" onclick="filterSubcategory(this.dataset.subcategory)">' + escapeHTML(name) + ' <small>' + Number(count) + '</small></button>').join('');
   host.innerHTML = allButton + chips;
