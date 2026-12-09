@@ -241,7 +241,7 @@ async function sha256Hex(value) {
 
 async function verifyPosSession(request, db) {
   const cookie = request.headers.get("Cookie") || "";
-  const match = cookie.match(/(?:^|;\\s*)seven_pos_session=([^;]+)/);
+  const match = cookie.match(/(?:^|;\s*)seven_pos_session=([^;]+)/);
   if (!match) return null;
 
   try {
