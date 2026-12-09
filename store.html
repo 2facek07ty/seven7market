@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#c90024">
+<title>SEVEN MARKET STORE</title>
+<style>
+:root{--red:#c90024;--red2:#a9001d;--ink:#171717;--muted:#737373;--line:#ececef;--bg:#f5f6f8;--white:#fff;--green:#138a52;--amber:#b66a00;--shadow:0 8px 28px #1717170a}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font-family:Arial,Tahoma,sans-serif}button,input,select,textarea{font:inherit}button{cursor:pointer}.top{height:72px;background:#fff;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;padding:0 24px;position:sticky;top:0;z-index:5}.brand{display:flex;align-items:center;gap:10px;font-weight:900;font-size:22px;letter-spacing:-.7px}.mark{background:var(--red);color:#fff;border-radius:12px;padding:9px 11px;font-size:18px}.brand b{color:var(--red)}.topright{display:flex;align-items:center;gap:18px;color:#555;font-size:13px}.online{color:var(--green);background:#e9f8ef;border-radius:30px;padding:8px 12px;font-weight:bold}.layout{display:grid;grid-template-columns:240px minmax(0,1fr);min-height:calc(100vh - 72px)}aside{background:#fff;border-left:1px solid var(--line);padding:20px 14px;display:flex;flex-direction:column;gap:7px}.staff{padding:14px;background:#fff5f6;border:1px solid #ffe0e4;border-radius:15px;margin-bottom:10px}.staff small{color:var(--muted)}.staff strong{display:block;margin:7px 0 3px}.nav{border:0;background:transparent;text-align:right;padding:13px 14px;border-radius:11px;color:#444;font-weight:700}.nav.active,.nav:hover{background:#fff0f2;color:var(--red)}.nav span{display:inline-block;width:28px;font-size:17px}.asidefoot{margin-top:auto;color:#999;font-size:11px;line-height:1.8;padding:12px}.main{padding:26px;max-width:1500px;width:100%;margin:auto}.welcome{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:22px}.welcome h1{font-size:25px;margin:0 0 7px}.welcome p{margin:0;color:var(--muted);font-size:13px}.branch{border:1px solid var(--line);background:#fff;padding:10px 14px;border-radius:11px;font-size:13px}.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin-bottom:20px}.stat,.panel{background:#fff;border:1px solid var(--line);border-radius:16px;box-shadow:var(--shadow)}.stat{padding:17px}.stathead{display:flex;justify-content:space-between;align-items:center;color:#666;font-size:13px}.ico{width:38px;height:38px;display:grid;place-items:center;background:#fff0f2;color:var(--red);border-radius:12px;font-size:19px}.stat strong{display:block;font-size:28px;margin-top:13px}.stat small{color:#888;font-size:11px}.content{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(270px,.85fr);gap:16px}.panel{padding:18px;margin-bottom:16px}.paneltitle{display:flex;justify-content:space-between;align-items:center;margin-bottom:15px}.paneltitle h2{font-size:17px;margin:0}.sub{color:var(--muted);font-size:12px}.pill{font-size:11px;border-radius:30px;padding:6px 10px;background:#fff0f2;color:var(--red);font-weight:bold}.order{display:grid;grid-template-columns:1fr auto;gap:12px;padding:14px 0;border-top:1px solid var(--line)}.order:first-of-type{border-top:0}.order strong{font-size:14px}.order p{margin:6px 0;color:#777;font-size:12px}.order .amount{font-weight:bold;color:var(--red);white-space:nowrap}.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:9px}.btn{border:0;border-radius:9px;padding:9px 13px;background:var(--red);color:#fff;font-weight:bold;font-size:12px}.btn.secondary{background:#fff;color:#444;border:1px solid var(--line)}.btn:disabled{opacity:.45;cursor:not-allowed}.empty{padding:25px 10px;text-align:center;color:#888;font-size:13px;line-height:1.9}.empty b{display:block;color:#444;font-size:14px;margin-bottom:4px}.activity{padding:12px 0;border-top:1px solid var(--line);font-size:12px;display:flex;gap:10px;align-items:flex-start}.dot{width:9px;height:9px;border-radius:50%;background:var(--red);margin-top:4px;flex:none}.activity small{display:block;color:#999;margin-top:5px}.view{display:none}.view.active{display:block}.formgrid{display:grid;grid-template-columns:1fr 1fr;gap:12px}.field{display:flex;flex-direction:column;gap:7px}.field.full{grid-column:1/-1}.field label{font-size:12px;font-weight:bold;color:#555}.field input,.field select,.field textarea{border:1px solid #ddd;border-radius:10px;padding:12px;background:#fff;min-width:0}.field textarea{min-height:85px;resize:vertical}.notice{background:#fff8e9;border:1px solid #f5e2b9;color:#79510d;border-radius:12px;padding:12px;font-size:12px;line-height:1.8;margin-bottom:15px}.submitrow{display:flex;align-items:center;gap:12px;margin-top:15px}.submitrow small{color:#888;font-size:11px}.sectionhead{margin-bottom:18px}.sectionhead h1{margin:0 0 6px;font-size:23px}.sectionhead p{margin:0;color:#777;font-size:13px}.tag{display:inline-block;background:#f1f2f4;border-radius:7px;padding:5px 8px;font-size:10px;color:#666}
+@media(max-width:950px){.layout{grid-template-columns:200px 1fr}.stats{grid-template-columns:repeat(2,1fr)}.content{grid-template-columns:1fr}}
+@media(max-width:650px){.top{height:62px;padding:0 13px}.brand{font-size:17px}.topright .branchtop{display:none}.layout{display:block}aside{position:sticky;top:62px;z-index:4;border-left:0;border-bottom:1px solid var(--line);padding:7px;display:flex;flex-direction:row;overflow:auto}.staff,.asidefoot{display:none}.nav{white-space:nowrap;padding:10px 12px;font-size:12px}.nav span{width:auto;margin-left:5px}.main{padding:16px 12px}.welcome{align-items:flex-start;flex-direction:column}.welcome h1{font-size:21px}.stats{gap:9px}.stat{padding:13px}.stat strong{font-size:23px}.stathead{font-size:11px}.ico{width:32px;height:32px}.formgrid{grid-template-columns:1fr}.field.full{grid-column:auto}}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="brand"><span class="mark">7</span><span><b>SEVEN</b> MARKET <small style="font-size:11px;color:#888">STORE</small></span></div>
+  <div class="topright"><span class="online">● متصل</span><span class="branchtop">فرع طنجة</span><span>حساب الموظف ▾</span></div>
+</header>
+<div class="layout">
+<aside>
+  <div class="staff"><small>مساحة العمل</small><strong>موظف المحل</strong><span class="tag">واجهة الموظفين</span></div>
+  <button class="nav active" data-view="home"><span>⌂</span>الرئيسية</button>
+  <button class="nav" data-view="orders"><span>▤</span>الطلبات <b style="color:var(--red)">•</b></button>
+  <button class="nav" data-view="proposal"><span>＋</span>اقتراح منتج</button>
+  <button class="nav" data-view="proposals"><span>◷</span>طلباتي للمراجعة</button>
+  <button class="nav" data-view="activity"><span>↻</span>سجل النشاط</button>
+  <div class="asidefoot">SEVEN MARKET STORE<br>واجهة تشغيل الموظفين — نسخة التصميم الأولية</div>
+</aside>
+<main class="main">
+<section class="view active" id="home">
+  <div class="welcome"><div><h1>صباح الخير 👋</h1><p>مرحباً بك في مساحة العمل اليومية لفرع طنجة.</p></div><div class="branch">📍 SEVEN MARKET TANGER</div></div>
+  <div class="stats">
+    <div class="stat"><div class="stathead"><span>طلبات جديدة</span><span class="ico">♧</span></div><strong>—</strong><small>تظهر بعد ربط النظام</small></div>
+    <div class="stat"><div class="stathead"><span>قيد التحضير</span><span class="ico">◷</span></div><strong>—</strong><small>الطلبات التي تعمل عليها</small></div>
+    <div class="stat"><div class="stathead"><span>منتجات بانتظار المراجعة</span><span class="ico">▣</span></div><strong>—</strong><small>اقتراحاتك المرسلة للمدير</small></div>
+    <div class="stat"><div class="stathead"><span>نشاط اليوم</span><span class="ico">↗</span></div><strong>—</strong><small>يسجل باسم حساب الموظف</small></div>
+  </div>
+  <div class="content">
+    <div>
+      <div class="panel"><div class="paneltitle"><h2>الطلبات الجديدة</h2><span class="pill">استقبال الطلبات</span></div><div class="empty"><b>سيتم عرض الطلبات هنا</b>عند ربط هذه الواجهة بنظام الطلبات الحالي.<br>لن تظهر بيانات تجريبية على أنها طلبات حقيقية.</div></div>
+      <div class="panel"><div class="paneltitle"><h2>آخر الطلبات قيد المعالجة</h2><span class="sub">متابعة يومية</span></div><div class="empty">لا توجد بيانات معروضة في نموذج التصميم.</div></div>
+    </div>
+    <div>
+      <div class="panel"><div class="paneltitle"><h2>تنبيهات المحل</h2><span class="ico">♢</span></div><div class="empty">ستظهر تنبيهات الطلبات الجديدة وملاحظات الإدارة هنا.</div></div>
+      <div class="panel"><div class="paneltitle"><h2>آخر النشاطات</h2><span class="sub">سجل الموظف</span></div><div class="activity"><span class="dot"></span><div>سيتم تسجيل العمليات باسم الموظف<small>بعد تفعيل حسابات الموظفين</small></div></div><div class="activity"><span class="dot" style="background:#bbb"></span><div>اقتراحات المنتجات تنتظر موافقة المدير<small>لا يتم نشر أي منتج تلقائياً</small></div></div></div>
+    </div>
+  </div>
+</section>
+<section class="view" id="orders">
+  <div class="sectionhead"><h1>إدارة الطلبات</h1><p>استقبال الطلبات ومتابعة تجهيزها وتسليمها.</p></div>
+  <div class="notice">الربط مع واجهة الطلبات الحالية قيد الإعداد. لن نغيّر حالة أي طلب من هذه الشاشة قبل إضافة تسجيل دخول الموظفين وصلاحياته.</div>
+  <div class="panel"><div class="paneltitle"><h2>قائمة الطلبات</h2><span class="pill">تحديث تلقائي لاحقاً</span></div><div class="empty">ستظهر الطلبات الجديدة هنا، مع أزرار قبول الطلب وتحديث حالته.</div></div>
+</section>
+<section class="view" id="proposal">
+  <div class="sectionhead"><h1>اقتراح إضافة منتج</h1><p>أرسل بيانات المنتج إلى المدير للمراجعة قبل نشره في المتجر.</p></div>
+  <div class="notice">مهم: إرسال الاقتراح لا يضيف المنتج مباشرة إلى المتجر. يجب أن يراجعه المالك ويوافق عليه أولاً.</div>
+  <div class="panel">
+    <div class="formgrid">
+      <div class="field"><label>اسم المنتج *</label><input placeholder="مثلاً: شاي أخضر ممتاز"></div>
+      <div class="field"><label>القسم *</label><select><option>اختر القسم</option><option>مواد غذائية</option><option>مشروبات</option><option>العناية الشخصية</option><option>الأطفال</option><option>التنظيف</option></select></div>
+      <div class="field"><label>الثمن المقترح (DH) *</label><input type="number" min="0" step=".01" placeholder="0.00"></div>
+      <div class="field"><label>الباركود (اختياري)</label><input placeholder="امسح أو اكتب الباركود"></div>
+      <div class="field"><label>الوحدة</label><select><option>بالقطعة</option><option>بالغرام</option></select></div>
+      <div class="field"><label>رابط صورة المنتج</label><input placeholder="رابط الصورة (يمكن تركه فارغاً)"></div>
+      <div class="field full"><label>ملاحظات / وصف المنتج</label><textarea placeholder="الحجم، الماركة، النوع أو أي معلومات تساعد المدير..."></textarea></div>
+    </div>
+    <div class="submitrow"><button class="btn" disabled>إرسال للمراجعة</button><small>سيتم تفعيل الإرسال بعد ربط حسابات الموظفين ونظام الموافقات.</small></div>
+  </div>
+</section>
+<section class="view" id="proposals">
+  <div class="sectionhead"><h1>طلباتي للمراجعة</h1><p>تابع حالة المنتجات التي اقترحت إضافتها أو تعديلها.</p></div>
+  <div class="panel"><div class="empty">لا توجد بيانات مرتبطة في نسخة التصميم الأولية.</div></div>
+</section>
+<section class="view" id="activity">
+  <div class="sectionhead"><h1>سجل النشاط</h1><p>سجل واضح للعمليات التي ينفذها حساب الموظف.</p></div>
+  <div class="panel"><div class="empty">سيظهر هنا سجل إضافة الاقتراحات وتحديث الطلبات وغيرها بعد تفعيل النظام.</div></div>
+</section>
+</main>
+</div>
+<script>
+document.querySelectorAll('.nav').forEach(btn=>btn.addEventListener('click',()=>{
+ document.querySelectorAll('.nav').forEach(x=>x.classList.toggle('active',x===btn));
+ document.querySelectorAll('.view').forEach(x=>x.classList.toggle('active',x.id===btn.dataset.view));
+ window.scrollTo({top:0,behavior:'smooth'});
+}));
+</script>
+</body>
+</html>
