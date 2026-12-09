@@ -355,7 +355,34 @@ button.secondary{background:#343a40}
 <button type="button" data-section="inventory" onclick="showSection('inventory')">المخزون</button>
 <button type="button" data-section="categories" onclick="showSection('categories')">إدارة الأقسام</button>
 <button type="button" data-section="club" onclick="showSection('club')">SEVEN CLUB</button>
+<button type="button" data-section="staff" onclick="showSection('staff')">الموظفون والأجهزة</button>
 </nav>
+
+<div class="card hidden" data-view="staff" id="staffManagementCard">
+<h2>إدارة موظفي SEVEN MARKET STORE</h2>
+<p class="status">أنشئ جهاز المحل مرة واحدة، ثم أنشئ حساباً مستقلاً لكل موظف. هذه الأدوات للمالك فقط.</p>
+<div class="add-product-section">
+<h3>1. تسجيل جهاز المحل</h3>
+<label>اسم الجهاز</label><input id="staffTerminalName" value="SEVEN MARKET STORE – طنجة" maxlength="80">
+<label>رمز الجهاز</label><input id="staffTerminalCode" placeholder="مثلاً: TANGER-STORE-01" maxlength="30" style="direction:ltr;text-align:left">
+<label>نوع الجهاز</label><select id="staffTerminalType"><option value="tablet">تابليت</option><option value="phone">هاتف</option><option value="computer">حاسوب</option></select>
+<button type="button" onclick="createStoreTerminal()">تسجيل الجهاز</button><div id="staffTerminalMessage" class="status" role="status"></div>
+</div>
+<div class="add-product-section">
+<h3>2. إنشاء حساب موظف</h3>
+<label>الاسم الكامل</label><input id="staffDisplayName" placeholder="اسم الموظف" maxlength="80">
+<label>اسم المستخدم</label><input id="staffNewUsername" placeholder="مثلاً: yassine01" maxlength="40" style="direction:ltr;text-align:left">
+<label>PIN سري من 4 إلى 8 أرقام</label><input id="staffNewPin" type="password" inputmode="numeric" placeholder="••••" minlength="4" maxlength="8">
+<label>الدور</label><select id="staffNewRole"><option value="cashier">موظف</option><option value="branch_manager">مسؤول الفرع</option></select>
+<button type="button" onclick="createStoreEmployee()">إنشاء حساب الموظف</button><div id="staffEmployeeMessage" class="status" role="status"></div>
+</div>
+<div class="add-product-section"><h3>الحسابات والأجهزة المسجلة</h3>
+<button type="button" class="secondary" onclick="loadStoreStaff()">تحديث القائمة</button>
+<div id="staffAccountsList" class="status">اضغط تحديث القائمة لعرض الحسابات والأجهزة.</div>
+</div>
+<p class="status">إذا لم تكن جداول الموظفين مفعّلة بعد، ستظهر رسالة خطأ. لا تُدخل بيانات الموظفين قبل تطبيق ملف التهيئة.</p>
+</div>
+
 
 <div class="card" data-view="orders" id="ordersCard">
 <h2>طلبات الزبائن</h2>
@@ -734,6 +761,84 @@ async function login() {
   }
 }
 
+
+async function createStoreTerminal() {
+  const message = document.getElementById("staffTerminalMessage");
+  const branchId = Number(document.getElementById("branchSelect").value);
+  const terminal_code = document.getElementById("staffTerminalCode").value.trim().toUpperCase();
+  const terminal_name = document.getElementById("staffTerminalName").value.trim();
+  const device_type = document.getElementById("staffTerminalType").value;
+  if (!branchId) { message.textContent = "اختر الفرع أولاً."; return; }
+  if (!/^[A-Z0-9_-]{2,30}$/.test(terminal_code)) { message.textContent = "رمز الجهاز يجب أن يتكون من 2 إلى 30 حرفاً أو رقماً."; return; }
+  try {
+    const result = await api("/api/pos/terminals", {method:"POST",body:JSON.stringify({branch_id:branchId,terminal_code:terminal_code,terminal_name:terminal_name,device_type:device_type})});
+    message.textContent = result.message || "تم تسجيل الجهاز.";
+    await loadStoreStaff();
+  } catch(error) { message.textContent = error.message; }
+}
+
+async function createStoreEmployee() {
+  const message = document.getElementById("staffEmployeeMessage");
+  const branchId = Number(document.getElementById("branchSelect").value);
+  const display_name = document.getElementById("staffDisplayName").value.trim();
+  const username = document.getElementById("staffNewUsername").value.trim().toLowerCase();
+  const pin = document.getElementById("staffNewPin").value;
+  const role = document.getElementById("staffNewRole").value;
+  if (!branchId) { message.textContent = "اختر الفرع أولاً."; return; }
+  if (!display_name || !/^[a-z0-9._-]{1,40}$/.test(username) || !/^\d{4,8}$/.test(pin)) {
+    message.textContent = "تحقق من الاسم واسم المستخدم وPIN (4 إلى 8 أرقام)."; return;
+  }
+  try {
+    const result = await api("/api/pos/employees", {method:"POST",body:JSON.stringify({branch_id:branchId,display_name:display_name,username:username,pin:pin,role:role})});
+    message.textContent = result.message || "تم إنشاء حساب الموظف.";
+    document.getElementById("staffDisplayName").value = "";
+    document.getElementById("staffNewUsername").value = "";
+    document.getElementById("staffNewPin").value = "";
+    await loadStoreStaff();
+  } catch(error) { message.textContent = error.message; }
+}
+
+async function loadStoreStaff() {
+  const target = document.getElementById("staffAccountsList");
+  if (!target) return;
+  const branchId = Number(document.getElementById("branchSelect").value);
+  if (!branchId) { target.textContent = "اختر الفرع أولاً."; return; }
+  target.textContent = "جار تحميل الحسابات والأجهزة...";
+  try {
+    const results = await Promise.all([
+      api("/api/pos/employees?branch_id=" + branchId),
+      api("/api/pos/terminals?branch_id=" + branchId)
+    ]);
+    const employees = results[0], terminals = results[1];
+    const esc = function(value) {
+      return String(value == null ? "" : value).replace(/[&<>"']/g, function(ch) {
+        return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch];
+      });
+    };
+    let html = "<h4>الموظفون</h4>";
+    if (!employees.length) html += "<p>لا توجد حسابات موظفين بعد.</p>";
+    employees.forEach(function(e) {
+      html += '<div class="status">' + esc(e.display_name) + ' — <b>' + esc(e.username) + '</b> — ' +
+        (e.role === "branch_manager" ? "مسؤول الفرع" : "موظف") + ' — ' + (e.is_active ? "نشط" : "معطل") +
+        ' <button type="button" class="secondary" onclick="toggleStoreEmployee(' + Number(e.id) + ',' + (e.is_active ? 0 : 1) + ')">' +
+        (e.is_active ? "تعطيل" : "تفعيل") + '</button></div>';
+    });
+    html += "<h4>الأجهزة</h4>";
+    if (!terminals.length) html += "<p>لم يتم تسجيل جهاز بعد.</p>";
+    terminals.forEach(function(t) {
+      html += '<div class="status">' + esc(t.terminal_name) + ' — <b>' + esc(t.terminal_code) + '</b> — ' + (t.is_active ? "نشط" : "معطل") + '</div>';
+    });
+    target.innerHTML = html;
+  } catch(error) { target.textContent = error.message; }
+}
+
+async function toggleStoreEmployee(id, is_active) {
+  try {
+    await api("/api/pos/employees/" + id, {method:"PATCH",body:JSON.stringify({is_active:is_active})});
+    await loadStoreStaff();
+  } catch(error) { alert(error.message); }
+}
+
 async function loadBranches() {
   const select = document.getElementById("branchSelect");
 
@@ -777,6 +882,7 @@ function showSection(section) {
   if (section === "inventory") loadProducts();
   if (section === "categories") loadCategories();
   if (section === "club") loadClub();
+  if (section === "staff") loadStoreStaff();
 }
 
 async function loadBulkCategoryOptions() {
