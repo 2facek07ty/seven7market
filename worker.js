@@ -102,6 +102,7 @@ function validProduct(data) {
     data.category.trim().length > 0 &&
     data.category.length <= 60 &&
     (data.image === undefined || typeof data.image === "string") &&
+    (data.subcategory === undefined || (typeof data.subcategory === "string" && data.subcategory.length <= 60)) &&
     (data.description === undefined || typeof data.description === "string") &&
     (data.variant_label === undefined || (typeof data.variant_label === "string" && data.variant_label.length <= 100)) &&
     (data.display_areas === undefined || (
@@ -179,6 +180,7 @@ async function ensureProductGroupingSchema(db) {
   try { await db.prepare("ALTER TABLE products ADD COLUMN parent_product_id INTEGER").run(); } catch {}
   try { await db.prepare("ALTER TABLE products ADD COLUMN variant_label TEXT NOT NULL DEFAULT ''").run(); } catch {}
   try { await db.prepare("ALTER TABLE products ADD COLUMN display_areas TEXT NOT NULL DEFAULT '[]'").run(); } catch {}
+  try { await db.prepare("ALTER TABLE products ADD COLUMN subcategory TEXT NOT NULL DEFAULT ''").run(); } catch {}
   await db.prepare("CREATE INDEX IF NOT EXISTS idx_products_parent_product_id ON products(parent_product_id)").run();
 }
 
@@ -328,7 +330,7 @@ export default {
             const total = Number(countRow?.total || 0);
             const offset = (page - 1) * limit;
             const pageResult = await env.DB.prepare(`
-              SELECT p.id, p.name, bp.price AS price, p.category, p.image,
+              SELECT p.id, p.name, bp.price AS price, p.category, p.subcategory, p.image,
                 p.description, p.display_areas, p.created_at, bp.stock_quantity,
                 bp.is_available, bp.branch_id, bp.is_offer, bp.offer_price,
                 bp.offer_ends_at, bp.is_new_featured, p.parent_product_id, p.variant_label
@@ -359,7 +361,7 @@ export default {
             `).bind(activeBranchId, activeBranchId).all();
 
             const recentResult = await env.DB.prepare(`
-              SELECT p.id, p.name, bp.price, p.category, p.image, p.description,
+              SELECT p.id, p.name, bp.price, p.category, p.subcategory, p.image, p.description,
                 p.display_areas, p.created_at, bp.stock_quantity, bp.is_available,
                 bp.branch_id, bp.is_offer, bp.offer_price, bp.offer_ends_at,
                 bp.is_new_featured, p.parent_product_id, p.variant_label
@@ -371,7 +373,7 @@ export default {
             `).bind(activeBranchId).all();
 
             const offersResult = await env.DB.prepare(`
-              SELECT p.id, p.name, bp.price, p.category, p.image, p.description,
+              SELECT p.id, p.name, bp.price, p.category, p.subcategory, p.image, p.description,
                 p.display_areas, p.created_at, bp.stock_quantity, bp.is_available,
                 bp.branch_id, bp.is_offer, bp.offer_price, bp.offer_ends_at,
                 bp.is_new_featured, p.parent_product_id, p.variant_label
@@ -420,7 +422,7 @@ export default {
 
           const { results } = await env.DB.prepare(`
             SELECT
-              p.id, p.name, bp.price AS price, p.category, p.image,
+              p.id, p.name, bp.price AS price, p.category, p.subcategory, p.image,
               p.description, p.display_areas, p.created_at, bp.stock_quantity,
               bp.is_available, bp.branch_id, bp.is_offer,
               bp.offer_price, bp.offer_ends_at, bp.is_new_featured,
@@ -491,6 +493,7 @@ export default {
               bp.product_id,
               p.name,
               p.category,
+              p.subcategory,
               p.image,
               p.description,
               p.display_areas,
@@ -1185,12 +1188,13 @@ export default {
             }
 
             const result = await env.DB.prepare(`
-              INSERT INTO products (name, price, category, image, description, display_areas)
-              VALUES (?, ?, ?, ?, ?, ?)
+              INSERT INTO products (name, price, category, subcategory, image, description, display_areas)
+              VALUES (?, ?, ?, ?, ?, ?, ?)
             `).bind(
               data.name.trim(),
               data.price,
               data.category.trim(),
+              String(data.subcategory || "").trim(),
               data.image || "",
               data.description || "",
               JSON.stringify(data.display_areas || [])
@@ -1252,14 +1256,14 @@ export default {
             if (!branch) return json({ error: "الفرع المحدد غير موجود أو غير نشط" }, 400);
 
             const parentResult = await env.DB.prepare(`
-              INSERT INTO products (name, price, category, image, description, parent_product_id, variant_label, display_areas)
-              VALUES (?, 0, ?, ?, ?, NULL, '', ?)
-            `).bind(name, category, data.image || "", data.description || "", JSON.stringify(data.display_areas || [])).run();
+              INSERT INTO products (name, price, category, subcategory, image, description, parent_product_id, variant_label, display_areas)
+              VALUES (?, 0, ?, ?, ?, ?, NULL, '', ?)
+            `).bind(name, category, String(data.subcategory || "").trim(), data.image || "", data.description || "", JSON.stringify(data.display_areas || [])).run();
             const parentId = Number(parentResult.meta.last_row_id);
             const childStatements = variants.map(variant => env.DB.prepare(`
-              INSERT INTO products (name, price, category, image, description, parent_product_id, variant_label)
-              VALUES (?, 0, ?, ?, ?, ?, ?)
-            `).bind(name, category, variant.image || data.image || "", data.description || "", parentId, variant.label.trim()));
+              INSERT INTO products (name, price, category, subcategory, image, description, parent_product_id, variant_label)
+              VALUES (?, 0, ?, ?, ?, ?, ?, ?)
+            `).bind(name, category, String(data.subcategory || "").trim(), variant.image || data.image || "", data.description || "", parentId, variant.label.trim()));
             await env.DB.batch(childStatements);
             const children = await env.DB.prepare(
               "SELECT id FROM products WHERE parent_product_id = ? ORDER BY id"
@@ -1302,11 +1306,12 @@ export default {
 
             await env.DB.prepare(`
               UPDATE products
-              SET name = ?, category = ?, image = ?, description = ?, variant_label = ?, display_areas = ?
+              SET name = ?, category = ?, subcategory = ?, image = ?, description = ?, variant_label = ?, display_areas = ?
               WHERE id = ?
             `).bind(
               data.name.trim(),
               data.category.trim(),
+              String(data.subcategory || "").trim(),
               data.image || "",
               data.description || "",
               data.variant_label || "",
