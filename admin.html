@@ -1286,6 +1286,7 @@ async function createSecondAdmin() {
   const username = document.getElementById("secondAdminUsername").value.trim().toLowerCase();
   const display_name = document.getElementById("secondAdminDisplayName").value.trim();
   const password = document.getElementById("secondAdminPassword").value;
+  if (password.length < 12 || password.length > 128) { message.textContent = "كلمة المرور يجب أن تكون بين 12 و128 حرفاً."; return; }
   message.textContent = "جار إنشاء الحساب...";
   try {
     const credentials = await deriveAdminCredentials(password);
@@ -1309,6 +1310,7 @@ async function toggleSecondAdmin(id, is_active) {
 async function changeSecondAdminPassword(id) {
   const password = prompt("أدخل كلمة المرور الجديدة (12 حرفاً على الأقل):");
   if (password === null) return;
+  if (password.length < 12 || password.length > 128) { alert("كلمة المرور يجب أن تكون بين 12 و128 حرفاً."); return; }
   try {
     const credentials = await deriveAdminCredentials(password);
     await api("/api/admin/users/" + id + "/password", {method:"PATCH", body:JSON.stringify({password_hash:credentials.password_hash, password_salt:credentials.password_salt})});
@@ -1330,6 +1332,7 @@ function encodeBase64Url(bytes) {
 }
 
 async function deriveAdminCredentials(password, saltText = null, iterations = 600000) {
+  if (typeof password !== "string" || password.length < 12 || password.length > 128) throw new Error("كلمة المرور يجب أن تكون بين 12 و128 حرفاً.");
   const salt = saltText ? decodeBase64Url(saltText) : crypto.getRandomValues(new Uint8Array(16));
   const material = await crypto.subtle.importKey("raw", new TextEncoder().encode(password), "PBKDF2", false, ["deriveBits"]);
   const bits = await crypto.subtle.deriveBits({name:"PBKDF2", salt:salt, iterations:iterations, hash:"SHA-256"}, material, 256);
