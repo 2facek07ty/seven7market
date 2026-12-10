@@ -442,7 +442,7 @@ export default {
           await env.DB.prepare(
             "INSERT INTO admin_login_challenges (username, challenge_hash) VALUES (?, ?)"
           ).bind(username, challengeHash).run();
-          await env.DB.prepare("DELETE FROM admin_login_challenges WHERE created_at < datetime('now', '-1 day')").run();
+          await env.DB.prepare("DELETE FROM admin_login_challenges WHERE created_at < datetime('now', '-5 minutes')").run();
           return json({ challenge, salt, iterations: ADMIN_PASSWORD_ITERATIONS, hash: "SHA-256" });
         } catch {
           return json({ error: "نظام الدخول غير جاهز. تحقق من ترحيل قاعدة البيانات." }, 503);
