@@ -47,4 +47,6 @@ Production activation requires a separate explicit approval after preview tests 
 - The Worker JavaScript syntax and full request behavior must pass the GitHub Actions checks and a Cloudflare Workers preview.
 - PBKDF2 performance must be measured under the actual Workers CPU limit before production use.
 - The current POS schema does not expose attendance/productivity report APIs; those permissions cannot be claimed as implemented until those reports exist.
-- Order item/quantity editing, per-order delivery-fee editing, customer soft deletion/restoration, point adjustments, redemptions, and prize handover still need dedicated APIs and audit events. They are not silently granted by the current route map.
+- Per-order delivery-fee updates and quantity changes for existing order lines now have dedicated manager APIs and audit events. The current order editor deliberately does not add or delete order lines.
+- Customer soft deletion/restoration and attendance/productivity report APIs remain pending because the current storefront/POS schema and UI do not yet expose a complete customer-account or attendance workflow.
+- Manual point corrections, redemptions, and reward handover now have audited SEVEN CLUB endpoints; the monthly prize-ranking/rules configuration remains owner-only and is not part of this implementation.
