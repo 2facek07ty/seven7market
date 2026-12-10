@@ -155,6 +155,9 @@ async function writeAdminAudit(db, actorId, action, targetType, targetId, detail
 function resolveAdminPermission(path, method) {
   if (path === "/api/ads/public" && method === "GET") return null;
   if (path === "/api/admin/challenge" && method === "POST") return null;
+  // These handlers perform their own challenge/session verification before returning data.
+  if (path === "/api/login" && method === "POST") return null;
+  if (path === "/api/admin/session" && method === "GET") return null;
   if (path === "/api/products" && method === "GET") return null;
   if (path === "/api/orders" && method === "POST") return null;
   if (path === "/api/pos/login" && method === "POST") return null;
