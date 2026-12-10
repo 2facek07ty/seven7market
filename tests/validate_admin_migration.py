@@ -7,7 +7,7 @@ db.executescript(migration)
 
 expected = {
     "admin_users", "admin_sessions", "admin_permissions",
-    "admin_audit_logs", "admin_login_attempts"
+    "admin_audit_logs", "admin_login_attempts", "admin_login_challenges"
 }
 actual = {row[0] for row in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
 assert expected.issubset(actual), f"Missing tables: {expected - actual}"
@@ -73,6 +73,8 @@ for permission in ("orders.read", "orders.manage", "club.read", "club.points.man
     assert f'"{permission}"' in worker, f"Missing administrator grant: {permission}"
 assert "verifySession(request, env.ADMIN_PASSWORD)" not in worker, "Legacy shared-password route checks remain"
 assert "ADMIN_BOOTSTRAP_TOKEN" in worker, "One-time owner bootstrap secret is missing"
+assert "ADMIN_PASSWORD_ITERATIONS = 600000" in worker, "Admin password derivation policy is missing"
+assert "admin_login_challenges" in worker, "One-time login challenge flow is missing"
 assert "orders.archive" in worker, "Order archive permission is not separated from order management"
 assert "/delivery-fee" in worker, "Order delivery-fee route is missing"
 assert "/items" in worker, "Order item quantity route is missing"
