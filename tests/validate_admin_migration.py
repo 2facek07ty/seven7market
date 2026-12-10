@@ -1,0 +1,70 @@
+import pathlib
+import sqlite3
+
+migration = pathlib.Path("migrations/0003_admin_accounts_permissions.sql").read_text(encoding="utf-8")
+db = sqlite3.connect(":memory:")
+db.executescript(migration)
+
+expected = {
+    "admin_users", "admin_sessions", "admin_permissions",
+    "admin_audit_logs", "admin_login_attempts"
+}
+actual = {row[0] for row in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+assert expected.issubset(actual), f"Missing tables: {expected - actual}"
+
+db.execute(
+    "INSERT INTO admin_users (username, display_name, password_hash, password_salt, role) VALUES (?, ?, ?, ?, ?)",
+    ("owner01", "Store Owner", "hash", "salt", "owner"),
+)
+owner_id = db.execute("SELECT id FROM admin_users WHERE username='owner01'").fetchone()[0]
+
+for role, username in (("owner", "owner02"), ("admin_two", "manager02")):
+    if role == "admin_two":
+        db.execute(
+            "INSERT INTO admin_users (username, display_name, password_hash, password_salt, role) VALUES (?, ?, ?, ?, ?)",
+            (username, "Second Admin", "hash", "salt", role),
+        )
+        admin_two_id = db.execute("SELECT id FROM admin_users WHERE username=?", (username,)).fetchone()[0]
+    else:
+        try:
+            db.execute(
+                "INSERT INTO admin_users (username, display_name, password_hash, password_salt, role) VALUES (?, ?, ?, ?, ?)",
+                (username, "Another Owner", "hash", "salt", role),
+            )
+            raise AssertionError("A second owner was accepted")
+        except sqlite3.IntegrityError:
+            pass
+
+for permission in ("orders.read", "orders.manage", "club.read", "staff.create", "audit.read"):
+    db.execute(
+        "INSERT INTO admin_permissions (admin_user_id, permission_key, is_allowed, updated_by_admin_id) VALUES (?, ?, 1, ?)",
+        (admin_two_id, permission, owner_id),
+    )
+assert db.execute("SELECT COUNT(*) FROM admin_permissions WHERE admin_user_id=?", (admin_two_id,)).fetchone()[0] == 5
+
+for statement in (
+    "UPDATE admin_audit_logs SET action_key='changed' WHERE id=1",
+    "DELETE FROM admin_audit_logs WHERE id=1",
+):
+    pass
+
+db.execute(
+    "INSERT INTO admin_audit_logs (actor_admin_id, action_key, details_json) VALUES (?, ?, '{}')",
+    (owner_id, "test.created"),
+)
+for statement in (
+    "UPDATE admin_audit_logs SET action_key='tampered' WHERE id=1",
+    "DELETE FROM admin_audit_logs WHERE id=1",
+    "UPDATE admin_users SET role='admin_two' WHERE id=?",
+    "DELETE FROM admin_users WHERE id=?",
+):
+    try:
+        if "admin_users" in statement:
+            db.execute(statement, (owner_id,))
+        else:
+            db.execute(statement)
+        raise AssertionError(f"Expected immutable-data guard: {statement}")
+    except sqlite3.IntegrityError:
+        pass
+
+print("Administrator migration tests passed.")
