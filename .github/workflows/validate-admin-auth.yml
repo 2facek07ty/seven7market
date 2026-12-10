@@ -19,16 +19,19 @@ jobs:
           python-version: "3.x"
       - name: Check Worker JavaScript syntax
         run: node --check worker.js
-      - name: Check administrator setup page JavaScript
+      - name: Check inline JavaScript in administrator pages
         run: |
           python - <<'PY'
           import re
           from pathlib import Path
-          html = Path("admin-setup.html").read_text(encoding="utf-8")
-          scripts = re.findall(r"<script>(.*?)</script>", html, re.S)
-          assert scripts, "No inline setup script found"
-          Path("/tmp/admin-setup-inline.js").write_text("\n".join(scripts), encoding="utf-8")
+          for page in ("admin.html", "admin-setup.html"):
+              html = Path(page).read_text(encoding="utf-8")
+              scripts = re.findall(r"<script>(.*?)</script>", html, re.S)
+              assert scripts, f"No inline script found in {page}"
+              for index, script in enumerate(scripts):
+                  target = Path(f"/tmp/{Path(page).stem}-{index}.js")
+                  target.write_text(script, encoding="utf-8")
           PY
-          node --check /tmp/admin-setup-inline.js
+          for file in /tmp/admin-*.js; do node --check "$file"; done
       - name: Validate administrator D1 migration and immutable records
         run: python tests/validate_admin_migration.py
