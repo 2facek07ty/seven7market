@@ -568,7 +568,17 @@ export default {
           const rows = await env.DB.prepare(
             "SELECT l.id, l.action_key, l.target_type, l.target_id, l.details_json, l.created_at, u.username AS actor_username, u.display_name AS actor_name FROM admin_audit_logs l LEFT JOIN admin_users u ON u.id = l.actor_admin_id ORDER BY l.id DESC LIMIT 100"
           ).all();
-          return json(rows.results || []);
+          const auditRows = rows.results || [];
+          if (actor.role === "owner") return json(auditRows);
+          const safeRows = auditRows.map(row => {
+            let details = {};
+            try { details = JSON.parse(row.details_json || "{}"); } catch { details = {}; }
+            delete details.amount_cents;
+            delete details.sales_this_month;
+            delete details.purchases_count;
+            return { ...row, details_json: JSON.stringify(details) };
+          });
+          return json(safeRows);
         } catch { return json({ error: "تعذر تحميل سجل العمليات" }, 500); }
       }
 
