@@ -18,22 +18,20 @@ db.execute(
 )
 owner_id = db.execute("SELECT id FROM admin_users WHERE username='owner01'").fetchone()[0]
 
-for role, username in (("owner", "owner02"),):
-    if role == "admin_two":
-        db.execute(
-            "INSERT INTO admin_users (username, display_name, password_hash, password_salt, role) VALUES (?, ?, ?, ?, ?)",
-            (username, "Second Admin", "hash", "salt", role),
-        )
-        admin_two_id = db.execute("SELECT id FROM admin_users WHERE username=?", (username,)).fetchone()[0]
-    else:
-        try:
-            db.execute(
-                "INSERT INTO admin_users (username, display_name, password_hash, password_salt, role) VALUES (?, ?, ?, ?, ?)",
-                (username, "Another Owner", "hash", "salt", role),
-            )
-            raise AssertionError("A second owner was accepted")
-        except sqlite3.IntegrityError:
-            pass
+try:
+    db.execute(
+        "INSERT INTO admin_users (username, display_name, password_hash, password_salt, role) VALUES (?, ?, ?, ?, ?)",
+        ("owner02", "Another Owner", "hash", "salt", "owner"),
+    )
+    raise AssertionError("A second owner was accepted")
+except sqlite3.IntegrityError:
+    pass
+
+db.execute(
+    "INSERT INTO admin_users (username, display_name, password_hash, password_salt, role) VALUES (?, ?, ?, ?, ?)",
+    ("manager02", "Second Admin", "hash", "salt", "admin_two"),
+)
+admin_two_id = db.execute("SELECT id FROM admin_users WHERE username='manager02'").fetchone()[0]
 
 for permission in ("orders.read", "orders.manage", "club.read", "club.points.manage", "staff.create", "audit.read"):
     db.execute(
@@ -41,6 +39,7 @@ for permission in ("orders.read", "orders.manage", "club.read", "club.points.man
         (admin_two_id, permission, owner_id),
     )
 assert db.execute("SELECT COUNT(*) FROM admin_permissions WHERE admin_user_id=?", (admin_two_id,)).fetchone()[0] == 6
+
 try:
     db.execute(
         "INSERT INTO admin_users (username, display_name, password_hash, password_salt, role) VALUES (?, ?, ?, ?, ?)",
@@ -68,7 +67,6 @@ for statement in (
         raise AssertionError(f"Expected immutable-data guard: {statement}")
     except sqlite3.IntegrityError:
         pass
-
 
 worker = pathlib.Path("worker.js").read_text(encoding="utf-8")
 for permission in ("orders.read", "orders.manage", "club.read", "club.points.manage", "staff.create", "audit.read"):
