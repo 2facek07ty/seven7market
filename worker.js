@@ -179,27 +179,27 @@ function resolveAdminPermission(path, method) {
   if (path === "/api/branches" && method === "GET") return "orders.read";
   if (path === "/api/orders" && method === "GET") return "orders.read";
   if (path === "/api/orders/archived" && method === "GET") return "orders.read";
-  if (/^\\/api\\/orders\\/\\d+\\/status$/.test(path) && method === "PUT") return "orders.manage";
-  if (/^\\/api\\/orders\\/\\d+\\/(archive|restore)$/.test(path) && method === "PUT") return "orders.manage";
+  if (/^\/api\/orders\/\d+\/status$/.test(path) && method === "PUT") return "orders.manage";
+  if (/^\/api\/orders\/\d+\/(archive|restore)$/.test(path) && method === "PUT") return "orders.manage";
 
   if (path === "/api/pos/employees" && method === "POST") return "staff.create";
-  if (path === "/api/pos/employees" || /^\\/api\\/pos\\/employees\\/\\d+$/.test(path)) return "staff.manage";
-  if (path === "/api/pos/terminals" || /^\\/api\\/pos\\/terminals\\/\\d+$/.test(path)) return "staff.manage";
+  if (path === "/api/pos/employees" || /^\/api\/pos\/employees\/\d+$/.test(path)) return "staff.manage";
+  if (path === "/api/pos/terminals" || /^\/api\/pos\/terminals\/\d+$/.test(path)) return "staff.manage";
   if (path === "/api/pos/schema-status" && method === "GET") return "staff.manage";
 
   if (path === "/api/club/summary" && method === "GET") return "club.read";
   if (path === "/api/club/members" && method === "GET") return "club.read";
-  if (/^\\/api\\/club\\/members\\/\\d+\\/transactions$/.test(path) && method === "GET") return "club.read";
+  if (/^\/api\/club\/members\/\d+\/transactions$/.test(path) && method === "GET") return "club.read";
 
   if (path === "/api/admin/audit" && method === "GET") return "audit.read";
   if (path === "/api/admin/users" && method === "POST") return "admin.manage";
-  if (/^\\/api\\/admin\\/users\\/\\d+\\/(status|password)$/.test(path) && method === "PATCH") return "admin.manage";
+  if (/^\/api\/admin\/users\/\d+\/(status|password)$/.test(path) && method === "PATCH") return "admin.manage";
 
-  if (path === "/api/ads" || /^\\/api\\/ads\\/\\d+$/.test(path)) return "catalog.manage";
-  if (path === "/api/categories" || /^\\/api\\/categories\\/\\d+$/.test(path)) return "catalog.manage";
+  if (path === "/api/ads" || /^\/api\/ads\/\d+$/.test(path)) return "catalog.manage";
+  if (path === "/api/categories" || /^\/api\/categories\/\d+$/.test(path)) return "catalog.manage";
   if (path === "/api/products/bulk-category" || path === "/api/products" ||
-      path === "/api/product-groups" || /^\\/api\\/products\\/\\d+$/.test(path) ||
-      path === "/api/branch-products" || /^\\/api\\/branch-products\\//.test(path) ||
+      path === "/api/product-groups" || /^\/api\/products\/\d+$/.test(path) ||
+      path === "/api/branch-products" || /^\/api\/branch-products\//.test(path) ||
       path === "/api/demo-products") return "catalog.manage";
 
   if (path.startsWith("/api/")) {
@@ -564,7 +564,7 @@ export default {
         }
       }
 
-      const adminUserMatch = path.match(/^\\/api\\/admin\\/users\\/(\\d+)\\/(status|password)$/);
+      const adminUserMatch = path.match(/^\/api\/admin\/users\/(\d+)\/(status|password)$/);
       if (adminUserMatch && method === "PATCH") {
         if (request.headers.get("Origin") !== url.origin) return json({ error: "طلب غير مسموح" }, 403);
         const actor = await getAdminDbSession(request, env.DB).catch(() => null);
@@ -724,7 +724,6 @@ export default {
         try { admin = await getAdminDbSession(request, env.DB); } catch { return json({ error: "نظام الإدارة غير مهيأ. تحقق من ترحيل قاعدة البيانات." }, 503); }
         if (!admin) return json({ error: "يجب تسجيل الدخول بحساب الإدارة" }, 401);
         if (!(await adminHasPermission(env.DB, admin, requiredAdminPermission))) return json({ error: "ليست لديك صلاحية لتنفيذ هذه العملية" }, 403);
-        request = new Request(request, { headers: new Headers(request.headers) });
         authenticatedAdmin = admin;
       }
 
