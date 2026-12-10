@@ -127,6 +127,7 @@ function resolveAdminPermission(path, method) {
 
   if (path === "/api/branches" && method === "GET") return "orders.read";
   if (path === "/api/orders" && method === "GET") return "orders.read";
+  if (path === "/api/orders/summary" && method === "GET") return "orders.read";
   if (path === "/api/orders/archived" && method === "GET") return "orders.read";
   if (/^\/api\/orders\/\d+\/status$/.test(path) && method === "PUT") return "orders.manage";
   if (/^\/api\/orders\/\d+\/delivery-fee$/.test(path) && method === "PUT") return "orders.manage";
@@ -1320,6 +1321,24 @@ export default {
           }
         } catch { return json({ error: "تعذر تحميل بيانات SEVEN CLUB" }, 500); }
       }
+      if (path === "/api/orders/summary" && method === "GET") {
+        try {
+          await ensureOrderArchiveSchema(env.DB);
+          const branch = await getDefaultBranch(env.DB);
+          if (!branch) return json({ new: 0, preparing: 0, ready_for_pickup: 0, out_for_delivery: 0 });
+          const rows = await env.DB.prepare(
+            "SELECT status, COUNT(*) AS total FROM orders WHERE branch_id = ? AND archived_at IS NULL GROUP BY status"
+          ).bind(branch.id).all();
+          const summary = { new: 0, preparing: 0, ready_for_pickup: 0, out_for_delivery: 0 };
+          for (const row of rows.results || []) {
+            if (Object.prototype.hasOwnProperty.call(summary, row.status)) summary[row.status] = Number(row.total || 0);
+          }
+          return json(summary, 200, { "Cache-Control": "no-store" });
+        } catch {
+          return json({ error: "تعذر تحميل ملخص الطلبات" }, 500);
+        }
+      }
+
       // عرض الطلبات النشطة والمؤرشفة للمدير فقط
       if (
         (path === "/api/orders" || path === "/api/orders/archived") &&
