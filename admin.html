@@ -605,6 +605,7 @@ input:focus,select:focus,textarea:focus{
 <button type="button" data-section="club" onclick="showSection('club')">SEVEN CLUB</button>
 <button type="button" data-section="staff" onclick="showSection('staff')">الموظفون والأجهزة</button>
 <button type="button" data-section="admins" onclick="showSection('admins')">المسؤولون</button>
+<button type="button" data-section="audit" onclick="showSection('audit')">سجل العمليات</button>
 </nav>
 
 <div class="card hidden" data-view="ads" id="adsManagementCard">
@@ -666,6 +667,13 @@ input:focus,select:focus,textarea:focus{
 <button type="button" class="secondary" onclick="loadAdminUsers()">تحديث الحسابات</button>
 <div id="adminAccountsList" class="status">اضغط تحديث الحسابات لعرضها.</div>
 </div>
+</div>
+
+<div class="card hidden" data-view="audit" id="adminAuditCard">
+<h2>سجل العمليات الإدارية</h2>
+<p class="status">سجل للقراءة فقط. يعرض اسم المسؤول والعملية والوقت والتفاصيل المسجلة.</p>
+<button type="button" class="secondary" onclick="loadAdminAudit()">تحديث السجل</button>
+<div id="adminAuditList" class="status">جار تحميل السجل...</div>
 </div>
 
 
@@ -1230,6 +1238,26 @@ function escapeAdminHtml(value) {
   });
 }
 
+async function loadAdminAudit() {
+  const list = document.getElementById("adminAuditList");
+  if (!list) return;
+  list.textContent = "جار تحميل السجل...";
+  try {
+    const rows = await api("/api/admin/audit");
+    list.replaceChildren();
+    if (!rows.length) { list.textContent = "لا توجد عمليات مسجلة بعد."; return; }
+    rows.forEach(row => {
+      const item = document.createElement("div");
+      item.className = "club-history-row";
+      let details = "";
+      try { details = JSON.stringify(JSON.parse(row.details_json || "{}")); } catch { details = "تفاصيل غير متاحة"; }
+      item.textContent = (row.created_at || "") + " | " + (row.actor_name || row.actor_username || "النظام") +
+        " | " + row.action_key + " | " + (row.target_type || "") + " #" + (row.target_id || "") + " | " + details;
+      list.appendChild(item);
+    });
+  } catch (error) { list.textContent = error.message; }
+}
+
 async function loadAdminUsers() {
   const list = document.getElementById("adminAccountsList");
   if (!list) return;
@@ -1303,7 +1331,7 @@ function applyAdminAccess(session) {
 
   if (!isOwner) {
     document.querySelectorAll(".admin-nav button").forEach(button => {
-      if (!["orders", "club", "staff"].includes(button.dataset.section)) button.classList.add("hidden");
+      if (!["orders", "club", "staff", "audit"].includes(button.dataset.section)) button.classList.add("hidden");
     });
     document.querySelectorAll('[data-view="home"]').forEach(card => {
       if (card.id !== "homeOrdersOverview") card.classList.add("hidden");
@@ -1501,6 +1529,7 @@ function showSection(section) {
   if (section === "club") loadClub();
   if (section === "staff" && currentAdminSession?.user?.role === "owner") loadStoreStaff();
   if (section === "admins") loadAdminUsers();
+  if (section === "audit") loadAdminAudit();
 }
 
 async function loadBulkCategoryOptions() {
