@@ -35,3 +35,5 @@ jobs:
           for file in /tmp/admin-*.js; do node --check "$file"; done
       - name: Validate administrator D1 migration and immutable records
         run: python tests/validate_admin_migration.py
+      - name: Test administrator route authorization policy
+        run: node tests/validate_admin_routes.mjs
