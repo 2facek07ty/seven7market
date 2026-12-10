@@ -59,21 +59,57 @@ function validAdminVerifier(value, expectedLength) {
   try { return fromBase64Url(value).length === expectedLength; } catch { return false; }
 }
 
-async function verifyAdminProof(verifierHash, challenge, proof) {
-  if (!validAdminVerifier(verifierHash, 32) || !validAdminVerifier(proof, 32)) return false;
-  const key = await crypto.subtle.importKey(
-    "raw",
-    fromBase64Url(verifierHash),
-    { name: "HMAC", hash: "SHA-256" },
-    false,
-    ["verify"]
-  );
-  return crypto.subtle.verify(
-    "HMAC",
+async function adminPepperKey(pepper, usages) {
+  if (typeof pepper !== "string" || pepper.length < 32) throw new Error("ADMIN_PASSWORD_PEPPER is not configured");
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(pepper));
+  return crypto.subtle.importKey("raw", digest, { name: "AES-GCM" }, false, usages);
+}
+
+async function encryptAdminVerifier(verifier, pepper) {
+  if (!validAdminVerifier(verifier, 32)) throw new Error("Invalid password verifier");
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const key = await adminPepperKey(pepper, ["encrypt"]);
+  const encrypted = new Uint8Array(await crypto.subtle.encrypt(
+    { name: "AES-GCM", iv },
     key,
-    fromBase64Url(proof),
-    new TextEncoder().encode(challenge)
-  );
+    fromBase64Url(verifier)
+  ));
+  const packed = new Uint8Array(iv.length + encrypted.length);
+  packed.set(iv, 0);
+  packed.set(encrypted, iv.length);
+  return toBase64Url(packed);
+}
+
+async function decryptAdminVerifier(encryptedVerifier, pepper) {
+  const packed = fromBase64Url(encryptedVerifier);
+  if (packed.length !== 60) throw new Error("Invalid encrypted verifier");
+  const iv = packed.slice(0, 12);
+  const encrypted = packed.slice(12);
+  const key = await adminPepperKey(pepper, ["decrypt"]);
+  const decrypted = await crypto.subtle.decrypt({ name: "AES-GCM", iv }, key, encrypted);
+  return new Uint8Array(decrypted);
+}
+
+async function verifyAdminProof(encryptedVerifier, challenge, proof, pepper) {
+  if (!validAdminVerifier(proof, 32)) return false;
+  try {
+    const verifier = await decryptAdminVerifier(encryptedVerifier, pepper);
+    const key = await crypto.subtle.importKey(
+      "raw",
+      verifier,
+      { name: "HMAC", hash: "SHA-256" },
+      false,
+      ["verify"]
+    );
+    return await crypto.subtle.verify(
+      "HMAC",
+      key,
+      fromBase64Url(proof),
+      new TextEncoder().encode(challenge)
+    );
+  } catch {
+    return false;
+  }
 }
 
 function constantTimeTextEqual(a, b) {
