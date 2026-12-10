@@ -73,6 +73,8 @@ for permission in ("orders.read", "orders.manage", "club.read", "club.points.man
     assert f'"{permission}"' in worker, f"Missing administrator grant: {permission}"
 assert "verifySession(request, env.ADMIN_PASSWORD)" not in worker, "Legacy shared-password route checks remain"
 assert "ADMIN_BOOTSTRAP_TOKEN" in worker, "One-time owner bootstrap secret is missing"
+assert "ADMIN_PASSWORD_PEPPER" in worker, "Persistent password pepper is missing"
+assert "encryptAdminVerifier" in worker and "decryptAdminVerifier" in worker, "Password verifiers are not encrypted at rest"
 assert "ADMIN_PASSWORD_ITERATIONS = 600000" in worker, "Admin password derivation policy is missing"
 assert "hashAdminPassword" not in worker and "verifyAdminPassword" not in worker, "Admin PBKDF2 must not run in the Worker"
 assert "admin_login_challenges" in worker, "One-time login challenge flow is missing"
