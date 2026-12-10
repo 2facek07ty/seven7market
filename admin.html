@@ -356,6 +356,7 @@ main{max-width:1280px;margin:24px auto;padding:0 20px 40px}
 #login button{border-radius:11px}
 button{border-radius:10px}
 input,select{border-radius:10px}
+body[data-admin-role="admin_two"] .archive-order-button,body[data-admin-role="admin_two"] .restore-order-button{display:none!important}
 @media(max-width:760px){main{padding:0 12px 28px;margin:16px auto}body>header{padding:18px 16px}body>header h1{font-size:20px}body>header:after{font-size:130px;top:-24px;left:8px}#dashboard>.card:first-child{gap:10px;padding:14px}#dashboard>.card:first-child h2{width:100%}#branchSelect{width:100%;min-width:0}.admin-nav{gap:7px;margin:10px 0 14px}.admin-nav button{flex:0 0 112px;font-size:12px;padding:11px 7px}.home-shortcut-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.home-shortcut-grid button{min-height:102px;padding:11px}.card[data-view="home"] .stats{gap:8px}.card[data-view="home"] .stat{padding:12px 5px}.card[data-view="home"] .stat strong{font-size:22px}}
 
 
@@ -1262,9 +1263,12 @@ let currentAdminSession = null;
 
 function applyAdminAccess(session) {
   currentAdminSession = session;
+  document.body.dataset.adminRole = session?.user?.role || "";
   const isOwner = session?.user?.role === "owner";
   const welcome = document.querySelector(".admin-welcome h2");
   const subtitle = document.querySelector(".admin-welcome p");
+  const roleLabel = document.querySelector(".admin-welcome > div > div");
+  if (roleLabel) roleLabel.textContent = isOwner ? "SEVEN MARKET TANGER · OWNER CONTROL" : "SEVEN MARKET TANGER · OPERATIONS";
   if (welcome) welcome.textContent = isOwner ? "لوحة القيادة الرئيسية" : "لوحة العمليات";
   if (subtitle) subtitle.textContent = isOwner
     ? "مرحباً بك. من هنا يمكنك متابعة وإدارة عمليات المتجر."
