@@ -78,6 +78,7 @@ assert "hashAdminPassword" not in worker and "verifyAdminPassword" not in worker
 assert "admin_login_challenges" in worker, "One-time login challenge flow is missing"
 assert "orders.archive" in worker, "Order archive permission is not separated from order management"
 assert "/delivery-fee" in worker, "Order delivery-fee route is missing"
+assert "/api/orders/summary" in worker, "Non-financial order summary route is missing"
 assert "/items" in worker, "Order item quantity route is missing"
 assert "club.reward_handed_over" in worker, "SEVEN CLUB reward handover audit is missing"
 
