@@ -23,7 +23,7 @@
         {
           "binding": "DB",
           "database_name": "seven7market-preview",
-          "database_id": "5cfb26920252ae8b26bd29df921dbf54"
+          "database_id": "cbf5baff-0b60-487f-9126-2ebd3205bbec"
         }
       ]
     }
@@ -32,7 +32,7 @@
     "d1_databases": [
       {
         "binding": "DB",
-        "database_id": "5cfb26920252ae8b26bd29df921dbf54"
+        "database_id": "cbf5baff-0b60-487f-9126-2ebd3205bbec"
       }
     ]
   }
