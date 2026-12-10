@@ -729,7 +729,7 @@ export default {
             const username = typeof data.username === "string" ? data.username.trim().toLowerCase() : "";
             const displayName = typeof data.display_name === "string" ? data.display_name.trim() : "";
             const pin = typeof data.pin === "string" ? data.pin : "";
-            const role = data.role === "branch_manager" ? "branch_manager" : "cashier";
+            const role = authenticatedAdmin?.role === "owner" && data.role === "branch_manager" ? "branch_manager" : "cashier";
             if (!Number.isInteger(branchId) || branchId <= 0 || !username || username.length > 40 ||
                 !/^[a-z0-9._-]+$/.test(username) || !displayName || displayName.length > 80 ||
                 !/^\d{4,8}$/.test(pin)) {
@@ -740,9 +740,10 @@ export default {
             const existing = await env.DB.prepare("SELECT id FROM pos_employees WHERE branch_id = ? AND username = ?").bind(branchId, username).first();
             if (existing) return json({ error: "اسم المستخدم مستخدم بالفعل في هذا الفرع" }, 409);
             const credentials = await hashPosPin(pin);
-            await env.DB.prepare(
+            const created = await env.DB.prepare(
               "INSERT INTO pos_employees (branch_id, username, display_name, pin_hash) VALUES (?, ?, ?, ?)"
             ).bind(branchId, username, displayName, credentials.salt + ":" + credentials.hash).run();
+            await writeAdminAudit(env.DB, authenticatedAdmin?.admin_user_id, "pos.employee_created", "pos_employee", created.meta.last_row_id, { branch_id: branchId, username, role });
             return json({ success: true, message: "تم إنشاء حساب الموظف" }, 201);
           }
           const match = path.match(/^\/api\/pos\/employees\/(\d+)$/);
