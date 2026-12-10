@@ -74,5 +74,8 @@ for permission in ("orders.read", "orders.manage", "club.read", "club.points.man
 assert "verifySession(request, env.ADMIN_PASSWORD)" not in worker, "Legacy shared-password route checks remain"
 assert "ADMIN_BOOTSTRAP_TOKEN" in worker, "One-time owner bootstrap secret is missing"
 assert "orders.archive" in worker, "Order archive permission is not separated from order management"
+assert "/delivery-fee" in worker, "Order delivery-fee route is missing"
+assert "/items" in worker, "Order item quantity route is missing"
+assert "club.reward_handed_over" in worker, "SEVEN CLUB reward handover audit is missing"
 
 print("Administrator migration and route-policy tests passed.")
