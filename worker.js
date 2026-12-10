@@ -1703,11 +1703,11 @@ export default {
               const statements = [
                 env.DB.prepare(
                   "INSERT INTO club_transactions (member_id, branch_id, invoice_ref, amount_cents, points_earned, points_redeemed, transaction_type, staff_name, note) " +
-                  "SELECT id, ?, ?, 0, ?, ?, ?, ?, ? FROM club_members WHERE id = ? AND is_active = 1 AND points_balance + ? >= 0"
-                ).bind(branch.id, reference, earned, redeemed, type, authenticatedAdmin.display_name, reason, memberId, delta),
+                  "SELECT id, ?, ?, 0, ?, ?, ?, ?, ? FROM club_members WHERE id = ? AND is_active = 1 AND points_balance = ? AND points_balance + ? >= 0"
+                ).bind(branch.id, reference, earned, redeemed, type, authenticatedAdmin.display_name, reason, memberId, before, delta),
                 env.DB.prepare(
-                  "UPDATE club_members SET points_balance = points_balance + ? WHERE id = ? AND is_active = 1 AND points_balance + ? >= 0"
-                ).bind(delta, memberId, delta)
+                  "UPDATE club_members SET points_balance = points_balance + ? WHERE id = ? AND is_active = 1 AND points_balance = ? AND points_balance + ? >= 0"
+                ).bind(delta, memberId, before, delta)
               ];
               const results = await env.DB.batch(statements);
               if (!Number(results[0]?.meta?.changes || 0)) return json({ error: "تعذر تنفيذ العملية؛ حدّث رصيد العضو وحاول مجدداً" }, 409);
