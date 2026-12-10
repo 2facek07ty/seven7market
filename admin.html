@@ -569,7 +569,8 @@ input:focus,select:focus,textarea:focus{
 
 <section class="card" id="login">
 <h2>تسجيل دخول الإدارة</h2>
-<input id="password" type="password" placeholder="كلمة مرور الإدارة">
+<input id="username" type="text" autocomplete="username" placeholder="اسم المستخدم" maxlength="40">
+<input id="password" type="password" autocomplete="current-password" placeholder="كلمة المرور">
 <button onclick="login()">دخول</button>
 <div id="loginMessage"></div>
 </section>
@@ -625,7 +626,7 @@ input:focus,select:focus,textarea:focus{
 <div class="card hidden" data-view="staff" id="staffManagementCard">
 <h2>إدارة موظفي SEVEN MARKET STORE</h2>
 <p class="status">أنشئ جهاز المحل مرة واحدة، ثم أنشئ حساباً مستقلاً لكل موظف. هذه الأدوات للمالك فقط.</p>
-<div class="add-product-section">
+<div class="add-product-section" id="staffTerminalSection">
 <h3>1. تسجيل جهاز المحل</h3>
 <label>اسم الجهاز</label><input id="staffTerminalName" value="SEVEN MARKET STORE – طنجة" maxlength="80">
 <label>رمز الجهاز</label><input id="staffTerminalCode" placeholder="مثلاً: TANGER-STORE-01" maxlength="30" style="direction:ltr;text-align:left">
@@ -640,7 +641,7 @@ input:focus,select:focus,textarea:focus{
 <label>الدور</label><select id="staffNewRole"><option value="cashier">موظف</option><option value="branch_manager">مسؤول الفرع</option></select>
 <button type="button" onclick="createStoreEmployee()">إنشاء حساب الموظف</button><div id="staffEmployeeMessage" class="status" role="status"></div>
 </div>
-<div class="add-product-section"><h3>الحسابات والأجهزة المسجلة</h3>
+<div class="add-product-section" id="staffAccountsSection"><h3>الحسابات والأجهزة المسجلة</h3>
 <button type="button" class="secondary" onclick="loadStoreStaff()">تحديث القائمة</button>
 <div id="staffAccountsList" class="status">اضغط تحديث القائمة لعرض الحسابات والأجهزة.</div>
 </div>
@@ -1176,7 +1177,36 @@ async function deleteAd(id) {
 }
 
 
+let currentAdminSession = null;
+
+function applyAdminAccess(session) {
+  currentAdminSession = session;
+  const isOwner = session?.user?.role === "owner";
+  const welcome = document.querySelector(".admin-welcome h2");
+  const subtitle = document.querySelector(".admin-welcome p");
+  if (welcome) welcome.textContent = isOwner ? "لوحة القيادة الرئيسية" : "لوحة العمليات";
+  if (subtitle) subtitle.textContent = isOwner
+    ? "مرحباً بك. من هنا يمكنك متابعة وإدارة عمليات المتجر."
+    : "مساحة تشغيلية للطلبات وSEVEN CLUB وإنشاء حسابات الموظفين المسموح بها.";
+
+  if (!isOwner) {
+    document.querySelectorAll(".admin-nav button").forEach(button => {
+      if (!["orders", "club", "staff"].includes(button.dataset.section)) button.classList.add("hidden");
+    });
+    document.querySelectorAll('[data-view="home"]').forEach(card => {
+      if (card.id !== "homeOrdersOverview") card.classList.add("hidden");
+    });
+    const terminalSection = document.getElementById("staffTerminalSection");
+    const accountsSection = document.getElementById("staffAccountsSection");
+    if (terminalSection) terminalSection.classList.add("hidden");
+    if (accountsSection) accountsSection.classList.add("hidden");
+    const staffHint = document.querySelector("#staffManagementCard > .status");
+    if (staffHint) staffHint.textContent = "يمكنك إنشاء حساب موظف جديد فقط. إدارة الأجهزة وتعديل أو تعطيل الحسابات متاحة للمالك.";
+  }
+}
+
 async function login() {
+  const username = document.getElementById("username").value.trim().toLowerCase();
   const password = document.getElementById("password").value;
   const message = document.getElementById("loginMessage");
 
@@ -1185,13 +1215,16 @@ async function login() {
   try {
     await api("/api/login", {
       method:"POST",
-      body:JSON.stringify({password})
+      body:JSON.stringify({username, password})
     });
+    const session = await api("/api/admin/session");
+    applyAdminAccess(session);
 
     document.getElementById("login").classList.add("hidden");
     document.getElementById("dashboard").classList.remove("hidden");
     document.getElementById("password").value = "";
-    showSection("home");
+    document.getElementById("username").value = "";
+    showSection(session.user.role === "owner" ? "home" : "orders");
     updateOrderAlertButtons();
 
     knownOrderIds = new Set();
@@ -3012,12 +3045,11 @@ async function restoreOrder(orderId) {
   }
 }
 
-function logout() {
+async function logout() {
   stopOrdersPolling();
-
   knownOrderIds = [];
   ordersFirstLoad = true;
-
+  try { await api("/api/logout", {method:"POST"}); } catch {}
   location.reload();
 }
 
