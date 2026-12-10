@@ -85,11 +85,6 @@ function constantTimeTextEqual(a, b) {
   return diff === 0;
 }
 
-async function verifyAdminPassword(password, salt, expectedHash) {
-  const actual = await hashAdminPassword(password, salt);
-  return constantTimeTextEqual(actual.hash, expectedHash);
-}
-
 async function createAdminDbSession(db, adminId) {
   const token = toBase64Url(crypto.getRandomValues(new Uint8Array(32)));
   const tokenHash = await sha256Base64Url(token);
@@ -590,10 +585,10 @@ export default {
             await writeAdminAudit(env.DB, actor.admin_user_id, active ? "admin.second_account_enabled" : "admin.second_account_disabled", "admin_user", targetId, { is_active: active });
             return json({ success: true });
           }
-          const password = typeof data.password === "string" ? data.password : "";
-          if (password.length < 12 || password.length > 128) return json({ error: "كلمة المرور يجب أن تكون بين 12 و128 حرفاً" }, 400);
-          const credentials = await hashAdminPassword(password);
-          await env.DB.prepare("UPDATE admin_users SET password_hash = ?, password_salt = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?").bind(credentials.hash, credentials.salt, targetId).run();
+          const passwordHash = typeof data.password_hash === "string" ? data.password_hash : "";
+          const passwordSalt = typeof data.password_salt === "string" ? data.password_salt : "";
+          if (!validAdminVerifier(passwordHash, 32) || !validAdminVerifier(passwordSalt, 16)) return json({ error: "بيانات كلمة المرور الجديدة غير صالحة" }, 400);
+          await env.DB.prepare("UPDATE admin_users SET password_hash = ?, password_salt = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?").bind(passwordHash, passwordSalt, targetId).run();
           await env.DB.prepare("UPDATE admin_sessions SET revoked_at = CURRENT_TIMESTAMP WHERE admin_user_id = ? AND revoked_at IS NULL").bind(targetId).run();
           await writeAdminAudit(env.DB, actor.admin_user_id, "admin.second_account_password_changed", "admin_user", targetId, {});
           return json({ success: true });
