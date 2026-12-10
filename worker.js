@@ -436,7 +436,7 @@ export default {
           const user = await env.DB.prepare(
             "SELECT password_salt, is_active FROM admin_users WHERE lower(username) = ? LIMIT 1"
           ).bind(username).first();
-          const salt = user && Number(user.is_active) === 1 ? user.password_salt : "AAAAAAAAAAAAAAAAAAAAAA";
+          const salt = user && Number(user.is_active) === 1 ? user.password_salt : toBase64Url(crypto.getRandomValues(new Uint8Array(16)));
           const challenge = toBase64Url(crypto.getRandomValues(new Uint8Array(32)));
           const challengeHash = await sha256Base64Url(challenge);
           await env.DB.prepare(
