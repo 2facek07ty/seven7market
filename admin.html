@@ -603,6 +603,7 @@ input:focus,select:focus,textarea:focus{
 <button type="button" data-section="categories" onclick="showSection('categories')">إدارة الأقسام</button>
 <button type="button" data-section="club" onclick="showSection('club')">SEVEN CLUB</button>
 <button type="button" data-section="staff" onclick="showSection('staff')">الموظفون والأجهزة</button>
+<button type="button" data-section="admins" onclick="showSection('admins')">المسؤولون</button>
 </nav>
 
 <div class="card hidden" data-view="ads" id="adsManagementCard">
@@ -646,6 +647,24 @@ input:focus,select:focus,textarea:focus{
 <div id="staffAccountsList" class="status">اضغط تحديث القائمة لعرض الحسابات والأجهزة.</div>
 </div>
 <p class="status">إذا لم تكن جداول الموظفين مفعّلة بعد، ستظهر رسالة خطأ. لا تُدخل بيانات الموظفين قبل تطبيق ملف التهيئة.</p>
+</div>
+
+<div class="card hidden" data-view="admins" id="adminAccountsCard">
+<h2>حسابات المسؤولين</h2>
+<p class="status">يمكن للمالك إنشاء حساب مسؤول ثانٍ واحد فقط، وتعطيله أو إعادة تفعيله أو تغيير كلمة مروره. لا تظهر كلمات المرور في النظام.</p>
+<div class="add-product-section">
+<h3>إنشاء حساب المسؤول الثاني</h3>
+<label>الاسم الظاهر</label><input id="secondAdminDisplayName" maxlength="80" placeholder="اسم المسؤول">
+<label>اسم المستخدم</label><input id="secondAdminUsername" maxlength="40" placeholder="مثلاً: manager02" style="direction:ltr;text-align:left">
+<label>كلمة مرور قوية (12 حرفاً على الأقل)</label><input id="secondAdminPassword" type="password" minlength="12" maxlength="128" autocomplete="new-password">
+<button type="button" onclick="createSecondAdmin()">إنشاء حساب المسؤول الثاني</button>
+<div id="adminAccountsMessage" class="status" role="status"></div>
+</div>
+<div class="add-product-section">
+<h3>الحسابات الحالية</h3>
+<button type="button" class="secondary" onclick="loadAdminUsers()">تحديث الحسابات</button>
+<div id="adminAccountsList" class="status">اضغط تحديث الحسابات لعرضها.</div>
+</div>
 </div>
 
 
@@ -1177,6 +1196,68 @@ async function deleteAd(id) {
 }
 
 
+function escapeAdminHtml(value) {
+  return String(value ?? "").replace(/[&<>"']/g, function(ch) {
+    return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch];
+  });
+}
+
+async function loadAdminUsers() {
+  const list = document.getElementById("adminAccountsList");
+  if (!list) return;
+  list.textContent = "جار تحميل الحسابات...";
+  try {
+    const users = await api("/api/admin/users");
+    if (!users.length) { list.textContent = "لا توجد حسابات إدارة بعد."; return; }
+    list.innerHTML = users.map(function(user) {
+      const active = Number(user.is_active) === 1;
+      const isOwner = user.role === "owner";
+      let html = '<div class="product-card"><strong>' + escapeAdminHtml(user.display_name) + '</strong>';
+      html += '<p>اسم المستخدم: <b>' + escapeAdminHtml(user.username) + '</b></p>';
+      html += '<p>الدور: ' + (isOwner ? "المالك" : "المسؤول الثاني") + ' · الحالة: ' + (active ? "نشط" : "متوقف") + '</p>';
+      html += '<p class="status">آخر دخول: ' + escapeAdminHtml(user.last_login_at || "لم يسجل الدخول بعد") + '</p>';
+      if (!isOwner) {
+        html += '<div class="product-actions"><button type="button" class="secondary" onclick="toggleSecondAdmin(' + Number(user.id) + ',' + (active ? "false" : "true") + ')">' + (active ? "إيقاف الحساب" : "إعادة التفعيل") + '</button>';
+        html += '<button type="button" class="secondary" onclick="changeSecondAdminPassword(' + Number(user.id) + ')">تغيير كلمة المرور</button></div>';
+      }
+      return html + '</div>';
+    }).join("");
+  } catch (error) { list.textContent = error.message; }
+}
+
+async function createSecondAdmin() {
+  const message = document.getElementById("adminAccountsMessage");
+  const username = document.getElementById("secondAdminUsername").value.trim().toLowerCase();
+  const display_name = document.getElementById("secondAdminDisplayName").value.trim();
+  const password = document.getElementById("secondAdminPassword").value;
+  message.textContent = "جار إنشاء الحساب...";
+  try {
+    await api("/api/admin/users", {method:"POST", body:JSON.stringify({username:username, display_name:display_name, password:password})});
+    document.getElementById("secondAdminUsername").value = "";
+    document.getElementById("secondAdminDisplayName").value = "";
+    document.getElementById("secondAdminPassword").value = "";
+    message.textContent = "تم إنشاء حساب المسؤول الثاني بصلاحياته المحددة.";
+    await loadAdminUsers();
+  } catch (error) { message.textContent = error.message; }
+}
+
+async function toggleSecondAdmin(id, is_active) {
+  if (!confirm(is_active ? "إعادة تفعيل حساب المسؤول الثاني؟" : "إيقاف حساب المسؤول الثاني وإلغاء جلساته؟")) return;
+  try {
+    await api("/api/admin/users/" + id + "/status", {method:"PATCH", body:JSON.stringify({is_active:is_active})});
+    await loadAdminUsers();
+  } catch (error) { alert(error.message); }
+}
+
+async function changeSecondAdminPassword(id) {
+  const password = prompt("أدخل كلمة المرور الجديدة (12 حرفاً على الأقل):");
+  if (password === null) return;
+  try {
+    await api("/api/admin/users/" + id + "/password", {method:"PATCH", body:JSON.stringify({password:password})});
+    alert("تم تغيير كلمة المرور وإلغاء الجلسات السابقة.");
+  } catch (error) { alert(error.message); }
+}
+
 let currentAdminSession = null;
 
 function applyAdminAccess(session) {
@@ -1361,7 +1442,8 @@ function showSection(section) {
   if (section === "categories") loadCategories();
   if (section === "ads") loadAds();
   if (section === "club") loadClub();
-  if (section === "staff") loadStoreStaff();
+  if (section === "staff" && currentAdminSession?.user?.role === "owner") loadStoreStaff();
+  if (section === "admins") loadAdminUsers();
 }
 
 async function loadBulkCategoryOptions() {
