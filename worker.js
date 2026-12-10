@@ -27,65 +27,6 @@ function fromBase64Url(value) {
   return Uint8Array.from(binary, c => c.charCodeAt(0));
 }
 
-async function getSigningKey(password) {
-  return crypto.subtle.importKey(
-    "raw",
-    new TextEncoder().encode(password),
-    { name: "HMAC", hash: "SHA-256" },
-    false,
-    ["sign", "verify"]
-  );
-}
-
-async function createSession(password) {
-  const payload = {
-    exp: Math.floor(Date.now() / 1000) + SESSION_DURATION,
-    nonce: toBase64Url(crypto.getRandomValues(new Uint8Array(16)))
-  };
-
-  const encoded = toBase64Url(
-    new TextEncoder().encode(JSON.stringify(payload))
-  );
-
-  const key = await getSigningKey(password);
-  const signature = await crypto.subtle.sign(
-    "HMAC",
-    key,
-    new TextEncoder().encode(encoded)
-  );
-
-  return encoded + "." + toBase64Url(new Uint8Array(signature));
-}
-
-async function verifySession(request, password) {
-  const cookie = request.headers.get("Cookie") || "";
-  const match = cookie.match(/(?:^|;\s*)seven_admin_session=([^;]+)/);
-  if (!match) return false;
-
-  try {
-    const parts = match[1].split(".");
-    if (parts.length !== 2) return false;
-
-    const key = await getSigningKey(password);
-    const valid = await crypto.subtle.verify(
-      "HMAC",
-      key,
-      fromBase64Url(parts[1]),
-      new TextEncoder().encode(parts[0])
-    );
-
-    if (!valid) return false;
-
-    const payload = JSON.parse(
-      new TextDecoder().decode(fromBase64Url(parts[0]))
-    );
-
-    return payload.exp > Math.floor(Date.now() / 1000);
-  } catch {
-    return false;
-  }
-}
-
 function clearSessionCookie() {
   return `${SESSION_COOKIE}=; HttpOnly; Secure; SameSite=Strict; Path=/api; Max-Age=0`;
 }
@@ -192,7 +133,7 @@ function resolveAdminPermission(path, method) {
   if (/^\/api\/club\/members\/\d+\/transactions$/.test(path) && method === "GET") return "club.read";
 
   if (path === "/api/admin/audit" && method === "GET") return "audit.read";
-  if (path === "/api/admin/users" && method === "POST") return "admin.manage";
+  if (path === "/api/admin/users" && (method === "GET" || method === "POST")) return "admin.manage";
   if (/^\/api\/admin\/users\/\d+\/(status|password)$/.test(path) && method === "PATCH") return "admin.manage";
 
   if (path === "/api/ads" || /^\/api\/ads\/\d+$/.test(path)) return "catalog.manage";
@@ -531,6 +472,17 @@ export default {
         } catch {
           return json({ error: "تعذر التحقق من جلسة الإدارة. تأكد من تطبيق الترحيل." }, 503);
         }
+      }
+
+      if (path === "/api/admin/users" && method === "GET") {
+        const actor = await getAdminDbSession(request, env.DB).catch(() => null);
+        if (!actor || actor.role !== "owner") return json({ error: "هذه البيانات متاحة للمالك فقط" }, 403);
+        try {
+          const rows = await env.DB.prepare(
+            "SELECT id, username, display_name, role, is_active, created_at, last_login_at FROM admin_users ORDER BY id"
+          ).all();
+          return json(rows.results || []);
+        } catch { return json({ error: "تعذر تحميل حسابات الإدارة" }, 500); }
       }
 
       if (path === "/api/admin/users" && method === "POST") {
