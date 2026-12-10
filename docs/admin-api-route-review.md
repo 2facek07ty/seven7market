@@ -59,3 +59,23 @@ These routes are currently protected by the shared admin session in their route 
 ## Safety boundary
 
 No Worker route or UI code is changed by this review. No migration is applied to production. Do not merge/deploy until the implementation and preview-D1 test matrix pass.
+
+
+## Implemented on the administrator feature branch
+
+The following changes now exist in the Worker and admin panel on this branch only:
+
+- Individual username/password login, one-time owner bootstrap, database-backed sessions, logout revocation, account disable/password-reset revocation, and an owner-only second-admin account manager.
+- A centralized fail-closed API permission resolver. Public product catalogue, public ads, customer order submission, and the separate POS login/session endpoints remain outside administrator authentication.
+- Admin-two grants: operational order reads/status updates, per-order delivery-fee updates, quantity updates on existing order lines, SEVEN CLUB reads, manual points adjustments/redemptions/reward handover, POS cashier-account creation only, and read-only audit history.
+- Owner-only order archive/restore, POS device management, employee editing/deactivation, product/catalogue/ads administration, and administrator-account management.
+- Admin-two responses omit monthly sales totals and transaction amount fields; audit details are filtered to omit purchase amount and sales summary fields.
+- Important administrator actions now write audit entries, including account changes, POS employee creation, order status/fee/item changes, points adjustments, redemptions, and reward handover.
+
+## Deliberate remaining gaps
+
+- POS attendance/productivity report endpoints do not yet exist; the permission must not be advertised as active until those APIs are built and tested.
+- Customer-account soft-delete/restore is not implemented because the current app does not yet expose a complete customer-account entity/workflow.
+- Order editing currently changes quantities on existing order lines only. It does not add/remove product lines or rewrite historical product prices.
+- Monthly leaderboard/prize-rule configuration and financial reports remain owner-only and outside the admin-two UI.
+- Cloudflare D1 preview integration, Workers runtime behavior, PBKDF2 CPU cost, and full end-to-end route tests remain blocking checks before deployment.
