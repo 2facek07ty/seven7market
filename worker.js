@@ -90,6 +90,139 @@ function clearSessionCookie() {
   return `${SESSION_COOKIE}=; HttpOnly; Secure; SameSite=Strict; Path=/api; Max-Age=0`;
 }
 
+
+const ADMIN_SESSION_DURATION = 8 * 60 * 60;
+const ADMIN_PASSWORD_ITERATIONS = 210000;
+const ADMIN_TWO_GRANTS = [
+  "orders.read",
+  "orders.manage",
+  "club.read",
+  "staff.create",
+  "audit.read"
+];
+
+function readCookie(request, name) {
+  const cookie = request.headers.get("Cookie") || "";
+  const match = cookie.match(new RegExp("(?:^|;\\s*)" + name + "=([^;]+)"));
+  return match ? match[1] : "";
+}
+
+async function sha256Base64Url(value) {
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
+  return toBase64Url(new Uint8Array(digest));
+}
+
+async function hashAdminPassword(password, saltText) {
+  const salt = saltText ? fromBase64Url(saltText) : crypto.getRandomValues(new Uint8Array(16));
+  const material = await crypto.subtle.importKey("raw", new TextEncoder().encode(password), "PBKDF2", false, ["deriveBits"]);
+  const bits = await crypto.subtle.deriveBits(
+    { name: "PBKDF2", salt, iterations: ADMIN_PASSWORD_ITERATIONS, hash: "SHA-256" },
+    material,
+    256
+  );
+  return { salt: toBase64Url(salt), hash: toBase64Url(new Uint8Array(bits)) };
+}
+
+function constantTimeTextEqual(a, b) {
+  const left = new TextEncoder().encode(String(a));
+  const right = new TextEncoder().encode(String(b));
+  let diff = left.length ^ right.length;
+  const size = Math.max(left.length, right.length);
+  for (let i = 0; i < size; i++) diff |= (left[i] || 0) ^ (right[i] || 0);
+  return diff === 0;
+}
+
+async function verifyAdminPassword(password, salt, expectedHash) {
+  const actual = await hashAdminPassword(password, salt);
+  return constantTimeTextEqual(actual.hash, expectedHash);
+}
+
+async function createAdminDbSession(db, adminId) {
+  const token = toBase64Url(crypto.getRandomValues(new Uint8Array(32)));
+  const tokenHash = await sha256Base64Url(token);
+  await db.prepare(
+    "INSERT INTO admin_sessions (admin_user_id, token_hash) VALUES (?, ?)"
+  ).bind(adminId, tokenHash).run();
+  return token;
+}
+
+async function getAdminDbSession(request, db) {
+  const token = readCookie(request, SESSION_COOKIE);
+  if (!token || token.length > 200) return null;
+  const tokenHash = await sha256Base64Url(token);
+  const row = await db.prepare(
+    "SELECT s.id AS session_id, s.admin_user_id, u.username, u.display_name, u.role, u.is_active " +
+    "FROM admin_sessions s JOIN admin_users u ON u.id = s.admin_user_id " +
+    "WHERE s.token_hash = ? AND s.revoked_at IS NULL AND u.is_active = 1 " +
+    "AND julianday('now') - julianday(s.created_at) <= ?"
+  ).bind(tokenHash, ADMIN_SESSION_DURATION / 86400).first();
+  if (!row) return null;
+  await db.prepare("UPDATE admin_sessions SET last_seen_at = CURRENT_TIMESTAMP WHERE id = ?").bind(row.session_id).run();
+  return row;
+}
+
+async function writeAdminAudit(db, actorId, action, targetType, targetId, details = {}) {
+  const safeDetails = JSON.stringify(details).slice(0, 4000);
+  await db.prepare(
+    "INSERT INTO admin_audit_logs (actor_admin_id, action_key, target_type, target_id, details_json) VALUES (?, ?, ?, ?, ?)"
+  ).bind(actorId || null, action, targetType || null, targetId == null ? null : String(targetId), safeDetails).run();
+}
+
+function resolveAdminPermission(path, method) {
+  if (path === "/api/ads/public" && method === "GET") return null;
+  if (path === "/api/products" && method === "GET") return null;
+  if (path === "/api/orders" && method === "POST") return null;
+  if (path === "/api/pos/login" && method === "POST") return null;
+  if (path === "/api/pos/logout" && method === "POST") return null;
+  if (path === "/api/pos/session" && method === "GET") return null;
+
+  if (path === "/api/branches" && method === "GET") return "orders.read";
+  if (path === "/api/orders" && method === "GET") return "orders.read";
+  if (path === "/api/orders/archived" && method === "GET") return "orders.read";
+  if (/^\\/api\\/orders\\/\\d+\\/status$/.test(path) && method === "PUT") return "orders.manage";
+  if (/^\\/api\\/orders\\/\\d+\\/(archive|restore)$/.test(path) && method === "PUT") return "orders.manage";
+
+  if (path === "/api/pos/employees" && method === "POST") return "staff.create";
+  if (path === "/api/pos/employees" || /^\\/api\\/pos\\/employees\\/\\d+$/.test(path)) return "staff.manage";
+  if (path === "/api/pos/terminals" || /^\\/api\\/pos\\/terminals\\/\\d+$/.test(path)) return "staff.manage";
+  if (path === "/api/pos/schema-status" && method === "GET") return "staff.manage";
+
+  if (path === "/api/club/summary" && method === "GET") return "club.read";
+  if (path === "/api/club/members" && method === "GET") return "club.read";
+  if (/^\\/api\\/club\\/members\\/\\d+\\/transactions$/.test(path) && method === "GET") return "club.read";
+
+  if (path === "/api/admin/audit" && method === "GET") return "audit.read";
+  if (path === "/api/admin/users" && method === "POST") return "admin.manage";
+  if (/^\\/api\\/admin\\/users\\/\\d+\\/(status|password)$/.test(path) && method === "PATCH") return "admin.manage";
+
+  if (path === "/api/ads" || /^\\/api\\/ads\\/\\d+$/.test(path)) return "catalog.manage";
+  if (path === "/api/categories" || /^\\/api\\/categories\\/\\d+$/.test(path)) return "catalog.manage";
+  if (path === "/api/products/bulk-category" || path === "/api/products" ||
+      path === "/api/product-groups" || /^\\/api\\/products\\/\\d+$/.test(path) ||
+      path === "/api/branch-products" || /^\\/api\\/branch-products\\//.test(path) ||
+      path === "/api/demo-products") return "catalog.manage";
+
+  if (path.startsWith("/api/")) {
+    if (["POST", "PUT", "PATCH", "DELETE"].includes(method)) return "admin.manage";
+    if (method === "GET") return "admin.manage";
+  }
+  return null;
+}
+
+async function adminHasPermission(db, admin, permission) {
+  if (!admin) return false;
+  if (admin.role === "owner") return true;
+  if (admin.role !== "admin_two") return false;
+  const row = await db.prepare(
+    "SELECT is_allowed FROM admin_permissions WHERE admin_user_id = ? AND permission_key = ?"
+  ).bind(admin.admin_user_id, permission).first();
+  return Number(row?.is_allowed || 0) === 1;
+}
+
+function adminCookie(token) {
+  return SESSION_COOKIE + "=" + token + "; HttpOnly; Secure; SameSite=Strict; Path=/api; Max-Age=" + ADMIN_SESSION_DURATION;
+}
+
 function validProduct(data) {
   return data &&
     typeof data.name === "string" &&
@@ -286,6 +419,7 @@ export default {
     const url = new URL(request.url);
     const path = url.pathname;
     const method = request.method;
+    let authenticatedAdmin = null;
 
 
     if (path === "/api/ads/public" && method === "GET") {
@@ -299,70 +433,178 @@ export default {
     }
 
     if (path.startsWith("/api/")) {
-      if (!env.ADMIN_PASSWORD) {
-        return json({ error: "إعداد كلمة مرور الإدارة غير موجود" }, 500);
-      }
-
-      await ensureAdsSchema(env.DB);
+            await ensureAdsSchema(env.DB);
       await ensureProductGroupingSchema(env.DB);
       await ensureCategorySchema(env.DB);
 
-      if (path === "/api/login" && method === "POST") {
-        if (request.headers.get("Origin") !== url.origin) {
-          return json({ error: "طلب غير مسموح" }, 403);
-        }
-
+      if (path === "/api/admin/bootstrap" && method === "POST") {
+        if (request.headers.get("Origin") !== url.origin) return json({ error: "طلب غير مسموح" }, 403);
         try {
-          const body = await request.json();
-          const supplied = new TextEncoder().encode(
-            typeof body.password === "string" ? body.password : ""
-          );
-          const expected = new TextEncoder().encode(env.ADMIN_PASSWORD);
-
-          const [a, b] = await Promise.all([
-            crypto.subtle.digest("SHA-256", supplied),
-            crypto.subtle.digest("SHA-256", expected)
-          ]);
-
-          const x = new Uint8Array(a);
-          const y = new Uint8Array(b);
-          let difference = 0;
-
-          for (let i = 0; i < x.length; i++) {
-            difference |= x[i] ^ y[i];
+          const secret = env.ADMIN_BOOTSTRAP_TOKEN;
+          if (!secret || secret.length < 32) return json({ error: "إعداد مفتاح التهيئة الآمن غير مكتمل" }, 503);
+          const data = await request.json();
+          const suppliedToken = typeof data.setup_token === "string" ? data.setup_token : "";
+          if (!constantTimeTextEqual(await sha256Base64Url(suppliedToken), await sha256Base64Url(secret))) {
+            return json({ error: "تعذر إتمام التهيئة" }, 403);
           }
-
-          if (difference !== 0) {
-            return json({ error: "كلمة المرور غير صحيحة" }, 401);
+          const count = await env.DB.prepare("SELECT COUNT(*) AS total FROM admin_users").first();
+          if (Number(count?.total || 0) !== 0) return json({ error: "تم إنشاء حساب المالك بالفعل" }, 409);
+          const username = typeof data.username === "string" ? data.username.trim().toLowerCase() : "";
+          const displayName = typeof data.display_name === "string" ? data.display_name.trim() : "";
+          const password = typeof data.password === "string" ? data.password : "";
+          if (!/^[a-z0-9._-]{3,40}$/.test(username) || displayName.length < 2 || displayName.length > 80 ||
+              password.length < 12 || password.length > 128) {
+            return json({ error: "اسم المستخدم غير صالح أو كلمة المرور لا تستوفي شروط الأمان (12 حرفاً على الأقل)" }, 400);
           }
+          const credentials = await hashAdminPassword(password);
+          const result = await env.DB.prepare(
+            "INSERT INTO admin_users (username, display_name, password_hash, password_salt, role) VALUES (?, ?, ?, ?, 'owner')"
+          ).bind(username, displayName, credentials.hash, credentials.salt).run();
+          const ownerId = Number(result.meta.last_row_id);
+          await writeAdminAudit(env.DB, ownerId, "admin.owner_bootstrapped", "admin_user", ownerId, { username });
+          const token = await createAdminDbSession(env.DB, ownerId);
+          return json({ success: true, message: "تم إنشاء حساب المالك", role: "owner" }, 201, { "Set-Cookie": adminCookie(token) });
+        } catch (error) {
+          console.error("Admin bootstrap failed:", error instanceof Error ? error.message : String(error));
+          return json({ error: "تعذر إتمام التهيئة. تحقق من تطبيق ترحيل الإدارة." }, 503);
+        }
+      }
 
-          const token = await createSession(env.ADMIN_PASSWORD);
-
-          return json(
-            { success: true, message: "تم تسجيل الدخول" },
-            200,
-            {
-              "Set-Cookie": `${SESSION_COOKIE}=${token}; HttpOnly; Secure; SameSite=Strict; Path=/api; Max-Age=${SESSION_DURATION}`
-            }
-          );
-        } catch {
-          return json({ error: "تعذر تسجيل الدخول" }, 400);
+      if (path === "/api/login" && method === "POST") {
+        if (request.headers.get("Origin") !== url.origin) return json({ error: "طلب غير مسموح" }, 403);
+        try {
+          const data = await request.json();
+          const username = typeof data.username === "string" ? data.username.trim().toLowerCase() : "";
+          const password = typeof data.password === "string" ? data.password : "";
+          if (!/^[a-z0-9._-]{3,40}$/.test(username) || password.length > 128) {
+            return json({ error: "اسم المستخدم أو كلمة المرور غير صحيحة" }, 401);
+          }
+          const attempts = await env.DB.prepare(
+            "SELECT COUNT(*) AS total FROM admin_login_attempts WHERE lower(username) = ? AND succeeded = 0 AND attempted_at >= datetime('now', '-15 minutes')"
+          ).bind(username).first();
+          if (Number(attempts?.total || 0) >= 8) return json({ error: "محاولات كثيرة. انتظر 15 دقيقة ثم حاول مجدداً." }, 429);
+          const user = await env.DB.prepare(
+            "SELECT id, username, display_name, password_hash, password_salt, role, is_active FROM admin_users WHERE lower(username) = ? LIMIT 1"
+          ).bind(username).first();
+          const valid = !!user && Number(user.is_active) === 1 &&
+            await verifyAdminPassword(password, user.password_salt, user.password_hash);
+          await env.DB.prepare("INSERT INTO admin_login_attempts (username, succeeded) VALUES (?, ?)").bind(username, valid ? 1 : 0).run();
+          if (!valid) return json({ error: "اسم المستخدم أو كلمة المرور غير صحيحة" }, 401);
+          await env.DB.prepare("UPDATE admin_users SET last_login_at = CURRENT_TIMESTAMP WHERE id = ?").bind(user.id).run();
+          const token = await createAdminDbSession(env.DB, user.id);
+          await writeAdminAudit(env.DB, user.id, "admin.login", "admin_user", user.id, {});
+          return json({ success: true, message: "تم تسجيل الدخول", role: user.role }, 200, { "Set-Cookie": adminCookie(token) });
+        } catch (error) {
+          console.error("Admin login failed:", error instanceof Error ? error.message : String(error));
+          return json({ error: "نظام حسابات الإدارة غير جاهز. تحقق من تطبيق ترحيل قاعدة البيانات." }, 503);
         }
       }
 
       if (path === "/api/logout" && method === "POST") {
-        if (request.headers.get("Origin") !== url.origin) {
-          return json({ error: "طلب غير مسموح" }, 403);
-        }
-
-        return json(
-          { success: true },
-          200,
-          { "Set-Cookie": clearSessionCookie() }
-        );
+        if (request.headers.get("Origin") !== url.origin) return json({ error: "طلب غير مسموح" }, 403);
+        try {
+          const token = readCookie(request, SESSION_COOKIE);
+          if (token) {
+            const tokenHash = await sha256Base64Url(token);
+            const session = await env.DB.prepare(
+              "SELECT admin_user_id FROM admin_sessions WHERE token_hash = ? AND revoked_at IS NULL"
+            ).bind(tokenHash).first();
+            if (session) {
+              await env.DB.prepare("UPDATE admin_sessions SET revoked_at = CURRENT_TIMESTAMP WHERE token_hash = ? AND revoked_at IS NULL").bind(tokenHash).run();
+              await writeAdminAudit(env.DB, session.admin_user_id, "admin.logout", "admin_user", session.admin_user_id, {});
+            }
+          }
+        } catch { /* Cookie is cleared even if the session row is already unavailable. */ }
+        return json({ success: true }, 200, { "Set-Cookie": clearSessionCookie() });
       }
 
+      if (path === "/api/admin/session" && method === "GET") {
+        try {
+          const admin = await getAdminDbSession(request, env.DB);
+          if (!admin) return json({ authenticated: false }, 401);
+          const rows = await env.DB.prepare("SELECT permission_key FROM admin_permissions WHERE admin_user_id = ? AND is_allowed = 1").bind(admin.admin_user_id).all();
+          return json({
+            authenticated: true,
+            user: { id: admin.admin_user_id, username: admin.username, display_name: admin.display_name, role: admin.role },
+            permissions: admin.role === "owner" ? ["*"] : (rows.results || []).map(row => row.permission_key)
+          });
+        } catch {
+          return json({ error: "تعذر التحقق من جلسة الإدارة. تأكد من تطبيق الترحيل." }, 503);
+        }
+      }
 
+      if (path === "/api/admin/users" && method === "POST") {
+        if (request.headers.get("Origin") !== url.origin) return json({ error: "طلب غير مسموح" }, 403);
+        const actor = await getAdminDbSession(request, env.DB).catch(() => null);
+        if (!actor || actor.role !== "owner") return json({ error: "هذه العملية متاحة للمالك فقط" }, 403);
+        try {
+          const data = await request.json();
+          const username = typeof data.username === "string" ? data.username.trim().toLowerCase() : "";
+          const displayName = typeof data.display_name === "string" ? data.display_name.trim() : "";
+          const password = typeof data.password === "string" ? data.password : "";
+          if (!/^[a-z0-9._-]{3,40}$/.test(username) || displayName.length < 2 || displayName.length > 80 ||
+              password.length < 12 || password.length > 128) return json({ error: "تحقق من الاسم وكلمة المرور (12 حرفاً على الأقل)" }, 400);
+          const count = await env.DB.prepare("SELECT COUNT(*) AS total FROM admin_users WHERE role = 'admin_two'").first();
+          if (Number(count?.total || 0) >= 1) return json({ error: "حساب المسؤول الثاني موجود بالفعل. لا يمكن إنشاء حساب ثالث." }, 409);
+          const credentials = await hashAdminPassword(password);
+          const result = await env.DB.prepare(
+            "INSERT INTO admin_users (username, display_name, password_hash, password_salt, role) VALUES (?, ?, ?, ?, 'admin_two')"
+          ).bind(username, displayName, credentials.hash, credentials.salt).run();
+          const id = Number(result.meta.last_row_id);
+          for (const permission of ADMIN_TWO_GRANTS) {
+            await env.DB.prepare(
+              "INSERT INTO admin_permissions (admin_user_id, permission_key, is_allowed, updated_by_admin_id) VALUES (?, ?, 1, ?)"
+            ).bind(id, permission, actor.admin_user_id).run();
+          }
+          await writeAdminAudit(env.DB, actor.admin_user_id, "admin.second_account_created", "admin_user", id, { username, role: "admin_two", grants: ADMIN_TWO_GRANTS });
+          return json({ success: true, id, role: "admin_two" }, 201);
+        } catch (error) {
+          console.error("Second admin creation failed:", error instanceof Error ? error.message : String(error));
+          return json({ error: "تعذر إنشاء الحساب. قد يكون اسم المستخدم مستخدماً." }, 409);
+        }
+      }
+
+      const adminUserMatch = path.match(/^\\/api\\/admin\\/users\\/(\\d+)\\/(status|password)$/);
+      if (adminUserMatch && method === "PATCH") {
+        if (request.headers.get("Origin") !== url.origin) return json({ error: "طلب غير مسموح" }, 403);
+        const actor = await getAdminDbSession(request, env.DB).catch(() => null);
+        if (!actor || actor.role !== "owner") return json({ error: "هذه العملية متاحة للمالك فقط" }, 403);
+        const targetId = Number(adminUserMatch[1]);
+        if (targetId === actor.admin_user_id) return json({ error: "لا يمكن تغيير حالة حساب المالك الحالي من هذه الواجهة" }, 400);
+        try {
+          const target = await env.DB.prepare("SELECT id, role FROM admin_users WHERE id = ?").bind(targetId).first();
+          if (!target || target.role !== "admin_two") return json({ error: "الحساب غير موجود" }, 404);
+          const data = await request.json();
+          if (adminUserMatch[2] === "status") {
+            const active = data.is_active === true ? 1 : data.is_active === false ? 0 : null;
+            if (active === null) return json({ error: "حالة الحساب غير صحيحة" }, 400);
+            await env.DB.prepare("UPDATE admin_users SET is_active = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?").bind(active, targetId).run();
+            if (!active) await env.DB.prepare("UPDATE admin_sessions SET revoked_at = CURRENT_TIMESTAMP WHERE admin_user_id = ? AND revoked_at IS NULL").bind(targetId).run();
+            await writeAdminAudit(env.DB, actor.admin_user_id, active ? "admin.second_account_enabled" : "admin.second_account_disabled", "admin_user", targetId, { is_active: active });
+            return json({ success: true });
+          }
+          const password = typeof data.password === "string" ? data.password : "";
+          if (password.length < 12 || password.length > 128) return json({ error: "كلمة المرور يجب أن تكون بين 12 و128 حرفاً" }, 400);
+          const credentials = await hashAdminPassword(password);
+          await env.DB.prepare("UPDATE admin_users SET password_hash = ?, password_salt = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?").bind(credentials.hash, credentials.salt, targetId).run();
+          await env.DB.prepare("UPDATE admin_sessions SET revoked_at = CURRENT_TIMESTAMP WHERE admin_user_id = ? AND revoked_at IS NULL").bind(targetId).run();
+          await writeAdminAudit(env.DB, actor.admin_user_id, "admin.second_account_password_changed", "admin_user", targetId, {});
+          return json({ success: true });
+        } catch {
+          return json({ error: "تعذر تحديث حساب المسؤول الثاني" }, 500);
+        }
+      }
+
+      if (path === "/api/admin/audit" && method === "GET") {
+        const actor = await getAdminDbSession(request, env.DB).catch(() => null);
+        if (!actor || !(await adminHasPermission(env.DB, actor, "audit.read"))) return json({ error: "غير مصرح" }, 403);
+        try {
+          const rows = await env.DB.prepare(
+            "SELECT l.id, l.action_key, l.target_type, l.target_id, l.details_json, l.created_at, u.username AS actor_username, u.display_name AS actor_name FROM admin_audit_logs l LEFT JOIN admin_users u ON u.id = l.actor_admin_id ORDER BY l.id DESC LIMIT 100"
+          ).all();
+          return json(rows.results || []);
+        } catch { return json({ error: "تعذر تحميل سجل العمليات" }, 500); }
+      }
 
       // تسجيل دخول موظف الكاشير عبر PIN وجهاز مسجل
       if (path === "/api/pos/login" && method === "POST") {
@@ -475,11 +717,19 @@ export default {
         }
       }
 
+      // Central server-side authorization: deny by default for every admin API route.
+      const requiredAdminPermission = resolveAdminPermission(path, method);
+      if (requiredAdminPermission) {
+        let admin = null;
+        try { admin = await getAdminDbSession(request, env.DB); } catch { return json({ error: "نظام الإدارة غير مهيأ. تحقق من ترحيل قاعدة البيانات." }, 503); }
+        if (!admin) return json({ error: "يجب تسجيل الدخول بحساب الإدارة" }, 401);
+        if (!(await adminHasPermission(env.DB, admin, requiredAdminPermission))) return json({ error: "ليست لديك صلاحية لتنفيذ هذه العملية" }, 403);
+        request = new Request(request, { headers: new Headers(request.headers) });
+        authenticatedAdmin = admin;
+      }
+
       // فحص آمن لهيكلة قاعدة بيانات POS دون إجراء أي تعديل
       if (path === "/api/pos/schema-status" && method === "GET") {
-        if (!(await verifySession(request, env.ADMIN_PASSWORD))) {
-          return json({ error: "يجب تسجيل الدخول بحساب المدير" }, 401);
-        }
         try {
           const productColumns = await env.DB.prepare("PRAGMA table_info(products)").all();
           const tableRows = await env.DB.prepare(
@@ -513,9 +763,6 @@ export default {
 
       // إدارة موظفي وأجهزة الكاشير — للمدير العام فقط
       if (path === "/api/pos/employees" || /^\/api\/pos\/employees\/\d+$/.test(path)) {
-        if (!(await verifySession(request, env.ADMIN_PASSWORD))) {
-          return json({ error: "يجب تسجيل الدخول بحساب المدير" }, 401);
-        }
         try {
           if (path === "/api/pos/employees" && method === "GET") {
             const branchId = Number(url.searchParams.get("branch_id") || 0);
@@ -523,7 +770,7 @@ export default {
             const rows = await env.DB.prepare(
               "SELECT id, branch_id, username, display_name, role, is_active, created_at FROM pos_employees WHERE branch_id = ? ORDER BY display_name"
             ).bind(branchId).all();
-            return json(rows.results);
+            return json(authenticatedAdmin?.role === "owner" ? rows.results : (rows.results || []).map(({ amount_cents, ...safeRow }) => safeRow));
           }
           if (path === "/api/pos/employees" && method === "POST") {
             const data = await request.json();
@@ -568,9 +815,6 @@ export default {
       }
 
       if (path === "/api/pos/terminals" || /^\/api\/pos\/terminals\/\d+$/.test(path)) {
-        if (!(await verifySession(request, env.ADMIN_PASSWORD))) {
-          return json({ error: "يجب تسجيل الدخول بحساب المدير" }, 401);
-        }
         try {
           if (path === "/api/pos/terminals" && method === "GET") {
             const branchId = Number(url.searchParams.get("branch_id") || 0);
@@ -632,9 +876,6 @@ export default {
 
       // نقل مجموعة منتجات إلى قسم رئيسي وفرعي — خاص بالمدير
       if (path === "/api/products/bulk-category" && method === "POST") {
-        if (!(await verifySession(request, env.ADMIN_PASSWORD))) {
-          return json({ error: "يجب تسجيل الدخول أولاً" }, 401);
-        }
         try {
           const data = await request.json();
           const ids = Array.isArray(data.product_ids)
@@ -676,7 +917,6 @@ export default {
 
 
       if (path === "/api/ads" || /^\/api\/ads\/\d+$/.test(path)) {
-        if (!(await verifySession(request, env.ADMIN_PASSWORD))) return json({ error: "يجب تسجيل الدخول أولاً" }, 401);
         try {
           if (path === "/api/ads" && method === "GET") {
             const rows = await env.DB.prepare("SELECT id, title, description, image_url, link_url, duration_seconds, is_active, sort_order, created_at, updated_at FROM store_ads ORDER BY sort_order ASC, id DESC").all();
@@ -727,9 +967,6 @@ export default {
 
       // إدارة الأقسام الرئيسية والفرعية — خاصة بالمدير
       if (path === "/api/categories" || /^\/api\/categories\/\d+$/.test(path)) {
-        if (!(await verifySession(request, env.ADMIN_PASSWORD))) {
-          return json({ error: "يجب تسجيل الدخول أولاً" }, 401);
-        }
         try {
           if (path === "/api/categories" && method === "GET") {
             const rows = await env.DB.prepare("SELECT id, name, parent_name FROM product_categories ORDER BY CASE WHEN parent_name = '' THEN 0 ELSE 1 END, parent_name, name").all();
@@ -1048,14 +1285,13 @@ export default {
       }
 
       if (path === "/api/club/summary" || path === "/api/club/members" || /^\/api\/club\/members\/\d+\/transactions$/.test(path)) {
-        if (!(await verifySession(request, env.ADMIN_PASSWORD))) return json({ error: "يجب تسجيل الدخول أولاً" }, 401);
         try {
           await ensureClubTables(env.DB);
           if (path === "/api/club/summary") {
             const a = await env.DB.prepare("SELECT COUNT(*) AS members_count, COALESCE(SUM(points_balance),0) AS points_balance, COALESCE(SUM(lifetime_earned),0) AS lifetime_earned FROM club_members WHERE is_active = 1").first();
             const d = new Date(); d.setUTCDate(1); d.setUTCHours(0,0,0,0);
             const m = await env.DB.prepare("SELECT COUNT(*) AS purchases_count, COALESCE(SUM(amount_cents),0) AS sales_cents, COALESCE(SUM(points_earned),0) AS points_this_month FROM club_transactions WHERE transaction_type = 'purchase' AND date(created_at) >= date('now','start of month')").first();
-            return json({ members_count:Number(a.members_count||0), points_balance:Number(a.points_balance||0), lifetime_earned:Number(a.lifetime_earned||0), purchases_count:Number(m.purchases_count||0), sales_this_month:Number(m.sales_cents||0)/100, points_this_month:Number(m.points_this_month||0) });
+            const summary = { members_count:Number(a.members_count||0), points_balance:Number(a.points_balance||0), lifetime_earned:Number(a.lifetime_earned||0), points_this_month:Number(m.points_this_month||0) };\n            if (authenticatedAdmin?.role === "owner") { summary.purchases_count = Number(m.purchases_count||0); summary.sales_this_month = Number(m.sales_cents||0)/100; }\n            return json(summary);
           }
           const hm = path.match(/^\/api\/club\/members\/(\d+)\/transactions$/);
           if (hm && method === "GET") {
@@ -1074,9 +1310,6 @@ export default {
         (path === "/api/orders" || path === "/api/orders/archived") &&
         method === "GET"
       ) {
-        if (!(await verifySession(request, env.ADMIN_PASSWORD))) {
-          return json({ error: "يجب تسجيل الدخول أولاً" }, 401);
-        }
 
         try {
           await ensureOrderArchiveSchema(env.DB);
@@ -1115,9 +1348,6 @@ export default {
       // أرشفة الطلب أو استرجاعه: صلاحية المدير فقط
       const orderArchiveMatch = path.match(/^\/api\/orders\/(\d+)\/(archive|restore)$/);
       if (orderArchiveMatch && method === "PUT") {
-        if (!(await verifySession(request, env.ADMIN_PASSWORD))) {
-          return json({ error: "هذه العملية متاحة للمدير فقط" }, 403);
-        }
 
         try {
           await ensureOrderArchiveSchema(env.DB);
@@ -1468,15 +1698,9 @@ export default {
         }
       }
 
-      // جميع عمليات التعديل تحتاج إلى تسجيل دخول
-      if (["POST", "PUT", "DELETE"].includes(method)) {
-        if (request.headers.get("Origin") !== url.origin) {
-          return json({ error: "طلب غير مسموح" }, 403);
-        }
-
-        if (!(await verifySession(request, env.ADMIN_PASSWORD))) {
-          return json({ error: "يجب تسجيل الدخول أولاً" }, 401);
-        }
+      // All remaining state-changing API routes are same-origin; authorization was checked above.
+      if (["POST", "PUT", "PATCH", "DELETE"].includes(method)) {
+        if (request.headers.get("Origin") !== url.origin) return json({ error: "طلب غير مسموح" }, 403);
 
         try {
           if (path === "/api/club/members" && method === "POST") {
