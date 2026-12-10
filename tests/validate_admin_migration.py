@@ -18,7 +18,7 @@ db.execute(
 )
 owner_id = db.execute("SELECT id FROM admin_users WHERE username='owner01'").fetchone()[0]
 
-for role, username in (("owner", "owner02"), ("admin_two", "manager02")):
+for role, username in (("owner", "owner02"),):
     if role == "admin_two":
         db.execute(
             "INSERT INTO admin_users (username, display_name, password_hash, password_salt, role) VALUES (?, ?, ?, ?, ?)",
@@ -41,11 +41,13 @@ for permission in ("orders.read", "orders.manage", "club.read", "staff.create", 
         (admin_two_id, permission, owner_id),
     )
 assert db.execute("SELECT COUNT(*) FROM admin_permissions WHERE admin_user_id=?", (admin_two_id,)).fetchone()[0] == 5
-
-for statement in (
-    "UPDATE admin_audit_logs SET action_key='changed' WHERE id=1",
-    "DELETE FROM admin_audit_logs WHERE id=1",
-):
+try:
+    db.execute(
+        "INSERT INTO admin_users (username, display_name, password_hash, password_salt, role) VALUES (?, ?, ?, ?, ?)",
+        ("manager03", "Third Admin", "hash", "salt", "admin_two"),
+    )
+    raise AssertionError("A third administrator account was accepted")
+except sqlite3.IntegrityError:
     pass
 
 db.execute(
