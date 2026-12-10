@@ -38,6 +38,7 @@ const ADMIN_TWO_GRANTS = [
   "orders.read",
   "orders.manage",
   "club.read",
+  "club.points.manage",
   "staff.create",
   "audit.read"
 ];
@@ -131,6 +132,7 @@ function resolveAdminPermission(path, method) {
   if (path === "/api/club/summary" && method === "GET") return "club.read";
   if (path === "/api/club/members" && method === "GET") return "club.read";
   if (/^\/api\/club\/members\/\d+\/transactions$/.test(path) && method === "GET") return "club.read";
+  if (/^\/api\/club\/members\/\d+\/(points|redeem|handover)$/.test(path) && method === "POST") return "club.points.manage";
 
   if (path === "/api/admin/audit" && method === "GET") return "audit.read";
   if (path === "/api/admin/users" && (method === "GET" || method === "POST")) return "admin.manage";
@@ -1670,6 +1672,67 @@ export default {
         if (request.headers.get("Origin") !== url.origin) return json({ error: "طلب غير مسموح" }, 403);
 
         try {
+          const clubPointsMatch = path.match(/^\/api\/club\/members\/(\d+)\/(points|redeem|handover)$/);
+          if (clubPointsMatch && method === "POST") {
+            await ensureClubTables(env.DB);
+            const memberId = Number(clubPointsMatch[1]);
+            const action = clubPointsMatch[2];
+            const data = await request.json();
+            const branch = await getDefaultBranch(env.DB);
+            if (!branch) return json({ error: "لا يوجد فرع نشط" }, 404);
+            const member = await env.DB.prepare(
+              "SELECT id, points_balance FROM club_members WHERE id = ? AND is_active = 1"
+            ).bind(memberId).first();
+            if (!member) return json({ error: "العضو غير موجود أو غير نشط" }, 404);
+
+            if (action === "points" || action === "redeem") {
+              const points = Number(data.points);
+              const reason = typeof data.reason === "string" ? data.reason.trim() : "";
+              if (!Number.isInteger(points) || points === 0 || Math.abs(points) > 100000 || reason.length < 3 || reason.length > 240) {
+                return json({ error: "أدخل عدداً صحيحاً من النقاط وسبباً واضحاً (3 إلى 240 حرفاً)" }, 400);
+              }
+              const delta = action === "redeem" ? -Math.abs(points) : points;
+              if (action === "redeem" && points <= 0) return json({ error: "عدد نقاط الاستبدال يجب أن يكون موجباً" }, 400);
+              const before = Number(member.points_balance || 0);
+              const after = before + delta;
+              if (after < 0) return json({ error: "رصيد العضو لا يكفي لهذه العملية" }, 409);
+              const reference = (action === "redeem" ? "RDM-" : "ADJ-") + crypto.randomUUID().replace(/-/g, "").slice(0, 20).toUpperCase();
+              const earned = delta > 0 ? delta : 0;
+              const redeemed = delta < 0 ? -delta : 0;
+              const type = action === "redeem" ? "redemption" : "manual_adjustment";
+              const statements = [
+                env.DB.prepare(
+                  "INSERT INTO club_transactions (member_id, branch_id, invoice_ref, amount_cents, points_earned, points_redeemed, transaction_type, staff_name, note) " +
+                  "SELECT id, ?, ?, 0, ?, ?, ?, ?, ? FROM club_members WHERE id = ? AND is_active = 1 AND points_balance + ? >= 0"
+                ).bind(branch.id, reference, earned, redeemed, type, authenticatedAdmin.display_name, reason, memberId, delta),
+                env.DB.prepare(
+                  "UPDATE club_members SET points_balance = points_balance + ? WHERE id = ? AND is_active = 1 AND points_balance + ? >= 0"
+                ).bind(delta, memberId, delta)
+              ];
+              const results = await env.DB.batch(statements);
+              if (!Number(results[0]?.meta?.changes || 0)) return json({ error: "تعذر تنفيذ العملية؛ حدّث رصيد العضو وحاول مجدداً" }, 409);
+              await writeAdminAudit(env.DB, authenticatedAdmin.admin_user_id, action === "redeem" ? "club.points_redeemed" : "club.points_adjusted", "club_member", memberId, {
+                before, after, delta, reason, reference
+              });
+              return json({ success: true, points_before: before, points_after: after, points_delta: delta });
+            }
+
+            const rewardName = typeof data.reward_name === "string" ? data.reward_name.trim() : "";
+            const recipientName = typeof data.recipient_name === "string" ? data.recipient_name.trim() : "";
+            const note = typeof data.note === "string" ? data.note.trim() : "";
+            if (rewardName.length < 2 || rewardName.length > 120 || recipientName.length < 2 || recipientName.length > 80 || note.length > 240) {
+              return json({ error: "أدخل اسم المكافأة واسم المستلم بشكل صحيح" }, 400);
+            }
+            const reference = "GFT-" + crypto.randomUUID().replace(/-/g, "").slice(0, 20).toUpperCase();
+            await env.DB.prepare(
+              "INSERT INTO club_transactions (member_id, branch_id, invoice_ref, amount_cents, points_earned, points_redeemed, transaction_type, staff_name, note) VALUES (?, ?, ?, 0, 0, 0, 'reward_handover', ?, ?)"
+            ).bind(memberId, branch.id, reference, authenticatedAdmin.display_name, "المكافأة: " + rewardName + " | المستلم: " + recipientName + (note ? " | ملاحظة: " + note : "")).run();
+            await writeAdminAudit(env.DB, authenticatedAdmin.admin_user_id, "club.reward_handed_over", "club_member", memberId, {
+              reward_name: rewardName, recipient_name: recipientName, reference
+            });
+            return json({ success: true, reference, handed_over_at: new Date().toISOString() }, 201);
+          }
+
           if (path === "/api/club/members" && method === "POST") {
             await ensureClubTables(env.DB);
             const data = await request.json();
