@@ -122,6 +122,7 @@ function resolveAdminPermission(path, method) {
   if (path === "/api/orders" && method === "GET") return "orders.read";
   if (path === "/api/orders/archived" && method === "GET") return "orders.read";
   if (/^\/api\/orders\/\d+\/status$/.test(path) && method === "PUT") return "orders.manage";
+  if (/^\/api\/orders\/\d+\/delivery-fee$/.test(path) && method === "PUT") return "orders.manage";
   if (/^\/api\/orders\/\d+\/(archive|restore)$/.test(path) && method === "PUT") return "orders.archive";
 
   if (path === "/api/pos/employees" && method === "POST") return "staff.create";
@@ -1363,6 +1364,39 @@ export default {
           return json({ success: true, archived: false });
         } catch {
           return json({ error: "تعذر تنفيذ عملية الأرشفة" }, 500);
+        }
+      }
+
+      const deliveryFeeMatch = path.match(/^\/api\/orders\/(\d+)\/delivery-fee$/);
+      if (deliveryFeeMatch && method === "PUT") {
+        try {
+          const data = await request.json();
+          const fee = Number(data.delivery_fee);
+          if (!Number.isFinite(fee) || fee < 0 || fee > 1000 || Math.round(fee * 100) !== fee * 100) {
+            return json({ error: "مصاريف التوصيل يجب أن تكون بين 0 و1000 درهم وبحد أقصى منزلتين عشريتين" }, 400);
+          }
+          const branch = await getDefaultBranch(env.DB);
+          if (!branch) return json({ error: "لا يوجد فرع نشط" }, 404);
+          const orderId = Number(deliveryFeeMatch[1]);
+          const order = await env.DB.prepare(
+            "SELECT id, subtotal, delivery_fee, total, status, delivery_method FROM orders WHERE id = ? AND branch_id = ? LIMIT 1"
+          ).bind(orderId, branch.id).first();
+          if (!order) return json({ error: "الطلب غير موجود" }, 404);
+          if (["completed", "cancelled"].includes(order.status)) return json({ error: "لا يمكن تعديل رسوم طلب مكتمل أو ملغى" }, 409);
+          if (order.delivery_method === "pickup" && fee !== 0) return json({ error: "طلب الاستلام من المتجر لا يقبل رسوم توصيل" }, 400);
+          const oldFee = Number(order.delivery_fee || 0);
+          const subtotal = Number(order.subtotal || 0);
+          const newTotal = Math.round((subtotal + fee) * 100) / 100;
+          const result = await env.DB.prepare(
+            "UPDATE orders SET delivery_fee = ?, total = ? WHERE id = ? AND branch_id = ? AND status NOT IN ('completed', 'cancelled') AND delivery_fee = ?"
+          ).bind(fee, newTotal, orderId, branch.id, oldFee).run();
+          if (!Number(result.meta?.changes || 0)) return json({ error: "تغير الطلب في الوقت نفسه. حدّث القائمة وحاول مجدداً." }, 409);
+          await writeAdminAudit(env.DB, authenticatedAdmin?.admin_user_id, "order.delivery_fee_changed", "order", orderId, {
+            old_delivery_fee: oldFee, new_delivery_fee: fee, old_total: Number(order.total || 0), new_total: newTotal
+          });
+          return json({ success: true, delivery_fee: fee, total: newTotal });
+        } catch {
+          return json({ error: "تعذر تعديل رسوم التوصيل" }, 500);
         }
       }
 
