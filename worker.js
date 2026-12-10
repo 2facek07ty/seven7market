@@ -430,7 +430,7 @@ export default {
         if (request.headers.get("Origin") !== url.origin) return json({ error: "طلب غير مسموح" }, 403);
         try {
           const secret = env.ADMIN_BOOTSTRAP_TOKEN;
-          if (!secret || secret.length < 32) return json({ error: "إعداد مفتاح التهيئة الآمن غير مكتمل" }, 503);
+          if (!secret || secret.length < 32 || !env.ADMIN_PASSWORD_PEPPER || env.ADMIN_PASSWORD_PEPPER.length < 32) return json({ error: "إعداد مفاتيح التهيئة والأمان غير مكتمل" }, 503);
           const data = await request.json();
           const suppliedToken = typeof data.setup_token === "string" ? data.setup_token : "";
           if (suppliedToken.length > 256) return json({ error: "تعذر إتمام التهيئة" }, 403);
@@ -447,9 +447,10 @@ export default {
               !validAdminVerifier(passwordHash, 32) || !validAdminVerifier(passwordSalt, 16)) {
             return json({ error: "بيانات الحساب غير صالحة. تحقق من كلمة المرور واسم المستخدم." }, 400);
           }
+          const encryptedPasswordHash = await encryptAdminVerifier(passwordHash, env.ADMIN_PASSWORD_PEPPER);
           const result = await env.DB.prepare(
             "INSERT INTO admin_users (username, display_name, password_hash, password_salt, role) VALUES (?, ?, ?, ?, 'owner')"
-          ).bind(username, displayName, passwordHash, passwordSalt).run();
+          ).bind(username, displayName, encryptedPasswordHash, passwordSalt).run();
           const ownerId = Number(result.meta.last_row_id);
           await writeAdminAudit(env.DB, ownerId, "admin.owner_bootstrapped", "admin_user", ownerId, { username });
           const token = await createAdminDbSession(env.DB, ownerId);
@@ -470,6 +471,7 @@ export default {
             "SELECT COUNT(*) AS total FROM admin_login_attempts WHERE lower(username) = ? AND succeeded = 0 AND attempted_at >= datetime('now', '-15 minutes')"
           ).bind(username).first();
           if (Number(attempts?.total || 0) >= 8) return json({ error: "محاولات كثيرة. انتظر 15 دقيقة ثم حاول مجدداً." }, 429);
+          if (!env.ADMIN_PASSWORD_PEPPER || env.ADMIN_PASSWORD_PEPPER.length < 32) return json({ error: "إعداد حماية كلمات المرور غير مكتمل" }, 503);
           const user = await env.DB.prepare(
             "SELECT password_salt, is_active FROM admin_users WHERE lower(username) = ? LIMIT 1"
           ).bind(username).first();
@@ -509,9 +511,10 @@ export default {
           const user = await env.DB.prepare(
             "SELECT id, username, display_name, password_hash, role, is_active FROM admin_users WHERE lower(username) = ? LIMIT 1"
           ).bind(username).first();
-          const dummyVerifier = "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA";
+          if (!env.ADMIN_PASSWORD_PEPPER || env.ADMIN_PASSWORD_PEPPER.length < 32) return json({ error: "إعداد حماية كلمات المرور غير مكتمل" }, 503);
+          const dummyVerifier = await encryptAdminVerifier("AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA", env.ADMIN_PASSWORD_PEPPER);
           const verifier = user?.password_hash || dummyVerifier;
-          const proofValid = await verifyAdminProof(verifier, challenge, proof);
+          const proofValid = await verifyAdminProof(verifier, challenge, proof, env.ADMIN_PASSWORD_PEPPER);
           const valid = challengeValid && !!user && Number(user.is_active) === 1 && proofValid;
           await env.DB.prepare("INSERT INTO admin_login_attempts (username, succeeded) VALUES (?, ?)").bind(username, valid ? 1 : 0).run();
           if (!valid) return json({ error: "اسم المستخدم أو كلمة المرور غير صحيحة" }, 401);
