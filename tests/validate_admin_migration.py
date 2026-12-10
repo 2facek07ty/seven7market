@@ -74,6 +74,7 @@ for permission in ("orders.read", "orders.manage", "club.read", "club.points.man
 assert "verifySession(request, env.ADMIN_PASSWORD)" not in worker, "Legacy shared-password route checks remain"
 assert "ADMIN_BOOTSTRAP_TOKEN" in worker, "One-time owner bootstrap secret is missing"
 assert "ADMIN_PASSWORD_ITERATIONS = 600000" in worker, "Admin password derivation policy is missing"
+assert "hashAdminPassword" not in worker and "verifyAdminPassword" not in worker, "Admin PBKDF2 must not run in the Worker"
 assert "admin_login_challenges" in worker, "One-time login challenge flow is missing"
 assert "orders.archive" in worker, "Order archive permission is not separated from order management"
 assert "/delivery-fee" in worker, "Order delivery-fee route is missing"
