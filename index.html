@@ -1452,6 +1452,22 @@ function getImage(product) {
     : (icons[product.category] || "🛍️");
 }
 
+function getCatalogImageProduct(product) {
+  if (product?.image) return product;
+
+  const variants = Array.isArray(product?.variants) ? product.variants : [];
+  const hasImage = variant =>
+    typeof variant?.image === "string" && variant.image.trim();
+
+  const variantWithImage =
+    variants.find(variant => isAvailable(variant) && hasImage(variant)) ||
+    variants.find(hasImage);
+
+  return variantWithImage
+    ? { ...product, image: variantWithImage.image }
+    : product;
+}
+
 function getSellableProduct(id) {
   for (const product of [...products, ...recentProducts, ...offerProducts]) {
     if (Number(product.id) === Number(id) && !product.has_variants) return product;
@@ -1494,7 +1510,7 @@ function productCard(product) {
       aria-label="عرض تفاصيل ${escapeHTML(product.name)}"
       onclick="openProductDetails(${id})"
       onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openProductDetails(${id})}">
-      ${getImage(product)}
+      ${getImage(getCatalogImageProduct(product))}
       ${offer ? '<span class="image-badge">عرض</span>' : ''}
       ${product.has_variants ? '<span class="image-badge" style="top:auto;bottom:8px">أنواع متعددة</span>' : ''}
     </div>
