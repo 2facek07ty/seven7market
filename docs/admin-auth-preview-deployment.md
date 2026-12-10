@@ -13,7 +13,7 @@
 2. Install the Wrangler version already used by the project.
 3. Apply migrations to Wrangler's local D1 state only:
    `npx wrangler d1 migrations apply seven7market-db --local`
-4. Create an untracked `.dev.vars` file with a randomly generated `ADMIN_BOOTSTRAP_TOKEN` of at least 32 characters. Never commit this file or paste the value into chat.
+4. Create an untracked `.dev.vars` file with a randomly generated `ADMIN_BOOTSTRAP_TOKEN` and `ADMIN_PASSWORD_PEPPER` values, each at least 32 characters. Never commit this file or paste either value into chat.
 5. Start the local Worker with `npx wrangler dev`.
 6. Open `/admin-setup.html` on the local Worker, create the owner account, then sign in at `/admin.html`.
 7. Create the single second-administrator account from the owner panel and run the role/route tests.
@@ -27,7 +27,7 @@ Before using a remote preview:
 4. Apply migrations only with the preview selector:
    `npx wrangler d1 migrations apply seven7market-db --preview`
 5. Verify the migration list and confirm the preview database contains the expected tables before deploying any preview Worker.
-6. Configure `ADMIN_BOOTSTRAP_TOKEN` as a secret only for the preview Worker/environment. Never place the secret in source code, `wrangler.jsonc`, GitHub, or chat.
+6. Configure `ADMIN_BOOTSTRAP_TOKEN` and `ADMIN_PASSWORD_PEPPER` as secrets only for the preview Worker/environment. Never place either secret in source code, `wrangler.jsonc`, GitHub, or chat. Keep `ADMIN_PASSWORD_PEPPER` stable; changing it without re-encrypting every stored verifier will make all administrator accounts unable to log in. The bootstrap token can be removed after the owner account is created.
 7. Test owner bootstrap, second-admin creation, role permissions, session revocation, customer checkout, public catalogue, and independent POS login against the preview Worker.
 
 ## Production cutover — not authorized in this phase
@@ -36,7 +36,7 @@ Production activation requires a separate explicit approval after preview tests 
 - Back up the production D1 database and confirm the backup is recoverable.
 - Confirm migration `0003_admin_accounts_permissions.sql` is the only new production schema migration.
 - Apply the migration to the production D1 database only after approval.
-- Configure a production-only bootstrap secret.
+- Configure production-only `ADMIN_BOOTSTRAP_TOKEN` and `ADMIN_PASSWORD_PEPPER` secrets. Keep the password pepper stable.
 - Create and verify the owner account before removing the bootstrap secret.
 - Verify owner login and recovery before enabling the new admin panel.
 - Deploy the Worker and admin panel together, then test public storefront and POS paths immediately.
