@@ -19,6 +19,25 @@ CREATE TABLE IF NOT EXISTS admin_users (
 CREATE UNIQUE INDEX IF NOT EXISTS idx_admin_users_username
   ON admin_users(lower(username));
 
+-- Enforce the agreed two-account ceiling even under concurrent bootstrap requests.
+CREATE UNIQUE INDEX IF NOT EXISTS idx_admin_users_single_owner
+  ON admin_users(role) WHERE role = 'owner';
+CREATE UNIQUE INDEX IF NOT EXISTS idx_admin_users_single_admin_two
+  ON admin_users(role) WHERE role = 'admin_two';
+
+CREATE TRIGGER IF NOT EXISTS trg_admin_owner_role_immutable
+BEFORE UPDATE OF role ON admin_users
+WHEN OLD.role = 'owner' AND NEW.role <> 'owner'
+BEGIN
+  SELECT RAISE(ABORT, 'owner role is immutable');
+END;
+
+CREATE TRIGGER IF NOT EXISTS trg_admin_users_no_delete
+BEFORE DELETE ON admin_users
+BEGIN
+  SELECT RAISE(ABORT, 'administrator accounts cannot be deleted');
+END;
+
 CREATE TABLE IF NOT EXISTS admin_sessions (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   admin_user_id INTEGER NOT NULL,
