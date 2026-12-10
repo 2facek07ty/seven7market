@@ -443,7 +443,7 @@ export default {
             "INSERT INTO admin_login_challenges (username, challenge_hash) VALUES (?, ?)"
           ).bind(username, challengeHash).run();
           await env.DB.prepare("DELETE FROM admin_login_challenges WHERE created_at < datetime('now', '-5 minutes')").run();
-          return json({ challenge, salt, iterations: ADMIN_PASSWORD_ITERATIONS, hash: "SHA-256" });
+          return json({ challenge, salt, iterations: ADMIN_PASSWORD_ITERATIONS, hash: "SHA-256" }, 200, { "Cache-Control": "no-store" });
         } catch {
           return json({ error: "نظام الدخول غير جاهز. تحقق من ترحيل قاعدة البيانات." }, 503);
         }
@@ -481,7 +481,7 @@ export default {
           await env.DB.prepare("UPDATE admin_users SET last_login_at = CURRENT_TIMESTAMP WHERE id = ?").bind(user.id).run();
           const token = await createAdminDbSession(env.DB, user.id);
           await writeAdminAudit(env.DB, user.id, "admin.login", "admin_user", user.id, {});
-          return json({ success: true, message: "تم تسجيل الدخول", role: user.role }, 200, { "Set-Cookie": adminCookie(token) });
+          return json({ success: true, message: "تم تسجيل الدخول", role: user.role }, 200, { "Set-Cookie": adminCookie(token), "Cache-Control": "no-store" });
         } catch (error) {
           console.error("Admin login failed:", error instanceof Error ? error.message : String(error));
           return json({ error: "تعذر تسجيل الدخول. حاول مجدداً." }, 503);
