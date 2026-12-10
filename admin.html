@@ -1292,6 +1292,24 @@ function applyAdminAccess(session) {
   }
 }
 
+async function restoreAdminSession() {
+  try {
+    const session = await api("/api/admin/session");
+    applyAdminAccess(session);
+    document.getElementById("login").classList.add("hidden");
+    document.getElementById("dashboard").classList.remove("hidden");
+    showSection(session.user.role === "owner" ? "home" : "orders");
+    updateOrderAlertButtons();
+    knownOrderIds = new Set();
+    ordersFirstLoad = true;
+    await loadBranches();
+    await loadOrders();
+    startOrdersPolling();
+  } catch {
+    // An absent, expired, or revoked session leaves the login form visible.
+  }
+}
+
 async function login() {
   const username = document.getElementById("username").value.trim().toLowerCase();
   const password = document.getElementById("password").value;
@@ -3140,6 +3158,8 @@ async function logout() {
   try { await api("/api/logout", {method:"POST"}); } catch {}
   location.reload();
 }
+
+document.addEventListener("DOMContentLoaded", restoreAdminSession);
 
 </script>
 </body>
