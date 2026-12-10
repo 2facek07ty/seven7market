@@ -34,18 +34,31 @@ button{border:0;background:#c90024;color:#fff;font-weight:bold;cursor:pointer;ma
 <div id="message" role="status" aria-live="polite"></div>
 </main>
 <script>
+function base64Url(bytes){
+ let binary="";for(const byte of bytes)binary+=String.fromCharCode(byte);
+ return btoa(binary).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/g,"");
+}
+async function deriveAdminCredentials(password){
+ const salt=crypto.getRandomValues(new Uint8Array(16));
+ const material=await crypto.subtle.importKey("raw",new TextEncoder().encode(password),"PBKDF2",false,["deriveBits"]);
+ const bits=await crypto.subtle.deriveBits({name:"PBKDF2",salt:salt,iterations:600000,hash:"SHA-256"},material,256);
+ return {password_hash:base64Url(new Uint8Array(bits)),password_salt:base64Url(salt)};
+}
 const form=document.getElementById("setupForm");
 form.addEventListener("submit",async event=>{
  event.preventDefault();
  const button=document.getElementById("submitButton");
  const message=document.getElementById("message");
- button.disabled=true;message.textContent="جار إنشاء الحساب...";
+ button.disabled=true;message.textContent="جار اشتقاق مفتاح كلمة المرور على جهازك...";
  try{
+  const credentials=await deriveAdminCredentials(document.getElementById("password").value);
+  message.textContent="جار إنشاء حساب المالك...";
   const response=await fetch("/api/admin/bootstrap",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({
    setup_token:document.getElementById("setupToken").value,
    display_name:document.getElementById("displayName").value.trim(),
    username:document.getElementById("username").value.trim().toLowerCase(),
-   password:document.getElementById("password").value
+   password_hash:credentials.password_hash,
+   password_salt:credentials.password_salt
   })});
   const data=await response.json().catch(()=>({}));
   if(!response.ok)throw new Error(data.error||"تعذر إنشاء الحساب");
