@@ -35,12 +35,12 @@ for role, username in (("owner", "owner02"),):
         except sqlite3.IntegrityError:
             pass
 
-for permission in ("orders.read", "orders.manage", "club.read", "staff.create", "audit.read"):
+for permission in ("orders.read", "orders.manage", "club.read", "club.points.manage", "staff.create", "audit.read"):
     db.execute(
         "INSERT INTO admin_permissions (admin_user_id, permission_key, is_allowed, updated_by_admin_id) VALUES (?, ?, 1, ?)",
         (admin_two_id, permission, owner_id),
     )
-assert db.execute("SELECT COUNT(*) FROM admin_permissions WHERE admin_user_id=?", (admin_two_id,)).fetchone()[0] == 5
+assert db.execute("SELECT COUNT(*) FROM admin_permissions WHERE admin_user_id=?", (admin_two_id,)).fetchone()[0] == 6
 try:
     db.execute(
         "INSERT INTO admin_users (username, display_name, password_hash, password_salt, role) VALUES (?, ?, ?, ?, ?)",
@@ -69,4 +69,12 @@ for statement in (
     except sqlite3.IntegrityError:
         pass
 
-print("Administrator migration tests passed.")
+
+worker = pathlib.Path("worker.js").read_text(encoding="utf-8")
+for permission in ("orders.read", "orders.manage", "club.read", "club.points.manage", "staff.create", "audit.read"):
+    assert f'"{permission}"' in worker, f"Missing administrator grant: {permission}"
+assert "verifySession(request, env.ADMIN_PASSWORD)" not in worker, "Legacy shared-password route checks remain"
+assert "ADMIN_BOOTSTRAP_TOKEN" in worker, "One-time owner bootstrap secret is missing"
+assert "orders.archive" in worker, "Order archive permission is not separated from order management"
+
+print("Administrator migration and route-policy tests passed.")
