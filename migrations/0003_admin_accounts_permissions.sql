@@ -93,6 +93,17 @@ CREATE TABLE IF NOT EXISTS admin_login_attempts (
 CREATE INDEX IF NOT EXISTS idx_admin_login_attempts_lookup
   ON admin_login_attempts(lower(username), attempted_at DESC);
 
+CREATE TABLE IF NOT EXISTS admin_login_challenges (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  username TEXT NOT NULL,
+  challenge_hash TEXT NOT NULL UNIQUE,
+  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  used_at TEXT
+);
+
+CREATE INDEX IF NOT EXISTS idx_admin_login_challenges_lookup
+  ON admin_login_challenges(lower(username), created_at DESC, used_at);
+
 -- Audit records are append-only; application accounts cannot rewrite history.
 CREATE TRIGGER IF NOT EXISTS trg_admin_audit_logs_no_update
 BEFORE UPDATE ON admin_audit_logs
