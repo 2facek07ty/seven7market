@@ -1288,7 +1288,8 @@ async function createSecondAdmin() {
   const password = document.getElementById("secondAdminPassword").value;
   message.textContent = "جار إنشاء الحساب...";
   try {
-    await api("/api/admin/users", {method:"POST", body:JSON.stringify({username:username, display_name:display_name, password:password})});
+    const credentials = await deriveAdminCredentials(password);
+    await api("/api/admin/users", {method:"POST", body:JSON.stringify({username:username, display_name:display_name, password_hash:credentials.password_hash, password_salt:credentials.password_salt})});
     document.getElementById("secondAdminUsername").value = "";
     document.getElementById("secondAdminDisplayName").value = "";
     document.getElementById("secondAdminPassword").value = "";
@@ -1309,9 +1310,36 @@ async function changeSecondAdminPassword(id) {
   const password = prompt("أدخل كلمة المرور الجديدة (12 حرفاً على الأقل):");
   if (password === null) return;
   try {
-    await api("/api/admin/users/" + id + "/password", {method:"PATCH", body:JSON.stringify({password:password})});
+    const credentials = await deriveAdminCredentials(password);
+    await api("/api/admin/users/" + id + "/password", {method:"PATCH", body:JSON.stringify({password_hash:credentials.password_hash, password_salt:credentials.password_salt})});
     alert("تم تغيير كلمة المرور وإلغاء الجلسات السابقة.");
   } catch (error) { alert(error.message); }
+}
+
+function decodeBase64Url(value) {
+  const normalized = value.replace(/-/g, "+").replace(/_/g, "/");
+  const padded = normalized + "=".repeat((4 - normalized.length % 4) % 4);
+  const binary = atob(padded);
+  return Uint8Array.from(binary, ch => ch.charCodeAt(0));
+}
+
+function encodeBase64Url(bytes) {
+  let binary = "";
+  for (const byte of bytes) binary += String.fromCharCode(byte);
+  return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
+}
+
+async function deriveAdminCredentials(password, saltText = null, iterations = 600000) {
+  const salt = saltText ? decodeBase64Url(saltText) : crypto.getRandomValues(new Uint8Array(16));
+  const material = await crypto.subtle.importKey("raw", new TextEncoder().encode(password), "PBKDF2", false, ["deriveBits"]);
+  const bits = await crypto.subtle.deriveBits({name:"PBKDF2", salt:salt, iterations:iterations, hash:"SHA-256"}, material, 256);
+  return {password_hash:encodeBase64Url(new Uint8Array(bits)), password_salt:encodeBase64Url(salt)};
+}
+
+async function createAdminProof(verifier, challenge) {
+  const key = await crypto.subtle.importKey("raw", decodeBase64Url(verifier), {name:"HMAC", hash:"SHA-256"}, false, ["sign"]);
+  const signature = await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(challenge));
+  return encodeBase64Url(new Uint8Array(signature));
 }
 
 let currentAdminSession = null;
@@ -1379,9 +1407,15 @@ async function login() {
   message.textContent = "جار التحقق...";
 
   try {
+    const challengeData = await api("/api/admin/challenge", {
+      method:"POST",
+      body:JSON.stringify({username:username})
+    });
+    const credentials = await deriveAdminCredentials(password, challengeData.salt, challengeData.iterations);
+    const proof = await createAdminProof(credentials.password_hash, challengeData.challenge);
     await api("/api/login", {
       method:"POST",
-      body:JSON.stringify({username, password})
+      body:JSON.stringify({username:username, challenge:challengeData.challenge, proof:proof})
     });
     const session = await api("/api/admin/session");
     applyAdminAccess(session);
