@@ -45,7 +45,7 @@ Production activation requires a separate explicit approval after preview tests 
 ## Known items still requiring preview verification
 
 - The Worker JavaScript syntax and full request behavior must pass the GitHub Actions checks and a Cloudflare Workers preview.
-- Administrator passwords are now derived in the browser with PBKDF2-HMAC-SHA-256 (600,000 iterations); the Worker verifies a one-time HMAC challenge rather than running the expensive PBKDF2 operation on each login. Measure browser responsiveness on the actual Android devices before production use.
+- Administrator passwords are now derived in the browser with PBKDF2-HMAC-SHA-256 (600,000 iterations). Login uses a short-lived, single-use server challenge and an HMAC proof; the reusable password-derived verifier is never sent in the login request, and the Worker does not run PBKDF2 for administrator login. Measure browser responsiveness on the actual Android devices before production use.
 - The existing POS PIN hashing remains separate and still performs PBKDF2 inside the Worker; its CPU cost must be checked against the Workers Free 10ms limit before assuming POS behavior is unaffected.
 - The current POS schema does not expose attendance/productivity report APIs; those permissions cannot be claimed as implemented until those reports exist.
 - Per-order delivery-fee updates and quantity changes for existing order lines now have dedicated manager APIs and audit events. The current order editor deliberately does not add or delete order lines.
