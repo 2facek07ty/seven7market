@@ -121,7 +121,7 @@ function resolveAdminPermission(path, method) {
   if (path === "/api/orders" && method === "GET") return "orders.read";
   if (path === "/api/orders/archived" && method === "GET") return "orders.read";
   if (/^\/api\/orders\/\d+\/status$/.test(path) && method === "PUT") return "orders.manage";
-  if (/^\/api\/orders\/\d+\/(archive|restore)$/.test(path) && method === "PUT") return "orders.manage";
+  if (/^\/api\/orders\/\d+\/(archive|restore)$/.test(path) && method === "PUT") return "orders.archive";
 
   if (path === "/api/pos/employees" && method === "POST") return "staff.create";
   if (path === "/api/pos/employees" || /^\/api\/pos\/employees\/\d+$/.test(path)) return "staff.manage";
@@ -682,6 +682,7 @@ export default {
       // Central server-side authorization: deny by default for every admin API route.
       const requiredAdminPermission = resolveAdminPermission(path, method);
       if (requiredAdminPermission) {
+        if (["POST", "PUT", "PATCH", "DELETE"].includes(method) && request.headers.get("Origin") !== url.origin) return json({ error: "طلب غير مسموح" }, 403);
         let admin = null;
         try { admin = await getAdminDbSession(request, env.DB); } catch { return json({ error: "نظام الإدارة غير مهيأ. تحقق من ترحيل قاعدة البيانات." }, 503); }
         if (!admin) return json({ error: "يجب تسجيل الدخول بحساب الإدارة" }, 401);
