@@ -639,7 +639,7 @@ input:focus,select:focus,textarea:focus{
 <label>الاسم الكامل</label><input id="staffDisplayName" placeholder="اسم الموظف" maxlength="80">
 <label>اسم المستخدم</label><input id="staffNewUsername" placeholder="مثلاً: yassine01" maxlength="40" style="direction:ltr;text-align:left">
 <label>PIN سري من 4 إلى 8 أرقام</label><input id="staffNewPin" type="password" inputmode="numeric" placeholder="••••" minlength="4" maxlength="8">
-<label>الدور</label><select id="staffNewRole"><option value="cashier">موظف</option><option value="branch_manager">مسؤول الفرع</option></select>
+<div id="staffRoleSection"><label>الدور</label><select id="staffNewRole"><option value="cashier">موظف</option><option value="branch_manager">مسؤول الفرع</option></select></div>
 <button type="button" onclick="createStoreEmployee()">إنشاء حساب الموظف</button><div id="staffEmployeeMessage" class="status" role="status"></div>
 </div>
 <div class="add-product-section" id="staffAccountsSection"><h3>الحسابات والأجهزة المسجلة</h3>
@@ -1277,6 +1277,8 @@ function applyAdminAccess(session) {
     document.querySelectorAll('[data-view="home"]').forEach(card => {
       if (card.id !== "homeOrdersOverview") card.classList.add("hidden");
     });
+    const roleSection = document.getElementById("staffRoleSection");
+    if (roleSection) roleSection.classList.add("hidden");
     const terminalSection = document.getElementById("staffTerminalSection");
     const accountsSection = document.getElementById("staffAccountsSection");
     if (terminalSection) terminalSection.classList.add("hidden");
@@ -1353,7 +1355,7 @@ async function createStoreEmployee() {
     document.getElementById("staffDisplayName").value = "";
     document.getElementById("staffNewUsername").value = "";
     document.getElementById("staffNewPin").value = "";
-    await loadStoreStaff();
+    if (currentAdminSession?.user?.role === "owner") await loadStoreStaff();
   } catch(error) { message.textContent = error.message; }
 }
 
