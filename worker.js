@@ -586,9 +586,11 @@ export default {
               !validAdminVerifier(passwordHash, 32) || !validAdminVerifier(passwordSalt, 16)) return json({ error: "تحقق من الاسم وبيانات كلمة المرور" }, 400);
           const count = await env.DB.prepare("SELECT COUNT(*) AS total FROM admin_users WHERE role = 'admin_two'").first();
           if (Number(count?.total || 0) >= 1) return json({ error: "حساب المسؤول الثاني موجود بالفعل. لا يمكن إنشاء حساب ثالث." }, 409);
+          if (!env.ADMIN_PASSWORD_PEPPER || env.ADMIN_PASSWORD_PEPPER.length < 32) return json({ error: "إعداد حماية كلمات المرور غير مكتمل" }, 503);
+          const encryptedPasswordHash = await encryptAdminVerifier(passwordHash, env.ADMIN_PASSWORD_PEPPER);
           const statements = [
             env.DB.prepare("INSERT INTO admin_users (username, display_name, password_hash, password_salt, role) VALUES (?, ?, ?, ?, 'admin_two')")
-              .bind(username, displayName, passwordHash, passwordSalt)
+              .bind(username, displayName, encryptedPasswordHash, passwordSalt)
           ];
           for (const permission of ADMIN_TWO_GRANTS) {
             statements.push(env.DB.prepare(
@@ -628,7 +630,9 @@ export default {
           const passwordHash = typeof data.password_hash === "string" ? data.password_hash : "";
           const passwordSalt = typeof data.password_salt === "string" ? data.password_salt : "";
           if (!validAdminVerifier(passwordHash, 32) || !validAdminVerifier(passwordSalt, 16)) return json({ error: "بيانات كلمة المرور الجديدة غير صالحة" }, 400);
-          await env.DB.prepare("UPDATE admin_users SET password_hash = ?, password_salt = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?").bind(passwordHash, passwordSalt, targetId).run();
+          if (!env.ADMIN_PASSWORD_PEPPER || env.ADMIN_PASSWORD_PEPPER.length < 32) return json({ error: "إعداد حماية كلمات المرور غير مكتمل" }, 503);
+          const encryptedPasswordHash = await encryptAdminVerifier(passwordHash, env.ADMIN_PASSWORD_PEPPER);
+          await env.DB.prepare("UPDATE admin_users SET password_hash = ?, password_salt = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?").bind(encryptedPasswordHash, passwordSalt, targetId).run();
           await env.DB.prepare("UPDATE admin_sessions SET revoked_at = CURRENT_TIMESTAMP WHERE admin_user_id = ? AND revoked_at IS NULL").bind(targetId).run();
           await writeAdminAudit(env.DB, actor.admin_user_id, "admin.second_account_password_changed", "admin_user", targetId, {});
           return json({ success: true });
