@@ -73,3 +73,16 @@ CREATE TABLE IF NOT EXISTS admin_login_attempts (
 
 CREATE INDEX IF NOT EXISTS idx_admin_login_attempts_lookup
   ON admin_login_attempts(lower(username), attempted_at DESC);
+
+-- Audit records are append-only; application accounts cannot rewrite history.
+CREATE TRIGGER IF NOT EXISTS trg_admin_audit_logs_no_update
+BEFORE UPDATE ON admin_audit_logs
+BEGIN
+  SELECT RAISE(ABORT, 'admin audit logs are immutable');
+END;
+
+CREATE TRIGGER IF NOT EXISTS trg_admin_audit_logs_no_delete
+BEFORE DELETE ON admin_audit_logs
+BEGIN
+  SELECT RAISE(ABORT, 'admin audit logs are immutable');
+END;
