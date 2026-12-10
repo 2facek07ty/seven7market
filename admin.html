@@ -776,7 +776,7 @@ input:focus,select:focus,textarea:focus{
 
 <div class="card add-product-card" data-view="add" id="addProductCard">
 <h2>إضافة منتج جديد</h2>
-<p class="status">أدخل معلومات المنتج مرة واحدة، ثم أضف أنواعه إذا كان له أكثر من حجم أو ماركة.</p>
+<p class="status">أدخل بيانات المنتج واحفظه. بعد الحفظ سنُبقي القسم والقسم الفرعي جاهزين للمنتج التالي لتسهيل إضافة مجموعة منتجات متشابهة.</p>
 
 <div class="add-product-section">
   <h3>1. المعلومات الأساسية</h3>
@@ -858,7 +858,7 @@ input:focus,select:focus,textarea:focus{
   </div>
 </div>
 
-<button id="saveProductButton" onclick="saveProduct()">حفظ المنتج في الفرع المختار</button>
+<button id="saveProductButton" onclick="saveProduct()">حفظ وإضافة المنتج التالي</button>
 <div id="message" role="status" aria-live="polite"></div>
 </div>
 
@@ -2778,12 +2778,18 @@ async function saveProduct() {
       });
     }
 
-    alert(hasVariants ? "تمت إضافة المنتج وأنواعه بنجاح." : "تمت إضافة المنتج بنجاح.");
+    const savedCategory = category;
+    const savedSubcategory = subcategory;
+    const message = document.getElementById("message");
+    message.textContent = hasVariants
+      ? "تمت إضافة المنتج وأنواعه بنجاح. يمكنك الآن إدخال المنتج التالي."
+      : "تمت إضافة المنتج بنجاح. يمكنك الآن إدخال المنتج التالي.";
+    message.classList.add("success");
     document.getElementById("name").value = "";
     document.getElementById("price").value = "";
     document.getElementById("stock").value = "0";
-    document.getElementById("category").value = "";
-    document.getElementById("subcategory").value = "";
+    document.getElementById("category").value = savedCategory;
+    document.getElementById("subcategory").value = savedSubcategory;
     setDisplayAreas(document.getElementById("newDisplayAreas"), []);
     document.getElementById("description").value = "";
     document.getElementById("image").value = "";
@@ -2794,13 +2800,14 @@ async function saveProduct() {
     document.getElementById("variantRows").replaceChildren();
     document.getElementById("variantEditor").style.display = "none";
     await loadProducts();
+    document.getElementById("name").focus();
   } catch (error) {
     console.error(error);
     alert("تعذرت إضافة المنتج: " + error.message);
   } finally {
     productSaveInProgress = false;
     const saveButton = document.getElementById("saveProductButton");
-    if (saveButton) { saveButton.disabled = false; saveButton.textContent = "حفظ المنتج في الفرع المختار"; }
+    if (saveButton) { saveButton.disabled = false; saveButton.textContent = "حفظ وإضافة المنتج التالي"; }
   }
 }
 
