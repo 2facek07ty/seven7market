@@ -1,3 +1,4 @@
+import json
 import pathlib
 import sqlite3
 
@@ -11,6 +12,17 @@ expected = {
 }
 actual = {row[0] for row in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
 assert expected.issubset(actual), f"Missing tables: {expected - actual}"
+
+# Guard the critical deployment boundary: preview must never point at production D1.
+wrangler = json.loads(pathlib.Path("wrangler.jsonc").read_text(encoding="utf-8"))
+production_bindings = wrangler["d1_databases"]
+preview_bindings = wrangler["env"]["preview"]["d1_databases"]
+production_db = next(binding for binding in production_bindings if binding["binding"] == "DB")
+preview_db = next(binding for binding in preview_bindings if binding["binding"] == "DB")
+assert production_db["database_name"] == "seven7market-db"
+assert preview_db["database_name"] == "seven7market-preview"
+assert production_db["database_id"] != preview_db["database_id"], "Preview D1 must be isolated from production D1"
+assert wrangler["env"]["preview"]["name"] == "seven7market-preview"
 
 db.execute(
     "INSERT INTO admin_users (username, display_name, password_hash, password_salt, role) VALUES (?, ?, ?, ?, ?)",
@@ -84,4 +96,4 @@ assert "/api/orders/summary" in worker, "Non-financial order summary route is mi
 assert "/items" in worker, "Order item quantity route is missing"
 assert "club.reward_handed_over" in worker, "SEVEN CLUB reward handover audit is missing"
 
-print("Administrator migration and route-policy tests passed.")
+print("Administrator migration, preview isolation, and route-policy tests passed.")
