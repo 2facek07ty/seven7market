@@ -1243,7 +1243,9 @@ export default {
             const a = await env.DB.prepare("SELECT COUNT(*) AS members_count, COALESCE(SUM(points_balance),0) AS points_balance, COALESCE(SUM(lifetime_earned),0) AS lifetime_earned FROM club_members WHERE is_active = 1").first();
             const d = new Date(); d.setUTCDate(1); d.setUTCHours(0,0,0,0);
             const m = await env.DB.prepare("SELECT COUNT(*) AS purchases_count, COALESCE(SUM(amount_cents),0) AS sales_cents, COALESCE(SUM(points_earned),0) AS points_this_month FROM club_transactions WHERE transaction_type = 'purchase' AND date(created_at) >= date('now','start of month')").first();
-            const summary = { members_count:Number(a.members_count||0), points_balance:Number(a.points_balance||0), lifetime_earned:Number(a.lifetime_earned||0), points_this_month:Number(m.points_this_month||0) };\n            if (authenticatedAdmin?.role === "owner") { summary.purchases_count = Number(m.purchases_count||0); summary.sales_this_month = Number(m.sales_cents||0)/100; }\n            return json(summary);
+            const summary = { members_count:Number(a.members_count||0), points_balance:Number(a.points_balance||0), lifetime_earned:Number(a.lifetime_earned||0), points_this_month:Number(m.points_this_month||0) };
+            if (authenticatedAdmin?.role === "owner") { summary.purchases_count = Number(m.purchases_count||0); summary.sales_this_month = Number(m.sales_cents||0)/100; }
+            return json(summary);
           }
           const hm = path.match(/^\/api\/club\/members\/(\d+)\/transactions$/);
           if (hm && method === "GET") {
@@ -1331,6 +1333,7 @@ export default {
                 AND status IN ('completed', 'cancelled')
             `).bind(orderId, branch.id).run();
             if (!result.meta.changes) return json({ error: "تعذر أرشفة الطلب" }, 409);
+            await writeAdminAudit(env.DB, authenticatedAdmin?.admin_user_id, "order.archived", "order", orderId, { status: order.status });
             return json({ success: true, archived: true });
           }
 
@@ -1785,6 +1788,7 @@ export default {
                 }, 409);
               }
 
+              await writeAdminAudit(env.DB, authenticatedAdmin?.admin_user_id, "order.status_changed", "order", orderId, { from: order.status, to: "cancelled" });
               return json({ success: true, status: "cancelled" });
             }
 
@@ -1804,6 +1808,7 @@ export default {
               return json({ error: "تعذر تحديث حالة الطلب" }, 409);
             }
 
+            await writeAdminAudit(env.DB, authenticatedAdmin?.admin_user_id, "order.status_changed", "order", orderId, { from: order.status, to: data.status });
             return json({ success: true, status: data.status });
           }
 
