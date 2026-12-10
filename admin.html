@@ -724,7 +724,8 @@ input:focus,select:focus,textarea:focus{
   <div class="home-order-stats">
     <div class="home-order-stat"><strong id="homeNewOrders">—</strong><span>جديدة</span></div>
     <div class="home-order-stat"><strong id="homePreparingOrders">—</strong><span>قيد التحضير</span></div>
-    <div class="home-order-stat"><strong id="homeHandoffOrders">—</strong><span>جاهزة / خرجت للتوصيل</span></div>
+    <div class="home-order-stat"><strong id="homeHandoffOrders">—</strong><span>جاهزة للاستلام</span></div>
+    <div class="home-order-stat"><strong id="homeDeliveryOrders">—</strong><span>في انتظار التوصيل</span></div>
     <div class="home-order-stat"><strong id="homeCompletedOrders">—</strong><span>مكتملة</span></div>
   </div>
   <div class="home-recent-head"><strong>أحدث الطلبات</strong><span id="homeOrdersUpdated" class="status">في انتظار تحميل البيانات</span></div>
@@ -1362,7 +1363,7 @@ function applyAdminAccess(session) {
 
   if (!isOwner) {
     document.querySelectorAll(".admin-nav button").forEach(button => {
-      if (!["orders", "club", "staff", "audit"].includes(button.dataset.section)) button.classList.add("hidden");
+      if (!["home", "orders", "club", "staff", "audit"].includes(button.dataset.section)) button.classList.add("hidden");
     });
     document.querySelectorAll('[data-view="home"]').forEach(card => {
       if (card.id !== "homeOrdersOverview") card.classList.add("hidden");
@@ -1379,6 +1380,12 @@ function applyAdminAccess(session) {
     });
     const salesStat = document.getElementById("clubSalesStat");
     if (salesStat) salesStat.classList.add("hidden");
+    const completedStat = document.getElementById("homeCompletedOrders")?.closest(".home-order-stat");
+    if (completedStat) completedStat.classList.add("hidden");
+    document.querySelector(".home-recent-head")?.classList.add("hidden");
+    document.getElementById("homeRecentOrders")?.classList.add("hidden");
+    const homeHint = document.querySelector("#homeOrdersOverview .status");
+    if (homeHint) homeHint.textContent = "أعداد الطلبات حسب الحالة · تتحدث تلقائياً";
     const staffHint = document.querySelector("#staffManagementCard > .status");
     if (staffHint) staffHint.textContent = "يمكنك إنشاء حساب موظف جديد فقط. إدارة الأجهزة وتعديل أو تعطيل الحسابات متاحة للمالك.";
   }
@@ -1390,7 +1397,7 @@ async function restoreAdminSession() {
     applyAdminAccess(session);
     document.getElementById("login").classList.add("hidden");
     document.getElementById("dashboard").classList.remove("hidden");
-    showSection(session.user.role === "owner" ? "home" : "orders");
+    showSection("home");
     updateOrderAlertButtons();
     knownOrderIds = new Set();
     ordersFirstLoad = true;
@@ -2953,21 +2960,30 @@ function stopOrdersPolling() {
 }
 
 
-function renderHomeOrdersDashboard() {
+async function renderHomeOrdersDashboard() {
   const orders = Array.isArray(cachedOrders) ? cachedOrders : [];
-  const count = id => {
+  let summary = null;
+  try { summary = await api("/api/orders/summary"); } catch {}
+  const setCount = (id, value) => {
     const el = document.getElementById(id);
-    if (el) el.textContent = String(orders.filter(order => order.status === id).length);
+    if (el) el.textContent = String(Number(value || 0));
   };
-  count("homeNewOrders");
-  count("homePreparingOrders");
-  const handoff = orders.filter(order =>
-    ["ready_for_pickup", "out_for_delivery"].includes(order.status)
-  ).length;
-  const handoffEl = document.getElementById("homeHandoffOrders");
-  if (handoffEl) handoffEl.textContent = String(handoff);
-  count("homeCompletedOrders");
 
+  if (summary) {
+    setCount("homeNewOrders", summary.new);
+    setCount("homePreparingOrders", summary.preparing);
+    setCount("homeHandoffOrders", summary.ready_for_pickup);
+    setCount("homeDeliveryOrders", summary.out_for_delivery);
+  } else {
+    setCount("homeNewOrders", orders.filter(order => order.status === "new").length);
+    setCount("homePreparingOrders", orders.filter(order => order.status === "preparing").length);
+    setCount("homeHandoffOrders", orders.filter(order => order.status === "ready_for_pickup").length);
+    setCount("homeDeliveryOrders", orders.filter(order => order.status === "out_for_delivery").length);
+  }
+
+  if (currentAdminSession?.user?.role !== "owner") return;
+
+  setCount("homeCompletedOrders", orders.filter(order => order.status === "completed").length);
   const updated = document.getElementById("homeOrdersUpdated");
   if (updated) updated.textContent = "آخر تحديث: " + new Date().toLocaleTimeString("ar-MA", {hour:"2-digit",minute:"2-digit"});
 
