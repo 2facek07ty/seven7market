@@ -123,6 +123,7 @@ function resolveAdminPermission(path, method) {
   if (path === "/api/orders/archived" && method === "GET") return "orders.read";
   if (/^\/api\/orders\/\d+\/status$/.test(path) && method === "PUT") return "orders.manage";
   if (/^\/api\/orders\/\d+\/delivery-fee$/.test(path) && method === "PUT") return "orders.manage";
+  if (/^\/api\/orders\/\d+\/items$/.test(path) && method === "PUT") return "orders.manage";
   if (/^\/api\/orders\/\d+\/(archive|restore)$/.test(path) && method === "PUT") return "orders.archive";
 
   if (path === "/api/pos/employees" && method === "POST") return "staff.create";
@@ -1299,7 +1300,7 @@ export default {
 
           for (const order of results) {
             const items = await env.DB.prepare(`
-              SELECT product_name, unit_price, quantity, line_total
+              SELECT id, product_id, product_name, unit_price, quantity, line_total
               FROM order_items
               WHERE order_id = ?
             `).bind(order.id).all();
@@ -1364,6 +1365,75 @@ export default {
           return json({ success: true, archived: false });
         } catch {
           return json({ error: "تعذر تنفيذ عملية الأرشفة" }, 500);
+        }
+      }
+
+      const orderItemsMatch = path.match(/^\/api\/orders\/(\d+)\/items$/);
+      if (orderItemsMatch && method === "PUT") {
+        try {
+          const data = await request.json();
+          if (!Array.isArray(data.items) || data.items.length < 1 || data.items.length > 50) {
+            return json({ error: "قائمة المنتجات غير صحيحة" }, 400);
+          }
+          const branch = await getDefaultBranch(env.DB);
+          if (!branch) return json({ error: "لا يوجد فرع نشط" }, 404);
+          const orderId = Number(orderItemsMatch[1]);
+          const order = await env.DB.prepare(
+            "SELECT id, subtotal, delivery_fee, total, status FROM orders WHERE id = ? AND branch_id = ? LIMIT 1"
+          ).bind(orderId, branch.id).first();
+          if (!order) return json({ error: "الطلب غير موجود" }, 404);
+          if (["completed", "cancelled"].includes(order.status)) return json({ error: "لا يمكن تعديل منتجات طلب مكتمل أو ملغى" }, 409);
+          const existing = await env.DB.prepare(
+            "SELECT id, product_name, unit_price, quantity, line_total FROM order_items WHERE order_id = ? ORDER BY id"
+          ).bind(orderId).all();
+          const oldItems = existing.results || [];
+          if (oldItems.length !== data.items.length) return json({ error: "يجب تعديل كميات المنتجات الحالية دون إضافة أو حذف أسطر الطلب" }, 400);
+          const changes = new Map();
+          for (const item of data.items) {
+            const id = Number(item.id);
+            const quantity = Number(item.quantity);
+            if (!Number.isInteger(id) || !Number.isInteger(quantity) || quantity < 1 || quantity > 99 || changes.has(id)) {
+              return json({ error: "تحقق من أرقام المنتجات والكميات (1 إلى 99)" }, 400);
+            }
+            changes.set(id, quantity);
+          }
+          const oldIds = new Set(oldItems.map(item => Number(item.id)));
+          if (changes.size !== oldIds.size || [...changes.keys()].some(id => !oldIds.has(id))) {
+            return json({ error: "بعض المنتجات لا تتبع هذا الطلب" }, 400);
+          }
+          const newItems = oldItems.map(item => ({
+            id: Number(item.id),
+            product_name: item.product_name,
+            old_quantity: Number(item.quantity),
+            quantity: changes.get(Number(item.id)),
+            unit_price: Number(item.unit_price || 0),
+            line_total: Math.round(Number(item.unit_price || 0) * changes.get(Number(item.id)) * 100) / 100
+          }));
+          if (newItems.every(item => item.quantity === item.old_quantity)) {
+            return json({ success: true, unchanged: true, subtotal: Number(order.subtotal || 0), total: Number(order.total || 0) });
+          }
+          const statements = newItems.map(item => env.DB.prepare(
+            "UPDATE order_items SET quantity = ?, line_total = ? WHERE id = ? AND order_id = ?"
+          ).bind(item.quantity, item.line_total, item.id, orderId));
+          statements.push(env.DB.prepare(
+            "UPDATE orders SET subtotal = (SELECT COALESCE(SUM(line_total), 0) FROM order_items WHERE order_id = ?), " +
+            "total = (SELECT COALESCE(SUM(line_total), 0) FROM order_items WHERE order_id = ?) + delivery_fee " +
+            "WHERE id = ? AND branch_id = ? AND status NOT IN ('completed', 'cancelled')"
+          ).bind(orderId, orderId, orderId, branch.id));
+          await env.DB.batch(statements);
+          const updated = await env.DB.prepare(
+            "SELECT subtotal, delivery_fee, total FROM orders WHERE id = ? AND branch_id = ?"
+          ).bind(orderId, branch.id).first();
+          const auditItems = newItems.map(item => ({
+            product_name: item.product_name, old_quantity: item.old_quantity, new_quantity: item.quantity
+          }));
+          await writeAdminAudit(env.DB, authenticatedAdmin?.admin_user_id, "order.items_changed", "order", orderId, {
+            items: auditItems, old_subtotal: Number(order.subtotal || 0), new_subtotal: Number(updated.subtotal || 0),
+            old_total: Number(order.total || 0), new_total: Number(updated.total || 0)
+          });
+          return json({ success: true, subtotal: Number(updated.subtotal || 0), delivery_fee: Number(updated.delivery_fee || 0), total: Number(updated.total || 0) });
+        } catch {
+          return json({ error: "تعذر تعديل منتجات الطلب" }, 500);
         }
       }
 
