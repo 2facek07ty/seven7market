@@ -33,7 +33,7 @@ function clearSessionCookie() {
 
 
 const ADMIN_SESSION_DURATION = 8 * 60 * 60;
-const ADMIN_PASSWORD_ITERATIONS = 210000;
+const ADMIN_PASSWORD_ITERATIONS = 600000;
 const ADMIN_TWO_GRANTS = [
   "orders.read",
   "orders.manage",
@@ -54,15 +54,26 @@ async function sha256Base64Url(value) {
   return toBase64Url(new Uint8Array(digest));
 }
 
-async function hashAdminPassword(password, saltText) {
-  const salt = saltText ? fromBase64Url(saltText) : crypto.getRandomValues(new Uint8Array(16));
-  const material = await crypto.subtle.importKey("raw", new TextEncoder().encode(password), "PBKDF2", false, ["deriveBits"]);
-  const bits = await crypto.subtle.deriveBits(
-    { name: "PBKDF2", salt, iterations: ADMIN_PASSWORD_ITERATIONS, hash: "SHA-256" },
-    material,
-    256
+function validAdminVerifier(value, expectedLength) {
+  if (typeof value !== "string" || !/^[A-Za-z0-9_-]+$/.test(value)) return false;
+  try { return fromBase64Url(value).length === expectedLength; } catch { return false; }
+}
+
+async function verifyAdminProof(verifierHash, challenge, proof) {
+  if (!validAdminVerifier(verifierHash, 32) || !validAdminVerifier(proof, 32)) return false;
+  const key = await crypto.subtle.importKey(
+    "raw",
+    fromBase64Url(verifierHash),
+    { name: "HMAC", hash: "SHA-256" },
+    false,
+    ["verify"]
   );
-  return { salt: toBase64Url(salt), hash: toBase64Url(new Uint8Array(bits)) };
+  return crypto.subtle.verify(
+    "HMAC",
+    key,
+    fromBase64Url(proof),
+    new TextEncoder().encode(challenge)
+  );
 }
 
 function constantTimeTextEqual(a, b) {
@@ -112,6 +123,7 @@ async function writeAdminAudit(db, actorId, action, targetType, targetId, detail
 
 function resolveAdminPermission(path, method) {
   if (path === "/api/ads/public" && method === "GET") return null;
+  if (path === "/api/admin/challenge" && method === "POST") return null;
   if (path === "/api/products" && method === "GET") return null;
   if (path === "/api/orders" && method === "POST") return null;
   if (path === "/api/pos/login" && method === "POST") return null;
@@ -397,15 +409,15 @@ export default {
           if (Number(count?.total || 0) !== 0) return json({ error: "تم إنشاء حساب المالك بالفعل" }, 409);
           const username = typeof data.username === "string" ? data.username.trim().toLowerCase() : "";
           const displayName = typeof data.display_name === "string" ? data.display_name.trim() : "";
-          const password = typeof data.password === "string" ? data.password : "";
+          const passwordHash = typeof data.password_hash === "string" ? data.password_hash : "";
+          const passwordSalt = typeof data.password_salt === "string" ? data.password_salt : "";
           if (!/^[a-z0-9._-]{3,40}$/.test(username) || displayName.length < 2 || displayName.length > 80 ||
-              password.length < 12 || password.length > 128) {
-            return json({ error: "اسم المستخدم غير صالح أو كلمة المرور لا تستوفي شروط الأمان (12 حرفاً على الأقل)" }, 400);
+              !validAdminVerifier(passwordHash, 32) || !validAdminVerifier(passwordSalt, 16)) {
+            return json({ error: "بيانات الحساب غير صالحة. تحقق من كلمة المرور واسم المستخدم." }, 400);
           }
-          const credentials = await hashAdminPassword(password);
           const result = await env.DB.prepare(
             "INSERT INTO admin_users (username, display_name, password_hash, password_salt, role) VALUES (?, ?, ?, ?, 'owner')"
-          ).bind(username, displayName, credentials.hash, credentials.salt).run();
+          ).bind(username, displayName, passwordHash, passwordSalt).run();
           const ownerId = Number(result.meta.last_row_id);
           await writeAdminAudit(env.DB, ownerId, "admin.owner_bootstrapped", "admin_user", ownerId, { username });
           const token = await createAdminDbSession(env.DB, ownerId);
@@ -416,30 +428,59 @@ export default {
         }
       }
 
+      if (path === "/api/admin/challenge" && method === "POST") {
+        if (request.headers.get("Origin") !== url.origin) return json({ error: "طلب غير مسموح" }, 403);
+        try {
+          const data = await request.json();
+          const username = typeof data.username === "string" ? data.username.trim().toLowerCase() : "";
+          if (!/^[a-z0-9._-]{3,40}$/.test(username)) return json({ error: "تعذر بدء تسجيل الدخول" }, 400);
+          const attempts = await env.DB.prepare(
+            "SELECT COUNT(*) AS total FROM admin_login_attempts WHERE lower(username) = ? AND succeeded = 0 AND attempted_at >= datetime('now', '-15 minutes')"
+          ).bind(username).first();
+          if (Number(attempts?.total || 0) >= 8) return json({ error: "محاولات كثيرة. انتظر 15 دقيقة ثم حاول مجدداً." }, 429);
+          const user = await env.DB.prepare(
+            "SELECT password_salt, is_active FROM admin_users WHERE lower(username) = ? LIMIT 1"
+          ).bind(username).first();
+          const salt = user && Number(user.is_active) === 1 ? user.password_salt : "AAAAAAAAAAAAAAAAAAAAAA";
+          const challenge = toBase64Url(crypto.getRandomValues(new Uint8Array(32)));
+          const challengeHash = await sha256Base64Url(challenge);
+          await env.DB.prepare(
+            "INSERT INTO admin_login_challenges (username, challenge_hash) VALUES (?, ?)"
+          ).bind(username, challengeHash).run();
+          await env.DB.prepare("DELETE FROM admin_login_challenges WHERE created_at < datetime('now', '-1 day')").run();
+          return json({ challenge, salt, iterations: ADMIN_PASSWORD_ITERATIONS, hash: "SHA-256" });
+        } catch {
+          return json({ error: "نظام الدخول غير جاهز. تحقق من ترحيل قاعدة البيانات." }, 503);
+        }
+      }
+
       if (path === "/api/login" && method === "POST") {
         if (request.headers.get("Origin") !== url.origin) return json({ error: "طلب غير مسموح" }, 403);
         try {
           const data = await request.json();
           const username = typeof data.username === "string" ? data.username.trim().toLowerCase() : "";
-          const password = typeof data.password === "string" ? data.password : "";
-          if (!/^[a-z0-9._-]{3,40}$/.test(username) || password.length > 128) {
+          const challenge = typeof data.challenge === "string" ? data.challenge : "";
+          const proof = typeof data.proof === "string" ? data.proof : "";
+          if (!/^[a-z0-9._-]{3,40}$/.test(username) || !validAdminVerifier(challenge, 32) || !validAdminVerifier(proof, 32)) {
             return json({ error: "اسم المستخدم أو كلمة المرور غير صحيحة" }, 401);
           }
           const attempts = await env.DB.prepare(
             "SELECT COUNT(*) AS total FROM admin_login_attempts WHERE lower(username) = ? AND succeeded = 0 AND attempted_at >= datetime('now', '-15 minutes')"
           ).bind(username).first();
           if (Number(attempts?.total || 0) >= 8) return json({ error: "محاولات كثيرة. انتظر 15 دقيقة ثم حاول مجدداً." }, 429);
+
+          const challengeHash = await sha256Base64Url(challenge);
+          const challengeUpdate = await env.DB.prepare(
+            "UPDATE admin_login_challenges SET used_at = CURRENT_TIMESTAMP WHERE lower(username) = ? AND challenge_hash = ? AND used_at IS NULL AND created_at >= datetime('now', '-2 minutes')"
+          ).bind(username, challengeHash).run();
+          const challengeValid = Number(challengeUpdate.meta?.changes || 0) === 1;
           const user = await env.DB.prepare(
-            "SELECT id, username, display_name, password_hash, password_salt, role, is_active FROM admin_users WHERE lower(username) = ? LIMIT 1"
+            "SELECT id, username, display_name, password_hash, role, is_active FROM admin_users WHERE lower(username) = ? LIMIT 1"
           ).bind(username).first();
-          const dummySalt = "AAAAAAAAAAAAAAAAAAAAAA";
-          const dummyHash = "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA";
-          const passwordMatches = await verifyAdminPassword(
-            password,
-            user?.password_salt || dummySalt,
-            user?.password_hash || dummyHash
-          );
-          const valid = !!user && Number(user.is_active) === 1 && passwordMatches;
+          const dummyVerifier = "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA";
+          const verifier = user?.password_hash || dummyVerifier;
+          const proofValid = await verifyAdminProof(verifier, challenge, proof);
+          const valid = challengeValid && !!user && Number(user.is_active) === 1 && proofValid;
           await env.DB.prepare("INSERT INTO admin_login_attempts (username, succeeded) VALUES (?, ?)").bind(username, valid ? 1 : 0).run();
           if (!valid) return json({ error: "اسم المستخدم أو كلمة المرور غير صحيحة" }, 401);
           await env.DB.prepare("UPDATE admin_users SET last_login_at = CURRENT_TIMESTAMP WHERE id = ?").bind(user.id).run();
@@ -448,7 +489,7 @@ export default {
           return json({ success: true, message: "تم تسجيل الدخول", role: user.role }, 200, { "Set-Cookie": adminCookie(token) });
         } catch (error) {
           console.error("Admin login failed:", error instanceof Error ? error.message : String(error));
-          return json({ error: "نظام حسابات الإدارة غير جاهز. تحقق من تطبيق ترحيل قاعدة البيانات." }, 503);
+          return json({ error: "تعذر تسجيل الدخول. حاول مجدداً." }, 503);
         }
       }
 
@@ -504,15 +545,15 @@ export default {
           const data = await request.json();
           const username = typeof data.username === "string" ? data.username.trim().toLowerCase() : "";
           const displayName = typeof data.display_name === "string" ? data.display_name.trim() : "";
-          const password = typeof data.password === "string" ? data.password : "";
+          const passwordHash = typeof data.password_hash === "string" ? data.password_hash : "";
+          const passwordSalt = typeof data.password_salt === "string" ? data.password_salt : "";
           if (!/^[a-z0-9._-]{3,40}$/.test(username) || displayName.length < 2 || displayName.length > 80 ||
-              password.length < 12 || password.length > 128) return json({ error: "تحقق من الاسم وكلمة المرور (12 حرفاً على الأقل)" }, 400);
+              !validAdminVerifier(passwordHash, 32) || !validAdminVerifier(passwordSalt, 16)) return json({ error: "تحقق من الاسم وبيانات كلمة المرور" }, 400);
           const count = await env.DB.prepare("SELECT COUNT(*) AS total FROM admin_users WHERE role = 'admin_two'").first();
           if (Number(count?.total || 0) >= 1) return json({ error: "حساب المسؤول الثاني موجود بالفعل. لا يمكن إنشاء حساب ثالث." }, 409);
-          const credentials = await hashAdminPassword(password);
           const statements = [
             env.DB.prepare("INSERT INTO admin_users (username, display_name, password_hash, password_salt, role) VALUES (?, ?, ?, ?, 'admin_two')")
-              .bind(username, displayName, credentials.hash, credentials.salt)
+              .bind(username, displayName, passwordHash, passwordSalt)
           ];
           for (const permission of ADMIN_TWO_GRANTS) {
             statements.push(env.DB.prepare(
