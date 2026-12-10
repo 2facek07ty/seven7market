@@ -1679,6 +1679,7 @@ export default {
             const membershipNo = "SC-" + crypto.randomUUID().replace(/-/g, "").slice(0, 10).toUpperCase();
             try {
               const result = await env.DB.prepare("INSERT INTO club_members (membership_no,first_name,phone,show_leaderboard) VALUES (?,?,?,?)").bind(membershipNo,firstName,phone,data.show_leaderboard === true ? 1 : 0).run();
+              await writeAdminAudit(env.DB, authenticatedAdmin?.admin_user_id, "club.member_created", "club_member", result.meta.last_row_id, { membership_no: membershipNo });
               return json({ success:true, id:result.meta.last_row_id, membership_no:membershipNo }, 201);
             } catch { return json({ error: "رقم الهاتف مسجل من قبل أو تعذر إنشاء العضوية" }, 409); }
           }
@@ -1702,6 +1703,7 @@ export default {
                 env.DB.prepare("INSERT INTO club_transactions (member_id,branch_id,invoice_ref,amount_cents,points_earned,transaction_type,staff_name) VALUES (?,?,?,?,?,'purchase',?)").bind(memberId,branchId,invoiceRef,amountCents,points,staffName),
                 env.DB.prepare("UPDATE club_members SET points_balance=points_balance+?, lifetime_earned=lifetime_earned+? WHERE id=?").bind(points,points,memberId)
               ]);
+              await writeAdminAudit(env.DB, authenticatedAdmin?.admin_user_id, "club.purchase_recorded", "club_member", memberId, { branch_id: branchId, invoice_ref: invoiceRef, amount_cents: amountCents, points_earned: points });
               return json({ success:true, points_earned:points, amount:amount, message:"تم تسجيل الشراء وإضافة النقاط" }, 201);
             } catch { return json({ error: "رقم الفاتورة مستخدم من قبل أو تعذر تسجيل العملية" }, 409); }
           }
