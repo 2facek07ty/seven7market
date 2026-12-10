@@ -385,6 +385,7 @@ export default {
           if (!secret || secret.length < 32) return json({ error: "إعداد مفتاح التهيئة الآمن غير مكتمل" }, 503);
           const data = await request.json();
           const suppliedToken = typeof data.setup_token === "string" ? data.setup_token : "";
+          if (suppliedToken.length > 256) return json({ error: "تعذر إتمام التهيئة" }, 403);
           if (!constantTimeTextEqual(await sha256Base64Url(suppliedToken), await sha256Base64Url(secret))) {
             return json({ error: "تعذر إتمام التهيئة" }, 403);
           }
@@ -427,8 +428,14 @@ export default {
           const user = await env.DB.prepare(
             "SELECT id, username, display_name, password_hash, password_salt, role, is_active FROM admin_users WHERE lower(username) = ? LIMIT 1"
           ).bind(username).first();
-          const valid = !!user && Number(user.is_active) === 1 &&
-            await verifyAdminPassword(password, user.password_salt, user.password_hash);
+          const dummySalt = "AAAAAAAAAAAAAAAAAAAAAA";
+          const dummyHash = "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA";
+          const passwordMatches = await verifyAdminPassword(
+            password,
+            user?.password_salt || dummySalt,
+            user?.password_hash || dummyHash
+          );
+          const valid = !!user && Number(user.is_active) === 1 && passwordMatches;
           await env.DB.prepare("INSERT INTO admin_login_attempts (username, succeeded) VALUES (?, ?)").bind(username, valid ? 1 : 0).run();
           if (!valid) return json({ error: "اسم المستخدم أو كلمة المرور غير صحيحة" }, 401);
           await env.DB.prepare("UPDATE admin_users SET last_login_at = CURRENT_TIMESTAMP WHERE id = ?").bind(user.id).run();
@@ -499,15 +506,18 @@ export default {
           const count = await env.DB.prepare("SELECT COUNT(*) AS total FROM admin_users WHERE role = 'admin_two'").first();
           if (Number(count?.total || 0) >= 1) return json({ error: "حساب المسؤول الثاني موجود بالفعل. لا يمكن إنشاء حساب ثالث." }, 409);
           const credentials = await hashAdminPassword(password);
-          const result = await env.DB.prepare(
-            "INSERT INTO admin_users (username, display_name, password_hash, password_salt, role) VALUES (?, ?, ?, ?, 'admin_two')"
-          ).bind(username, displayName, credentials.hash, credentials.salt).run();
-          const id = Number(result.meta.last_row_id);
+          const statements = [
+            env.DB.prepare("INSERT INTO admin_users (username, display_name, password_hash, password_salt, role) VALUES (?, ?, ?, ?, 'admin_two')")
+              .bind(username, displayName, credentials.hash, credentials.salt)
+          ];
           for (const permission of ADMIN_TWO_GRANTS) {
-            await env.DB.prepare(
-              "INSERT INTO admin_permissions (admin_user_id, permission_key, is_allowed, updated_by_admin_id) VALUES (?, ?, 1, ?)"
-            ).bind(id, permission, actor.admin_user_id).run();
+            statements.push(env.DB.prepare(
+              "INSERT INTO admin_permissions (admin_user_id, permission_key, is_allowed, updated_by_admin_id) SELECT id, ?, 1, ? FROM admin_users WHERE lower(username) = ? AND role = 'admin_two'"
+            ).bind(permission, actor.admin_user_id, username));
           }
+          await env.DB.batch(statements);
+          const createdUser = await env.DB.prepare("SELECT id FROM admin_users WHERE lower(username) = ? AND role = 'admin_two'").bind(username).first();
+          const id = Number(createdUser.id);
           await writeAdminAudit(env.DB, actor.admin_user_id, "admin.second_account_created", "admin_user", id, { username, role: "admin_two", grants: ADMIN_TWO_GRANTS });
           return json({ success: true, id, role: "admin_two" }, 201);
         } catch (error) {
@@ -1346,6 +1356,7 @@ export default {
             WHERE id = ? AND branch_id = ? AND archived_at IS NOT NULL
           `).bind(orderId, branch.id).run();
           if (!result.meta.changes) return json({ error: "تعذر استرجاع الطلب" }, 409);
+          await writeAdminAudit(env.DB, authenticatedAdmin?.admin_user_id, "order.restored", "order", orderId, {});
           return json({ success: true, archived: false });
         } catch {
           return json({ error: "تعذر تنفيذ عملية الأرشفة" }, 500);
