@@ -514,6 +514,84 @@ body[data-admin-role="admin_two"] .archive-order-button,body[data-admin-role="ad
  .inventory-search-row>#clearProductSearch{min-height:48px;min-width:62px}
 }
 
+
+/* Product editor panel — clearer hierarchy and mobile controls */
+.product-edit-panel{
+  grid-column:1/-1;
+  margin-top:12px;
+  padding:16px;
+  border:1px solid #ead0d4;
+  border-top:3px solid #c90024;
+  border-radius:14px;
+  background:#fffafa;
+  box-shadow:0 4px 16px #17171708;
+}
+.product-edit-heading{margin:0 0 5px;font-size:16px;color:#202124}
+.product-edit-hint{margin:0 0 12px;font-size:12px;line-height:1.7;color:#70747c}
+.product-edit-panel>label:not(.check-row){
+  display:block;
+  margin:11px 0 4px;
+  font-size:13px;
+  font-weight:700;
+  color:#3b3d42;
+}
+.product-edit-panel>label:not(.check-row)>input:not([type="checkbox"]),
+.product-edit-panel>label:not(.check-row)>select,
+.product-edit-panel input[data-edit="offer_price"],
+.product-edit-panel input[data-edit="offer_ends_at"]{
+  box-sizing:border-box;
+  display:block;
+  width:100%;
+  min-width:0;
+  min-height:45px;
+  margin:5px 0 0;
+  padding:10px 12px;
+  border:1px solid #dfe1e6;
+  border-radius:10px;
+  background:#fff;
+  font-size:15px;
+}
+.product-edit-panel input:focus,
+.product-edit-panel select:focus{
+  outline:2px solid #f3c3ca;
+  border-color:#c90024;
+}
+.product-edit-panel .display-area-picker,
+.product-edit-panel .offer-panel{
+  margin:12px 0;
+  padding:12px;
+  border:1px solid #ececef;
+  border-radius:11px;
+  background:#fff;
+}
+.product-edit-panel .offer-panel h3{margin:0 0 8px;font-size:14px}
+.product-edit-panel .check-row{
+  display:flex;
+  align-items:flex-start;
+  gap:9px;
+  padding:8px 0;
+  line-height:1.7;
+}
+.product-edit-panel .check-row input{
+  width:19px;
+  height:19px;
+  flex:0 0 19px;
+  margin:2px 0 0;
+  accent-color:#c90024;
+}
+.product-edit-actions{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-top:16px}
+.product-edit-actions button{width:100%;min-height:46px;margin:0;border-radius:10px;font-size:14px}
+@media(max-width:550px){
+  .product-edit-panel{padding:12px;margin-top:10px}
+  .product-edit-heading{font-size:15px}
+  .product-edit-panel>label:not(.check-row)>input:not([type="checkbox"]),
+  .product-edit-panel>label:not(.check-row)>select,
+  .product-edit-panel input[data-edit="offer_price"],
+  .product-edit-panel input[data-edit="offer_ends_at"]{min-height:47px;font-size:16px}
+  .product-edit-actions{grid-template-columns:1fr}
+  .product-edit-actions button{min-height:48px}
+}
+
 </style>
 
 <style id="seven-admin-vertical-shortcuts">
@@ -2430,6 +2508,13 @@ function openProductEditor(product, card) {
   if (old) { old.remove(); return; }
   const panel = document.createElement("div");
   panel.className = "product-edit-panel";
+  const editorHeading = document.createElement("h3");
+  editorHeading.className = "product-edit-heading";
+  editorHeading.textContent = "تعديل بيانات المنتج";
+  const editorHint = document.createElement("p");
+  editorHint.className = "product-edit-hint";
+  editorHint.textContent = "راجع التغييرات ثم اضغط حفظ التعديلات. لن تُحفظ التغييرات قبل الضغط على زر الحفظ.";
+  panel.append(editorHeading, editorHint);
   const makeField = (labelText, key, value, type = "text") => {
     const wrap = document.createElement("label");
     wrap.textContent = labelText;
