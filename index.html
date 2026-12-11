@@ -1277,7 +1277,7 @@ button,input,select,textarea{font:inherit}
 </main>
 
 <nav class="bottom-nav" aria-label="التنقل الرئيسي">
-  <a class="nav-primary" href="#home"><span class="nav-icon">⌂</span><span>الرئيسية</span></a>
+  <a class="nav-primary" href="#home" onclick="goHome(event)" aria-label="العودة إلى الصفحة الرئيسية"><span class="nav-icon" aria-hidden="true">⌂</span><span>الرئيسية</span></a>
   <a href="#shop" onclick="showCategories()"><span class="nav-icon">▦</span><span>الأقسام</span></a>
   <button onclick="openCart()"><span class="nav-icon">🛒</span><span>السلة (<span id="mobileCartCount">0</span>)</span></button>
 </nav>
@@ -1751,7 +1751,7 @@ function filterCategory(category, element) {
   if (productArea) setTimeout(() => productArea.scrollIntoView({behavior:"smooth",block:"start"}), 60);
 }
 
-function backToCategories() {
+function backToCategories(shouldScroll = true) {
   selectedCategory = "all";
   selectedSubcategory = "";
   subcategoryCounts = {};
@@ -1763,7 +1763,7 @@ function backToCategories() {
   renderCategoryCards();
   renderProducts();
   const section = document.getElementById("categoryDiscovery");
-  if (section) section.scrollIntoView({behavior:"smooth",block:"start"});
+  if (shouldScroll && section) section.scrollIntoView({behavior:"smooth",block:"start"});
 }
 
 function renderProducts() {
@@ -2257,6 +2257,16 @@ document.addEventListener("keydown", event => {
 
 function showCategories() {
   backToCategories();
+}
+
+function goHome(event) {
+  if (event) event.preventDefault();
+  closeCart();
+  closeProductDetails();
+  const checkout = document.getElementById("checkoutModal");
+  if (checkout) checkout.remove();
+  backToCategories(false);
+  window.scrollTo({top:0, behavior:"smooth"});
 }
 
 let lastScrollY = window.scrollY;
