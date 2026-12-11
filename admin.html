@@ -405,6 +405,104 @@ body[data-admin-role="admin_two"] .archive-order-button,body[data-admin-role="ad
   #dashboard .home-shortcut-grid button small{font-size:10px;line-height:1.45}
 }
 
+
+
+/* SEVEN MARKET — mobile-first product entry form polish */
+#addProductCard{scroll-margin-top:18px}
+#addProductCard>.status{line-height:1.8}
+#addProductCard .add-product-section{
+  padding:15px;
+  margin:12px 0;
+  border:1px solid #e7e8eb;
+  border-radius:14px;
+  background:#fff;
+}
+#addProductCard .add-product-section h3{
+  display:flex;
+  align-items:center;
+  gap:8px;
+  padding-bottom:9px;
+  margin-bottom:10px;
+  border-bottom:1px solid #f0f0f0;
+  font-size:15px;
+}
+#addProductCard .add-product-section input:not([type="checkbox"]),
+#addProductCard .add-product-section select,
+#addProductCard .add-product-section textarea{
+  box-sizing:border-box;
+  width:100%;
+  min-width:0;
+  min-height:45px;
+  border:1px solid #dedfe3;
+  border-radius:10px;
+  padding:10px 12px;
+  background:#fff;
+  font-size:15px;
+}
+#addProductCard .add-product-section input:focus,
+#addProductCard .add-product-section select:focus,
+#addProductCard .add-product-section textarea:focus{
+  outline:2px solid #f3c3ca;
+  border-color:#c90024;
+}
+#addProductCard .add-product-section input[type="file"]{
+  min-height:0;
+  padding:9px;
+  background:#fafafa;
+  font-size:13px;
+}
+#addProductCard #imagePreview{
+  display:none;
+  width:112px;
+  height:112px;
+  max-width:100%;
+  object-fit:contain;
+  border-radius:12px;
+  margin:8px 0;
+}
+#addProductCard #saveProductButton{
+  display:block;
+  width:100%;
+  min-height:50px;
+  margin:16px 0 8px;
+  border-radius:12px;
+  font-size:15px;
+  font-weight:700;
+  box-shadow:0 5px 14px #c9002420;
+}
+#addProductCard #saveProductButton:disabled{opacity:.7;cursor:wait}
+#addProductCard #message{margin-top:10px;line-height:1.8}
+#addProductCard .check-row{
+  display:flex;
+  align-items:flex-start;
+  gap:9px;
+  padding:9px 0;
+  line-height:1.7;
+}
+#addProductCard .check-row input{width:19px;height:19px;flex:0 0 19px;margin:2px 0 0;accent-color:#c90024}
+#addProductCard .variant-row{
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:9px;
+  padding:38px 10px 11px;
+  border-radius:12px;
+  background:#fbfbfc;
+}
+#addProductCard .variant-row .variant-label,
+#addProductCard .variant-row .variant-image,
+#addProductCard .variant-row .variant-image-preview,
+#addProductCard .variant-row .remove-variant{grid-column:1/-1}
+@media(max-width:550px){
+  #addProductCard .add-product-section{padding:12px;margin:10px 0}
+  #addProductCard .add-product-section h3{font-size:14px}
+  #addProductCard .add-product-section input:not([type="checkbox"]),
+  #addProductCard .add-product-section select{font-size:16px;min-height:47px}
+  #addProductCard .fields{grid-template-columns:1fr}
+  #addProductCard .display-area-options{grid-template-columns:repeat(2,minmax(0,1fr))}
+  #addProductCard .display-area-option{min-height:42px;padding:8px 6px}
+  #addProductCard .variant-row{grid-template-columns:1fr 1fr;padding:38px 9px 10px}
+  #addProductCard .variant-row .remove-variant{min-height:43px}
+}
+
 </style>
 
 <style id="seven-admin-vertical-shortcuts">
