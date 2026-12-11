@@ -153,6 +153,9 @@ footer{text-align:center;padding:26px 15px 30px;color:#85858c;background:white;m
 .product-image{height:auto;aspect-ratio:1/1;position:relative;flex-shrink:0;margin-bottom:9px;border:1px solid #f0f0f1;background:#fff;border-radius:12px}
 .product-image img{width:100%;height:100%;object-fit:contain;padding:10px;transition:transform .25s}
 .product:hover .product-image img{transform:scale(1.045)}
+.product-image.has-variants img{padding:4px;transform:scale(1.12)}
+.product:hover .product-image.has-variants img{transform:scale(1.16)}
+.product-image .variant-image-badge{top:8px;bottom:auto}
 .image-badge{position:absolute;top:8px;right:8px;background:var(--red);color:#fff;padding:5px 8px;border-radius:7px;font-size:10px;font-weight:900;box-shadow:0 2px 7px #0002}
 .product-meta{display:flex;align-items:center;justify-content:space-between;gap:5px;min-height:23px;flex-wrap:wrap}
 .product-category{font-size:10px;color:#777;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -1589,13 +1592,13 @@ function productCard(product) {
 
   return `
   <article class="product">
-    <div class="product-image" role="button" tabindex="0"
+    <div class="product-image${product.has_variants ? " has-variants" : ""}" role="button" tabindex="0"
       aria-label="عرض تفاصيل ${escapeHTML(product.name)}"
       onclick="openProductDetails(${id})"
       onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openProductDetails(${id})}">
       ${getImage(getCatalogImageProduct(product))}
       ${offer ? '<span class="image-badge">عرض</span>' : ''}
-      ${product.has_variants ? '<span class="image-badge" style="top:auto;bottom:8px">أنواع متعددة</span>' : ''}
+      ${product.has_variants ? '<span class="image-badge variant-image-badge">أنواع متعددة</span>' : ''}
     </div>
     <div class="product-meta">
       <span class="product-category">${escapeHTML(categoryLabel)}</span>
