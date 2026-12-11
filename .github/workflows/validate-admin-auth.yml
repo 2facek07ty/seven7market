@@ -1,0 +1,39 @@
+name: Validate administrator authentication
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [feature/admin-accounts-permissions]
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.x"
+      - name: Check Worker JavaScript syntax
+        run: node --check worker.js
+      - name: Check inline JavaScript in administrator pages
+        run: |
+          python - <<'PY'
+          import re
+          from pathlib import Path
+          for page in ("admin.html", "admin-setup.html"):
+              html = Path(page).read_text(encoding="utf-8")
+              scripts = re.findall(r"<script>(.*?)</script>", html, re.S)
+              assert scripts, f"No inline script found in {page}"
+              for index, script in enumerate(scripts):
+                  target = Path(f"/tmp/{Path(page).stem}-{index}.js")
+                  target.write_text(script, encoding="utf-8")
+          PY
+          for file in /tmp/admin-*.js; do node --check "$file"; done
+      - name: Validate administrator D1 migration and immutable records
+        run: python tests/validate_admin_migration.py
+      - name: Test administrator route authorization policy
+        run: node tests/validate_admin_routes.mjs
