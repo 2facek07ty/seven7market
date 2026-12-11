@@ -380,6 +380,31 @@ body[data-admin-role="admin_two"] .archive-order-button,body[data-admin-role="ad
 .home-data-note-grid p{font-size:12px;line-height:1.7;color:#777;margin:6px 0 0}
 @media(max-width:600px){.home-order-stats{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.home-order-stat{padding:12px 7px}.home-order-stat strong{font-size:22px}.home-recent-row{align-items:flex-start}.home-data-note-grid{grid-template-columns:1fr}}
 
+
+
+/* SEVEN MARKET — restore square dashboard shortcuts on mobile */
+@media(max-width:760px){
+  #dashboard .home-shortcut-grid{
+    display:grid;
+    grid-template-columns:repeat(2,minmax(0,1fr))!important;
+    gap:9px;
+  }
+  #dashboard .home-shortcut-grid button{
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    justify-content:center;
+    aspect-ratio:1/1;
+    min-height:0;
+    padding:10px;
+    text-align:center;
+    border-radius:14px;
+  }
+  #dashboard .home-shortcut-grid button>span{font-size:25px}
+  #dashboard .home-shortcut-grid button strong{font-size:13px;line-height:1.4}
+  #dashboard .home-shortcut-grid button small{font-size:10px;line-height:1.45}
+}
+
 </style>
 
 <style id="seven-admin-vertical-shortcuts">
