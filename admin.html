@@ -503,6 +503,17 @@ body[data-admin-role="admin_two"] .archive-order-button,body[data-admin-role="ad
   #addProductCard .variant-row .remove-variant{min-height:43px}
 }
 
+
+/* Inventory search: easy one-tap reset on mobile */
+.inventory-search-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center;margin-bottom:9px}
+.inventory-toolbar>.inventory-search-row>#productSearch{min-width:0;width:100%;margin:0;min-height:46px;font-size:15px}
+.inventory-search-row>#clearProductSearch{width:auto;min-width:58px;min-height:46px;margin:0;padding:9px 12px;font-size:13px;white-space:nowrap}
+@media(max-width:550px){
+ .inventory-search-row{gap:7px}
+ .inventory-toolbar>.inventory-search-row>#productSearch{font-size:16px;min-height:48px}
+ .inventory-search-row>#clearProductSearch{min-height:48px;min-width:62px}
+}
+
 </style>
 
 <style id="seven-admin-vertical-shortcuts">
@@ -1037,7 +1048,10 @@ input:focus,select:focus,textarea:focus{
   <div><strong id="inventoryCategoryCount">0</strong><span>أقسام مستخدمة</span></div>
 </div>
 <div class="inventory-toolbar">
-  <input id="productSearch" placeholder="ابحث بالاسم أو الماركة أو النوع أو الحجم..." oninput="filterProducts()">
+  <div class="inventory-search-row">
+    <input id="productSearch" type="search" autocomplete="off" placeholder="ابحث بالاسم أو الماركة أو النوع أو الحجم..." oninput="filterProducts()">
+    <button type="button" class="secondary" id="clearProductSearch" onclick="clearInventorySearch()" aria-label="مسح البحث">مسح</button>
+  </div>
   <div class="inventory-filter-grid">
     <select id="productCategoryFilter" aria-label="القسم الرئيسي" onchange="refreshSubcategoryFilter();filterProducts()">
       <option value="all">جميع الأقسام الرئيسية</option>
@@ -2138,6 +2152,14 @@ async function loadProducts() {
     console.error("Products loading error:", error);
     alert("تعذر تحميل المنتجات. حاول مرة أخرى.");
   }
+}
+
+function clearInventorySearch() {
+  const input = document.getElementById("productSearch");
+  if (!input) return;
+  input.value = "";
+  filterProducts();
+  input.focus();
 }
 
 function refreshInventoryFilters() {
