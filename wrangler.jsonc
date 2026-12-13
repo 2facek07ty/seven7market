@@ -1,4 +1,3 @@
-
 {
   "name": "seven7market",
   "main": "worker.js",
@@ -6,7 +5,9 @@
   "assets": {
     "directory": ".",
     "binding": "ASSETS",
-    "run_worker_first": ["/api/*"]
+    "run_worker_first": [
+      "/api/*"
+    ]
   },
   "d1_databases": [
     {
@@ -14,5 +15,25 @@
       "database_name": "seven7market-db",
       "database_id": "3f7197a0-dc4f-4910-9a51-e56f3f3305f5"
     }
-  ]
+  ],
+  "env": {
+    "preview": {
+      "name": "seven7market-preview",
+      "d1_databases": [
+        {
+          "binding": "DB",
+          "database_name": "seven7market-preview",
+          "database_id": "cbf5baff-0b60-487f-9126-2ebd3205bbec"
+        }
+      ]
+    }
+  },
+  "previews": {
+    "d1_databases": [
+      {
+        "binding": "DB",
+        "database_id": "cbf5baff-0b60-487f-9126-2ebd3205bbec"
+      }
+    ]
+  }
 }

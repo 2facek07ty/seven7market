@@ -356,6 +356,7 @@ main{max-width:1280px;margin:24px auto;padding:0 20px 40px}
 #login button{border-radius:11px}
 button{border-radius:10px}
 input,select{border-radius:10px}
+body[data-admin-role="admin_two"] .archive-order-button,body[data-admin-role="admin_two"] .restore-order-button{display:none!important}
 @media(max-width:760px){main{padding:0 12px 28px;margin:16px auto}body>header{padding:18px 16px}body>header h1{font-size:20px}body>header:after{font-size:130px;top:-24px;left:8px}#dashboard>.card:first-child{gap:10px;padding:14px}#dashboard>.card:first-child h2{width:100%}#branchSelect{width:100%;min-width:0}.admin-nav{gap:7px;margin:10px 0 14px}.admin-nav button{flex:0 0 112px;font-size:12px;padding:11px 7px}.home-shortcut-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.home-shortcut-grid button{min-height:102px;padding:11px}.card[data-view="home"] .stats{gap:8px}.card[data-view="home"] .stat{padding:12px 5px}.card[data-view="home"] .stat strong{font-size:22px}}
 
 
@@ -378,6 +379,218 @@ input,select{border-radius:10px}
 .home-data-note-grid strong{font-size:13px}
 .home-data-note-grid p{font-size:12px;line-height:1.7;color:#777;margin:6px 0 0}
 @media(max-width:600px){.home-order-stats{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.home-order-stat{padding:12px 7px}.home-order-stat strong{font-size:22px}.home-recent-row{align-items:flex-start}.home-data-note-grid{grid-template-columns:1fr}}
+
+
+
+/* SEVEN MARKET — restore square dashboard shortcuts on mobile */
+@media(max-width:760px){
+  #dashboard .home-shortcut-grid{
+    display:grid;
+    grid-template-columns:repeat(2,minmax(0,1fr))!important;
+    gap:9px;
+  }
+  #dashboard .home-shortcut-grid button{
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    justify-content:center;
+    aspect-ratio:1/1;
+    min-height:0;
+    padding:10px;
+    text-align:center;
+    border-radius:14px;
+  }
+  #dashboard .home-shortcut-grid button>span{font-size:25px}
+  #dashboard .home-shortcut-grid button strong{font-size:13px;line-height:1.4}
+  #dashboard .home-shortcut-grid button small{font-size:10px;line-height:1.45}
+}
+
+
+
+/* SEVEN MARKET — mobile-first product entry form polish */
+#addProductCard{scroll-margin-top:18px}
+#addProductCard>.status{line-height:1.8}
+#addProductCard .add-product-section{
+  padding:15px;
+  margin:12px 0;
+  border:1px solid #e7e8eb;
+  border-radius:14px;
+  background:#fff;
+}
+#addProductCard .add-product-section h3{
+  display:flex;
+  align-items:center;
+  gap:8px;
+  padding-bottom:9px;
+  margin-bottom:10px;
+  border-bottom:1px solid #f0f0f0;
+  font-size:15px;
+}
+#addProductCard .add-product-section input:not([type="checkbox"]),
+#addProductCard .add-product-section select,
+#addProductCard .add-product-section textarea{
+  box-sizing:border-box;
+  width:100%;
+  min-width:0;
+  min-height:45px;
+  border:1px solid #dedfe3;
+  border-radius:10px;
+  padding:10px 12px;
+  background:#fff;
+  font-size:15px;
+}
+#addProductCard .add-product-section input:focus,
+#addProductCard .add-product-section select:focus,
+#addProductCard .add-product-section textarea:focus{
+  outline:2px solid #f3c3ca;
+  border-color:#c90024;
+}
+#addProductCard .add-product-section input[type="file"]{
+  min-height:0;
+  padding:9px;
+  background:#fafafa;
+  font-size:13px;
+}
+#addProductCard #imagePreview{
+  display:none;
+  width:112px;
+  height:112px;
+  max-width:100%;
+  object-fit:contain;
+  border-radius:12px;
+  margin:8px 0;
+}
+#addProductCard #saveProductButton{
+  display:block;
+  width:100%;
+  min-height:50px;
+  margin:16px 0 8px;
+  border-radius:12px;
+  font-size:15px;
+  font-weight:700;
+  box-shadow:0 5px 14px #c9002420;
+}
+#addProductCard #saveProductButton:disabled{opacity:.7;cursor:wait}
+#addProductCard #message{margin-top:10px;line-height:1.8}
+#addProductCard .check-row{
+  display:flex;
+  align-items:flex-start;
+  gap:9px;
+  padding:9px 0;
+  line-height:1.7;
+}
+#addProductCard .check-row input{width:19px;height:19px;flex:0 0 19px;margin:2px 0 0;accent-color:#c90024}
+#addProductCard .variant-row{
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:9px;
+  padding:38px 10px 11px;
+  border-radius:12px;
+  background:#fbfbfc;
+}
+#addProductCard .variant-row .variant-label,
+#addProductCard .variant-row .variant-image,
+#addProductCard .variant-row .variant-image-preview,
+#addProductCard .variant-row .remove-variant{grid-column:1/-1}
+@media(max-width:550px){
+  #addProductCard .add-product-section{padding:12px;margin:10px 0}
+  #addProductCard .add-product-section h3{font-size:14px}
+  #addProductCard .add-product-section input:not([type="checkbox"]),
+  #addProductCard .add-product-section select{font-size:16px;min-height:47px}
+  #addProductCard .fields{grid-template-columns:1fr}
+  #addProductCard .display-area-options{grid-template-columns:repeat(2,minmax(0,1fr))}
+  #addProductCard .display-area-option{min-height:42px;padding:8px 6px}
+  #addProductCard .variant-row{grid-template-columns:1fr 1fr;padding:38px 9px 10px}
+  #addProductCard .variant-row .remove-variant{min-height:43px}
+}
+
+
+/* Inventory search: easy one-tap reset on mobile */
+.inventory-search-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center;margin-bottom:9px}
+.inventory-toolbar>.inventory-search-row>#productSearch{min-width:0;width:100%;margin:0;min-height:46px;font-size:15px}
+.inventory-search-row>#clearProductSearch{width:auto;min-width:58px;min-height:46px;margin:0;padding:9px 12px;font-size:13px;white-space:nowrap}
+@media(max-width:550px){
+ .inventory-search-row{gap:7px}
+ .inventory-toolbar>.inventory-search-row>#productSearch{font-size:16px;min-height:48px}
+ .inventory-search-row>#clearProductSearch{min-height:48px;min-width:62px}
+}
+
+
+/* Product editor panel — clearer hierarchy and mobile controls */
+.product-edit-panel{
+  grid-column:1/-1;
+  margin-top:12px;
+  padding:16px;
+  border:1px solid #ead0d4;
+  border-top:3px solid #c90024;
+  border-radius:14px;
+  background:#fffafa;
+  box-shadow:0 4px 16px #17171708;
+}
+.product-edit-heading{margin:0 0 5px;font-size:16px;color:#202124}
+.product-edit-hint{margin:0 0 12px;font-size:12px;line-height:1.7;color:#70747c}
+.product-edit-panel>label:not(.check-row){
+  display:block;
+  margin:11px 0 4px;
+  font-size:13px;
+  font-weight:700;
+  color:#3b3d42;
+}
+.product-edit-panel>label:not(.check-row)>input:not([type="checkbox"]),
+.product-edit-panel>label:not(.check-row)>select,
+.product-edit-panel input[data-edit="offer_price"],
+.product-edit-panel input[data-edit="offer_ends_at"]{
+  box-sizing:border-box;
+  display:block;
+  width:100%;
+  min-width:0;
+  min-height:45px;
+  margin:5px 0 0;
+  padding:10px 12px;
+  border:1px solid #dfe1e6;
+  border-radius:10px;
+  background:#fff;
+  font-size:15px;
+}
+.product-edit-panel input:focus,
+.product-edit-panel select:focus{
+  outline:2px solid #f3c3ca;
+  border-color:#c90024;
+}
+.product-edit-panel .display-area-picker,
+.product-edit-panel .offer-panel{
+  margin:12px 0;
+  padding:12px;
+  border:1px solid #ececef;
+  border-radius:11px;
+  background:#fff;
+}
+.product-edit-panel .offer-panel h3{margin:0 0 8px;font-size:14px}
+.product-edit-panel .check-row{
+  display:flex;
+  align-items:flex-start;
+  gap:9px;
+  padding:8px 0;
+  line-height:1.7;
+}
+.product-edit-panel .check-row input{
+  width:19px;
+  height:19px;
+  flex:0 0 19px;
+  margin:2px 0 0;
+  accent-color:#c90024;
+}
+.product-edit-actions{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-top:16px}
+.product-edit-actions button{width:100%;min-height:46px;margin:0;border-radius:10px;font-size:14px}
+@media(max-width:550px){
+  .product-edit-panel{padding:12px;margin-top:10px}
+  .product-edit-heading{font-size:15px}
+  .product-edit-panel>label:not(.check-row)>input:not([type="checkbox"]),
+  .product-edit-panel>label:not(.check-row)>select,
+  .product-edit-panel input[data-edit="offer_price"],
+  .product-edit-panel input[data-edit="offer_ends_at"]{min-height:47px;font-size:16px}
+  .product-edit-actions{grid-template-columns:1fr}
+  .product-edit-actions button{min-height:48px}
+}
 
 </style>
 
@@ -569,7 +782,8 @@ input:focus,select:focus,textarea:focus{
 
 <section class="card" id="login">
 <h2>تسجيل دخول الإدارة</h2>
-<input id="password" type="password" placeholder="كلمة مرور الإدارة">
+<input id="username" type="text" autocomplete="username" placeholder="اسم المستخدم" maxlength="40">
+<input id="password" type="password" autocomplete="current-password" placeholder="كلمة المرور">
 <button onclick="login()">دخول</button>
 <div id="loginMessage"></div>
 </section>
@@ -602,6 +816,8 @@ input:focus,select:focus,textarea:focus{
 <button type="button" data-section="categories" onclick="showSection('categories')">إدارة الأقسام</button>
 <button type="button" data-section="club" onclick="showSection('club')">SEVEN CLUB</button>
 <button type="button" data-section="staff" onclick="showSection('staff')">الموظفون والأجهزة</button>
+<button type="button" data-section="admins" onclick="showSection('admins')">المسؤولون</button>
+<button type="button" data-section="audit" onclick="showSection('audit')">سجل العمليات</button>
 </nav>
 
 <div class="card hidden" data-view="ads" id="adsManagementCard">
@@ -625,7 +841,7 @@ input:focus,select:focus,textarea:focus{
 <div class="card hidden" data-view="staff" id="staffManagementCard">
 <h2>إدارة موظفي SEVEN MARKET STORE</h2>
 <p class="status">أنشئ جهاز المحل مرة واحدة، ثم أنشئ حساباً مستقلاً لكل موظف. هذه الأدوات للمالك فقط.</p>
-<div class="add-product-section">
+<div class="add-product-section" id="staffTerminalSection">
 <h3>1. تسجيل جهاز المحل</h3>
 <label>اسم الجهاز</label><input id="staffTerminalName" value="SEVEN MARKET STORE – طنجة" maxlength="80">
 <label>رمز الجهاز</label><input id="staffTerminalCode" placeholder="مثلاً: TANGER-STORE-01" maxlength="30" style="direction:ltr;text-align:left">
@@ -637,14 +853,39 @@ input:focus,select:focus,textarea:focus{
 <label>الاسم الكامل</label><input id="staffDisplayName" placeholder="اسم الموظف" maxlength="80">
 <label>اسم المستخدم</label><input id="staffNewUsername" placeholder="مثلاً: yassine01" maxlength="40" style="direction:ltr;text-align:left">
 <label>PIN سري من 4 إلى 8 أرقام</label><input id="staffNewPin" type="password" inputmode="numeric" placeholder="••••" minlength="4" maxlength="8">
-<label>الدور</label><select id="staffNewRole"><option value="cashier">موظف</option><option value="branch_manager">مسؤول الفرع</option></select>
+<div id="staffRoleSection"><label>الدور</label><select id="staffNewRole"><option value="cashier">موظف</option><option value="branch_manager">مسؤول الفرع</option></select></div>
 <button type="button" onclick="createStoreEmployee()">إنشاء حساب الموظف</button><div id="staffEmployeeMessage" class="status" role="status"></div>
 </div>
-<div class="add-product-section"><h3>الحسابات والأجهزة المسجلة</h3>
+<div class="add-product-section" id="staffAccountsSection"><h3>الحسابات والأجهزة المسجلة</h3>
 <button type="button" class="secondary" onclick="loadStoreStaff()">تحديث القائمة</button>
 <div id="staffAccountsList" class="status">اضغط تحديث القائمة لعرض الحسابات والأجهزة.</div>
 </div>
 <p class="status">إذا لم تكن جداول الموظفين مفعّلة بعد، ستظهر رسالة خطأ. لا تُدخل بيانات الموظفين قبل تطبيق ملف التهيئة.</p>
+</div>
+
+<div class="card hidden" data-view="admins" id="adminAccountsCard">
+<h2>حسابات المسؤولين</h2>
+<p class="status">يمكن للمالك إنشاء حساب مسؤول ثانٍ واحد فقط، وتعطيله أو إعادة تفعيله أو تغيير كلمة مروره. لا تظهر كلمات المرور في النظام.</p>
+<div class="add-product-section">
+<h3>إنشاء حساب المسؤول الثاني</h3>
+<label>الاسم الظاهر</label><input id="secondAdminDisplayName" maxlength="80" placeholder="اسم المسؤول">
+<label>اسم المستخدم</label><input id="secondAdminUsername" maxlength="40" placeholder="مثلاً: manager02" style="direction:ltr;text-align:left">
+<label>كلمة مرور قوية (12 حرفاً على الأقل)</label><input id="secondAdminPassword" type="password" minlength="12" maxlength="128" autocomplete="new-password">
+<button type="button" onclick="createSecondAdmin()">إنشاء حساب المسؤول الثاني</button>
+<div id="adminAccountsMessage" class="status" role="status"></div>
+</div>
+<div class="add-product-section">
+<h3>الحسابات الحالية</h3>
+<button type="button" class="secondary" onclick="loadAdminUsers()">تحديث الحسابات</button>
+<div id="adminAccountsList" class="status">اضغط تحديث الحسابات لعرضها.</div>
+</div>
+</div>
+
+<div class="card hidden" data-view="audit" id="adminAuditCard">
+<h2>سجل العمليات الإدارية</h2>
+<p class="status">سجل للقراءة فقط. يعرض اسم المسؤول والعملية والوقت والتفاصيل المسجلة.</p>
+<button type="button" class="secondary" onclick="loadAdminAudit()">تحديث السجل</button>
+<div id="adminAuditList" class="status">جار تحميل السجل...</div>
 </div>
 
 
@@ -695,7 +936,8 @@ input:focus,select:focus,textarea:focus{
   <div class="home-order-stats">
     <div class="home-order-stat"><strong id="homeNewOrders">—</strong><span>جديدة</span></div>
     <div class="home-order-stat"><strong id="homePreparingOrders">—</strong><span>قيد التحضير</span></div>
-    <div class="home-order-stat"><strong id="homeHandoffOrders">—</strong><span>جاهزة / خرجت للتوصيل</span></div>
+    <div class="home-order-stat"><strong id="homeHandoffOrders">—</strong><span>جاهزة للاستلام</span></div>
+    <div class="home-order-stat"><strong id="homeDeliveryOrders">—</strong><span>في انتظار التوصيل</span></div>
     <div class="home-order-stat"><strong id="homeCompletedOrders">—</strong><span>مكتملة</span></div>
   </div>
   <div class="home-recent-head"><strong>أحدث الطلبات</strong><span id="homeOrdersUpdated" class="status">في انتظار تحميل البيانات</span></div>
@@ -746,7 +988,7 @@ input:focus,select:focus,textarea:focus{
 
 <div class="card add-product-card" data-view="add" id="addProductCard">
 <h2>إضافة منتج جديد</h2>
-<p class="status">أدخل معلومات المنتج مرة واحدة، ثم أضف أنواعه إذا كان له أكثر من حجم أو ماركة.</p>
+<p class="status">أدخل بيانات المنتج واحفظه. بعد الحفظ سنُبقي القسم والقسم الفرعي جاهزين للمنتج التالي لتسهيل إضافة مجموعة منتجات متشابهة.</p>
 
 <div class="add-product-section">
   <h3>1. المعلومات الأساسية</h3>
@@ -828,18 +1070,45 @@ input:focus,select:focus,textarea:focus{
   </div>
 </div>
 
-<button id="saveProductButton" onclick="saveProduct()">حفظ المنتج في الفرع المختار</button>
+<button id="saveProductButton" onclick="saveProduct()">حفظ وإضافة المنتج التالي</button>
 <div id="message" role="status" aria-live="polite"></div>
 </div>
 
 <div class="card" data-view="club">
 <h2>SEVEN CLUB — إدارة ولاء الزبائن</h2>
 <div class="club-note">النسخة الأولى: تسجيل الأعضاء والمشتريات وتتبع النقاط. القاعدة الأولية: كل 10 دراهم كاملة تمنح نقطة واحدة، ويمكن مراجعة التقريب قبل اعتمادها نهائياً.</div>
-<div class="club-stats"><div class="club-stat"><strong id="clubMembersCount">0</strong><span>الأعضاء النشطون</span></div><div class="club-stat"><strong id="clubPointsBalance">0</strong><span>النقاط في أرصدة الأعضاء</span></div><div class="club-stat"><strong id="clubSalesMonth">0 DH</strong><span>مبيعات الأعضاء هذا الشهر</span></div></div>
-<div class="product-card"><h3>إضافة عضو جديد</h3><div class="fields"><input id="clubFirstName" maxlength="60" placeholder="الاسم الأول"><input id="clubPhone" type="tel" maxlength="20" placeholder="رقم الهاتف"></div><label class="check-row"><input id="clubMemberConsent" type="checkbox"> أكد الزبون موافقته على الانضمام للبرنامج وتسجيل رقم هاتفه</label>
+<div class="club-stats"><div class="club-stat"><strong id="clubMembersCount">0</strong><span>الأعضاء النشطون</span></div><div class="club-stat"><strong id="clubPointsBalance">0</strong><span>النقاط في أرصدة الأعضاء</span></div><div class="club-stat" id="clubSalesStat"><strong id="clubSalesMonth">0 DH</strong><span>مبيعات الأعضاء هذا الشهر</span></div></div>
+<div class="product-card" id="clubCreateMemberCard"><h3>إضافة عضو جديد</h3><div class="fields"><input id="clubFirstName" maxlength="60" placeholder="الاسم الأول"><input id="clubPhone" type="tel" maxlength="20" placeholder="رقم الهاتف"></div><label class="check-row"><input id="clubMemberConsent" type="checkbox"> أكد الزبون موافقته على الانضمام للبرنامج وتسجيل رقم هاتفه</label>
     <label class="check-row"><input id="clubLeaderboardConsent" type="checkbox"> يوافق على ظهور اسمه الأول في ترتيب الشهر</label><button type="button" onclick="createClubMember()">إنشاء عضوية</button><div id="clubCreateMessage" class="status" aria-live="polite"></div></div>
-<div class="product-card"><h3>تسجيل شراء وإضافة نقاط</h3><div id="clubSelectedMember" class="status">لم يتم اختيار عضو بعد.</div><input id="clubSelectedMemberId" type="hidden"><div class="fields"><input id="clubInvoiceRef" maxlength="80" placeholder="رقم الفاتورة (فريد)"><input id="clubPurchaseAmount" type="number" min="0.01" step="0.01" placeholder="قيمة الفاتورة بالدرهم"></div><input id="clubStaffName" maxlength="80" placeholder="اسم العامل الذي سجل العملية"><button type="button" onclick="recordClubPurchase()">تأكيد الشراء وإضافة النقاط</button><div id="clubPurchaseMessage" class="status" aria-live="polite"></div></div>
+<div class="product-card" id="clubPurchaseCard"><h3>تسجيل شراء وإضافة نقاط</h3><div id="clubSelectedMember" class="status">لم يتم اختيار عضو بعد.</div><input id="clubSelectedMemberId" type="hidden"><div class="fields"><input id="clubInvoiceRef" maxlength="80" placeholder="رقم الفاتورة (فريد)"><input id="clubPurchaseAmount" type="number" min="0.01" step="0.01" placeholder="قيمة الفاتورة بالدرهم"></div><input id="clubStaffName" maxlength="80" placeholder="اسم العامل الذي سجل العملية"><button type="button" onclick="recordClubPurchase()">تأكيد الشراء وإضافة النقاط</button><div id="clubPurchaseMessage" class="status" aria-live="polite"></div></div>
 <div class="product-card"><h3>البحث عن عضو</h3><input id="clubMemberSearch" placeholder="ابحث بالاسم أو الهاتف أو رقم العضوية" oninput="loadClubMembers()"><div id="clubMembersList" class="status">جار تحميل الأعضاء...</div></div>
+<div class="product-card" id="clubPointsActionsCard">
+<h3>إدارة نقاط ومكافآت العضو</h3>
+<p class="status">اختر عضواً من البحث أولاً. كل عملية تُسجل باسم المسؤول وسببها ورصيد النقاط قبل وبعد.</p>
+<div class="add-product-section">
+<h4>إضافة أو تصحيح النقاط</h4>
+<input id="clubPointsDelta" type="number" step="1" placeholder="عدد النقاط: موجب للإضافة وسالب للخصم">
+<input id="clubPointsReason" maxlength="240" placeholder="سبب التعديل">
+<button type="button" onclick="adjustClubPoints()">حفظ تعديل النقاط</button>
+<div id="clubPointsAdjustMessage" class="status" aria-live="polite"></div>
+</div>
+<div class="add-product-section">
+<h4>اعتماد استبدال النقاط بمكافأة</h4>
+<input id="clubRedeemPoints" type="number" min="1" step="1" placeholder="عدد النقاط المراد استبدالها">
+<input id="clubRedeemReward" maxlength="120" placeholder="اسم المكافأة">
+<input id="clubRedeemReason" maxlength="240" placeholder="ملاحظة أو سبب الاستبدال">
+<button type="button" onclick="redeemClubPoints()">اعتماد الاستبدال وخصم النقاط</button>
+<div id="clubRedeemMessage" class="status" aria-live="polite"></div>
+</div>
+<div class="add-product-section">
+<h4>تأكيد تسليم المكافأة</h4>
+<input id="clubHandoverReward" maxlength="120" placeholder="اسم المكافأة">
+<input id="clubHandoverRecipient" maxlength="80" placeholder="اسم المستلم">
+<input id="clubHandoverNote" maxlength="240" placeholder="ملاحظة (اختياري)">
+<button type="button" onclick="confirmClubRewardHandover()">تأكيد التسليم وتسجيله</button>
+<div id="clubHandoverMessage" class="status" aria-live="polite"></div>
+</div>
+</div>
 <div class="product-card"><h3>سجل مشتريات العضو</h3><div id="clubMemberHistory" class="status">اختر عضواً لعرض سجله.</div></div>
 <div class="club-note">هذه نسخة أولى للإدارة. تسجيل دخول الزبون وكلمة المرور وSMS وبطاقة QR والاستبدال وحسابات العمال والجوائز الشهرية ستأتي في مراحل لاحقة. لم يتم تفعيل رسائل SMS.</div>
 </div>
@@ -857,7 +1126,10 @@ input:focus,select:focus,textarea:focus{
   <div><strong id="inventoryCategoryCount">0</strong><span>أقسام مستخدمة</span></div>
 </div>
 <div class="inventory-toolbar">
-  <input id="productSearch" placeholder="ابحث بالاسم أو الماركة أو النوع أو الحجم..." oninput="filterProducts()">
+  <div class="inventory-search-row">
+    <input id="productSearch" type="search" autocomplete="off" placeholder="ابحث بالاسم أو الماركة أو النوع أو الحجم..." oninput="filterProducts()">
+    <button type="button" class="secondary" id="clearProductSearch" onclick="clearInventorySearch()" aria-label="مسح البحث">مسح</button>
+  </div>
   <div class="inventory-filter-grid">
     <select id="productCategoryFilter" aria-label="القسم الرئيسي" onchange="refreshSubcategoryFilter();filterProducts()">
       <option value="all">جميع الأقسام الرئيسية</option>
@@ -1176,22 +1448,208 @@ async function deleteAd(id) {
 }
 
 
+function escapeAdminHtml(value) {
+  return String(value ?? "").replace(/[&<>"']/g, function(ch) {
+    return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch];
+  });
+}
+
+async function loadAdminAudit() {
+  const list = document.getElementById("adminAuditList");
+  if (!list) return;
+  list.textContent = "جار تحميل السجل...";
+  try {
+    const rows = await api("/api/admin/audit");
+    list.replaceChildren();
+    if (!rows.length) { list.textContent = "لا توجد عمليات مسجلة بعد."; return; }
+    rows.forEach(row => {
+      const item = document.createElement("div");
+      item.className = "club-history-row";
+      let details = "";
+      try { details = JSON.stringify(JSON.parse(row.details_json || "{}")); } catch { details = "تفاصيل غير متاحة"; }
+      item.textContent = (row.created_at || "") + " | " + (row.actor_name || row.actor_username || "النظام") +
+        " | " + row.action_key + " | " + (row.target_type || "") + " #" + (row.target_id || "") + " | " + details;
+      list.appendChild(item);
+    });
+  } catch (error) { list.textContent = error.message; }
+}
+
+async function loadAdminUsers() {
+  const list = document.getElementById("adminAccountsList");
+  if (!list) return;
+  list.textContent = "جار تحميل الحسابات...";
+  try {
+    const users = await api("/api/admin/users");
+    if (!users.length) { list.textContent = "لا توجد حسابات إدارة بعد."; return; }
+    list.innerHTML = users.map(function(user) {
+      const active = Number(user.is_active) === 1;
+      const isOwner = user.role === "owner";
+      let html = '<div class="product-card"><strong>' + escapeAdminHtml(user.display_name) + '</strong>';
+      html += '<p>اسم المستخدم: <b>' + escapeAdminHtml(user.username) + '</b></p>';
+      html += '<p>الدور: ' + (isOwner ? "المالك" : "المسؤول الثاني") + ' · الحالة: ' + (active ? "نشط" : "متوقف") + '</p>';
+      html += '<p class="status">آخر دخول: ' + escapeAdminHtml(user.last_login_at || "لم يسجل الدخول بعد") + '</p>';
+      if (!isOwner) {
+        html += '<div class="product-actions"><button type="button" class="secondary" onclick="toggleSecondAdmin(' + Number(user.id) + ',' + (active ? "false" : "true") + ')">' + (active ? "إيقاف الحساب" : "إعادة التفعيل") + '</button>';
+        html += '<button type="button" class="secondary" onclick="changeSecondAdminPassword(' + Number(user.id) + ')">تغيير كلمة المرور</button></div>';
+      }
+      return html + '</div>';
+    }).join("");
+  } catch (error) { list.textContent = error.message; }
+}
+
+async function createSecondAdmin() {
+  const message = document.getElementById("adminAccountsMessage");
+  const username = document.getElementById("secondAdminUsername").value.trim().toLowerCase();
+  const display_name = document.getElementById("secondAdminDisplayName").value.trim();
+  const password = document.getElementById("secondAdminPassword").value;
+  if (password.length < 12 || password.length > 128) { message.textContent = "كلمة المرور يجب أن تكون بين 12 و128 حرفاً."; return; }
+  message.textContent = "جار إنشاء الحساب...";
+  try {
+    const credentials = await deriveAdminCredentials(password);
+    await api("/api/admin/users", {method:"POST", body:JSON.stringify({username:username, display_name:display_name, password_hash:credentials.password_hash, password_salt:credentials.password_salt})});
+    document.getElementById("secondAdminUsername").value = "";
+    document.getElementById("secondAdminDisplayName").value = "";
+    document.getElementById("secondAdminPassword").value = "";
+    message.textContent = "تم إنشاء حساب المسؤول الثاني بصلاحياته المحددة.";
+    await loadAdminUsers();
+  } catch (error) { message.textContent = error.message; }
+}
+
+async function toggleSecondAdmin(id, is_active) {
+  if (!confirm(is_active ? "إعادة تفعيل حساب المسؤول الثاني؟" : "إيقاف حساب المسؤول الثاني وإلغاء جلساته؟")) return;
+  try {
+    await api("/api/admin/users/" + id + "/status", {method:"PATCH", body:JSON.stringify({is_active:is_active})});
+    await loadAdminUsers();
+  } catch (error) { alert(error.message); }
+}
+
+async function changeSecondAdminPassword(id) {
+  const password = prompt("أدخل كلمة المرور الجديدة (12 حرفاً على الأقل):");
+  if (password === null) return;
+  if (password.length < 12 || password.length > 128) { alert("كلمة المرور يجب أن تكون بين 12 و128 حرفاً."); return; }
+  try {
+    const credentials = await deriveAdminCredentials(password);
+    await api("/api/admin/users/" + id + "/password", {method:"PATCH", body:JSON.stringify({password_hash:credentials.password_hash, password_salt:credentials.password_salt})});
+    alert("تم تغيير كلمة المرور وإلغاء الجلسات السابقة.");
+  } catch (error) { alert(error.message); }
+}
+
+function decodeBase64Url(value) {
+  const normalized = value.replace(/-/g, "+").replace(/_/g, "/");
+  const padded = normalized + "=".repeat((4 - normalized.length % 4) % 4);
+  const binary = atob(padded);
+  return Uint8Array.from(binary, ch => ch.charCodeAt(0));
+}
+
+function encodeBase64Url(bytes) {
+  let binary = "";
+  for (const byte of bytes) binary += String.fromCharCode(byte);
+  return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
+}
+
+async function deriveAdminCredentials(password, saltText = null, iterations = 600000) {
+  if (typeof password !== "string" || password.length < 12 || password.length > 128) throw new Error("كلمة المرور يجب أن تكون بين 12 و128 حرفاً.");
+  const salt = saltText ? decodeBase64Url(saltText) : crypto.getRandomValues(new Uint8Array(16));
+  const material = await crypto.subtle.importKey("raw", new TextEncoder().encode(password), "PBKDF2", false, ["deriveBits"]);
+  const bits = await crypto.subtle.deriveBits({name:"PBKDF2", salt:salt, iterations:iterations, hash:"SHA-256"}, material, 256);
+  return {password_hash:encodeBase64Url(new Uint8Array(bits)), password_salt:encodeBase64Url(salt)};
+}
+
+async function createAdminProof(verifier, challenge) {
+  const key = await crypto.subtle.importKey("raw", decodeBase64Url(verifier), {name:"HMAC", hash:"SHA-256"}, false, ["sign"]);
+  const signature = await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(challenge));
+  return encodeBase64Url(new Uint8Array(signature));
+}
+
+let currentAdminSession = null;
+
+function applyAdminAccess(session) {
+  currentAdminSession = session;
+  document.body.dataset.adminRole = session?.user?.role || "";
+  const isOwner = session?.user?.role === "owner";
+  const welcome = document.querySelector(".admin-welcome h2");
+  const subtitle = document.querySelector(".admin-welcome p");
+  const roleLabel = document.querySelector(".admin-welcome > div > div");
+  if (roleLabel) roleLabel.textContent = isOwner ? "SEVEN MARKET TANGER · OWNER CONTROL" : "SEVEN MARKET TANGER · OPERATIONS";
+  if (welcome) welcome.textContent = isOwner ? "لوحة القيادة الرئيسية" : "لوحة العمليات";
+  if (subtitle) subtitle.textContent = isOwner
+    ? "مرحباً بك. من هنا يمكنك متابعة وإدارة عمليات المتجر."
+    : "مساحة تشغيلية للطلبات وSEVEN CLUB وإنشاء حسابات الموظفين المسموح بها.";
+
+  if (!isOwner) {
+    document.querySelectorAll(".admin-nav button").forEach(button => {
+      if (!["home", "orders", "club", "staff", "audit"].includes(button.dataset.section)) button.classList.add("hidden");
+    });
+    document.querySelectorAll('[data-view="home"]').forEach(card => {
+      if (card.id !== "homeOrdersOverview") card.classList.add("hidden");
+    });
+    const roleSection = document.getElementById("staffRoleSection");
+    if (roleSection) roleSection.classList.add("hidden");
+    const terminalSection = document.getElementById("staffTerminalSection");
+    const accountsSection = document.getElementById("staffAccountsSection");
+    if (terminalSection) terminalSection.classList.add("hidden");
+    if (accountsSection) accountsSection.classList.add("hidden");
+    ["clubCreateMemberCard", "clubPurchaseCard"].forEach(id => {
+      const card = document.getElementById(id);
+      if (card) card.classList.add("hidden");
+    });
+    const salesStat = document.getElementById("clubSalesStat");
+    if (salesStat) salesStat.classList.add("hidden");
+    const completedStat = document.getElementById("homeCompletedOrders")?.closest(".home-order-stat");
+    if (completedStat) completedStat.classList.add("hidden");
+    document.querySelector(".home-recent-head")?.classList.add("hidden");
+    document.getElementById("homeRecentOrders")?.classList.add("hidden");
+    const homeHint = document.querySelector("#homeOrdersOverview .status");
+    if (homeHint) homeHint.textContent = "أعداد الطلبات حسب الحالة · تتحدث تلقائياً";
+    const staffHint = document.querySelector("#staffManagementCard > .status");
+    if (staffHint) staffHint.textContent = "يمكنك إنشاء حساب موظف جديد فقط. إدارة الأجهزة وتعديل أو تعطيل الحسابات متاحة للمالك.";
+  }
+}
+
+async function restoreAdminSession() {
+  try {
+    const session = await api("/api/admin/session");
+    applyAdminAccess(session);
+    document.getElementById("login").classList.add("hidden");
+    document.getElementById("dashboard").classList.remove("hidden");
+    showSection("home");
+    updateOrderAlertButtons();
+    knownOrderIds = new Set();
+    ordersFirstLoad = true;
+    await loadBranches();
+    await loadOrders();
+    startOrdersPolling();
+  } catch {
+    // An absent, expired, or revoked session leaves the login form visible.
+  }
+}
+
 async function login() {
+  const username = document.getElementById("username").value.trim().toLowerCase();
   const password = document.getElementById("password").value;
   const message = document.getElementById("loginMessage");
 
   message.textContent = "جار التحقق...";
 
   try {
+    const challengeData = await api("/api/admin/challenge", {
+      method:"POST",
+      body:JSON.stringify({username:username})
+    });
+    const credentials = await deriveAdminCredentials(password, challengeData.salt, challengeData.iterations);
+    const proof = await createAdminProof(credentials.password_hash, challengeData.challenge);
     await api("/api/login", {
       method:"POST",
-      body:JSON.stringify({password})
+      body:JSON.stringify({username:username, challenge:challengeData.challenge, proof:proof})
     });
+    const session = await api("/api/admin/session");
+    applyAdminAccess(session);
 
     document.getElementById("login").classList.add("hidden");
     document.getElementById("dashboard").classList.remove("hidden");
     document.getElementById("password").value = "";
-    showSection("home");
+    document.getElementById("username").value = "";
+    showSection(session.user.role === "owner" ? "home" : "orders");
     updateOrderAlertButtons();
 
     knownOrderIds = new Set();
@@ -1239,7 +1697,7 @@ async function createStoreEmployee() {
     document.getElementById("staffDisplayName").value = "";
     document.getElementById("staffNewUsername").value = "";
     document.getElementById("staffNewPin").value = "";
-    await loadStoreStaff();
+    if (currentAdminSession?.user?.role === "owner") await loadStoreStaff();
   } catch(error) { message.textContent = error.message; }
 }
 
@@ -1328,7 +1786,9 @@ function showSection(section) {
   if (section === "categories") loadCategories();
   if (section === "ads") loadAds();
   if (section === "club") loadClub();
-  if (section === "staff") loadStoreStaff();
+  if (section === "staff" && currentAdminSession?.user?.role === "owner") loadStoreStaff();
+  if (section === "admins") loadAdminUsers();
+  if (section === "audit") loadAdminAudit();
 }
 
 async function loadBulkCategoryOptions() {
@@ -1505,7 +1965,14 @@ async function loadClub() {
     const summary = await api("/api/club/summary");
     document.getElementById("clubMembersCount").textContent = summary.members_count;
     document.getElementById("clubPointsBalance").textContent = summary.points_balance;
-    document.getElementById("clubSalesMonth").textContent = Number(summary.sales_this_month).toFixed(2) + " DH";
+    const salesStat = document.getElementById("clubSalesStat");
+    if (currentAdminSession?.user?.role === "owner") {
+      if (salesStat) salesStat.classList.remove("hidden");
+      document.getElementById("clubSalesMonth").textContent = Number(summary.sales_this_month).toFixed(2) + " DH";
+    } else {
+      if (salesStat) salesStat.classList.add("hidden");
+      document.getElementById("clubSalesMonth").textContent = "—";
+    }
     await loadClubMembers();
   } catch (error) {
     const list = document.getElementById("clubMembersList");
@@ -1557,10 +2024,64 @@ async function loadClubMemberHistory(memberId) {
       item.className = "club-history-row";
       const date = new Date(row.created_at);
       const dateText = Number.isNaN(date.getTime()) ? row.created_at : date.toLocaleString("ar-MA");
-      item.textContent = row.invoice_ref + " | " + (Number(row.amount_cents) / 100).toFixed(2) + " DH | +" + row.points_earned + " نقطة | " + (row.branch_name || "") + " | " + dateText + " | العامل: " + row.staff_name;
+      const amountText = row.amount_cents == null ? "" : " | " + (Number(row.amount_cents) / 100).toFixed(2) + " DH";
+      const pointsText = " | +" + Number(row.points_earned || 0) + " / -" + Number(row.points_redeemed || 0) + " نقطة";
+      item.textContent = row.invoice_ref + amountText + pointsText + " | " + (row.transaction_type || "") + " | " + (row.note || "") + " | " + (row.branch_name || "") + " | " + dateText + " | العامل: " + (row.staff_name || "");
       container.appendChild(item);
     });
   } catch (error) { container.textContent = "تعذر تحميل سجل العضو: " + error.message; }
+}
+
+async function adjustClubPoints() {
+  const memberId = Number(document.getElementById("clubSelectedMemberId").value);
+  const message = document.getElementById("clubPointsAdjustMessage");
+  const points = Number(document.getElementById("clubPointsDelta").value);
+  const reason = document.getElementById("clubPointsReason").value.trim();
+  if (!memberId) { message.textContent = "اختر عضواً أولاً."; return; }
+  try {
+    const result = await api("/api/club/members/" + memberId + "/points", {method:"POST", body:JSON.stringify({points:points, reason:reason})});
+    message.textContent = "تم التعديل. الرصيد السابق: " + result.points_before + " · الرصيد الجديد: " + result.points_after;
+    document.getElementById("clubPointsDelta").value = "";
+    document.getElementById("clubPointsReason").value = "";
+    await loadClub();
+    await loadClubMemberHistory(memberId);
+  } catch (error) { message.textContent = error.message; }
+}
+
+async function redeemClubPoints() {
+  const memberId = Number(document.getElementById("clubSelectedMemberId").value);
+  const message = document.getElementById("clubRedeemMessage");
+  const points = Number(document.getElementById("clubRedeemPoints").value);
+  const reward = document.getElementById("clubRedeemReward").value.trim();
+  const reason = (reward + " — " + document.getElementById("clubRedeemReason").value.trim()).trim();
+  if (!memberId) { message.textContent = "اختر عضواً أولاً."; return; }
+  try {
+    const result = await api("/api/club/members/" + memberId + "/redeem", {method:"POST", body:JSON.stringify({points:points, reason:reason})});
+    message.textContent = "تم اعتماد الاستبدال وخصم النقاط. الرصيد الجديد: " + result.points_after;
+    document.getElementById("clubRedeemPoints").value = "";
+    document.getElementById("clubRedeemReward").value = "";
+    document.getElementById("clubRedeemReason").value = "";
+    await loadClub();
+    await loadClubMemberHistory(memberId);
+  } catch (error) { message.textContent = error.message; }
+}
+
+async function confirmClubRewardHandover() {
+  const memberId = Number(document.getElementById("clubSelectedMemberId").value);
+  const message = document.getElementById("clubHandoverMessage");
+  if (!memberId) { message.textContent = "اختر عضواً أولاً."; return; }
+  try {
+    const result = await api("/api/club/members/" + memberId + "/handover", {method:"POST", body:JSON.stringify({
+      reward_name:document.getElementById("clubHandoverReward").value.trim(),
+      recipient_name:document.getElementById("clubHandoverRecipient").value.trim(),
+      note:document.getElementById("clubHandoverNote").value.trim()
+    })});
+    message.textContent = "تم تسجيل تسليم المكافأة. رقم العملية: " + result.reference;
+    document.getElementById("clubHandoverReward").value = "";
+    document.getElementById("clubHandoverRecipient").value = "";
+    document.getElementById("clubHandoverNote").value = "";
+    await loadClubMemberHistory(memberId);
+  } catch (error) { message.textContent = error.message; }
 }
 
 async function createClubMember() {
@@ -1709,6 +2230,14 @@ async function loadProducts() {
     console.error("Products loading error:", error);
     alert("تعذر تحميل المنتجات. حاول مرة أخرى.");
   }
+}
+
+function clearInventorySearch() {
+  const input = document.getElementById("productSearch");
+  if (!input) return;
+  input.value = "";
+  filterProducts();
+  input.focus();
 }
 
 function refreshInventoryFilters() {
@@ -1979,6 +2508,13 @@ function openProductEditor(product, card) {
   if (old) { old.remove(); return; }
   const panel = document.createElement("div");
   panel.className = "product-edit-panel";
+  const editorHeading = document.createElement("h3");
+  editorHeading.className = "product-edit-heading";
+  editorHeading.textContent = "تعديل بيانات المنتج";
+  const editorHint = document.createElement("p");
+  editorHint.className = "product-edit-hint";
+  editorHint.textContent = "راجع التغييرات ثم اضغط حفظ التعديلات. لن تُحفظ التغييرات قبل الضغط على زر الحفظ.";
+  panel.append(editorHeading, editorHint);
   const makeField = (labelText, key, value, type = "text") => {
     const wrap = document.createElement("label");
     wrap.textContent = labelText;
@@ -2472,12 +3008,18 @@ async function saveProduct() {
       });
     }
 
-    alert(hasVariants ? "تمت إضافة المنتج وأنواعه بنجاح." : "تمت إضافة المنتج بنجاح.");
+    const savedCategory = category;
+    const savedSubcategory = subcategory;
+    const message = document.getElementById("message");
+    message.textContent = hasVariants
+      ? "تمت إضافة المنتج وأنواعه بنجاح. يمكنك الآن إدخال المنتج التالي."
+      : "تمت إضافة المنتج بنجاح. يمكنك الآن إدخال المنتج التالي.";
+    message.classList.add("success");
     document.getElementById("name").value = "";
     document.getElementById("price").value = "";
     document.getElementById("stock").value = "0";
-    document.getElementById("category").value = "";
-    document.getElementById("subcategory").value = "";
+    document.getElementById("category").value = savedCategory;
+    document.getElementById("subcategory").value = savedSubcategory;
     setDisplayAreas(document.getElementById("newDisplayAreas"), []);
     document.getElementById("description").value = "";
     document.getElementById("image").value = "";
@@ -2488,13 +3030,14 @@ async function saveProduct() {
     document.getElementById("variantRows").replaceChildren();
     document.getElementById("variantEditor").style.display = "none";
     await loadProducts();
+    document.getElementById("name").focus();
   } catch (error) {
     console.error(error);
     alert("تعذرت إضافة المنتج: " + error.message);
   } finally {
     productSaveInProgress = false;
     const saveButton = document.getElementById("saveProductButton");
-    if (saveButton) { saveButton.disabled = false; saveButton.textContent = "حفظ المنتج في الفرع المختار"; }
+    if (saveButton) { saveButton.disabled = false; saveButton.textContent = "حفظ وإضافة المنتج التالي"; }
   }
 }
 
@@ -2654,21 +3197,30 @@ function stopOrdersPolling() {
 }
 
 
-function renderHomeOrdersDashboard() {
+async function renderHomeOrdersDashboard() {
   const orders = Array.isArray(cachedOrders) ? cachedOrders : [];
-  const count = id => {
+  let summary = null;
+  try { summary = await api("/api/orders/summary"); } catch {}
+  const setCount = (id, value) => {
     const el = document.getElementById(id);
-    if (el) el.textContent = String(orders.filter(order => order.status === id).length);
+    if (el) el.textContent = String(Number(value || 0));
   };
-  count("homeNewOrders");
-  count("homePreparingOrders");
-  const handoff = orders.filter(order =>
-    ["ready_for_pickup", "out_for_delivery"].includes(order.status)
-  ).length;
-  const handoffEl = document.getElementById("homeHandoffOrders");
-  if (handoffEl) handoffEl.textContent = String(handoff);
-  count("homeCompletedOrders");
 
+  if (summary) {
+    setCount("homeNewOrders", summary.new);
+    setCount("homePreparingOrders", summary.preparing);
+    setCount("homeHandoffOrders", summary.ready_for_pickup);
+    setCount("homeDeliveryOrders", summary.out_for_delivery);
+  } else {
+    setCount("homeNewOrders", orders.filter(order => order.status === "new").length);
+    setCount("homePreparingOrders", orders.filter(order => order.status === "preparing").length);
+    setCount("homeHandoffOrders", orders.filter(order => order.status === "ready_for_pickup").length);
+    setCount("homeDeliveryOrders", orders.filter(order => order.status === "out_for_delivery").length);
+  }
+
+  if (currentAdminSession?.user?.role !== "owner") return;
+
+  setCount("homeCompletedOrders", orders.filter(order => order.status === "completed").length);
   const updated = document.getElementById("homeOrdersUpdated");
   if (updated) updated.textContent = "آخر تحديث: " + new Date().toLocaleTimeString("ar-MA", {hour:"2-digit",minute:"2-digit"});
 
@@ -2776,6 +3328,44 @@ function filterOrders(filter) {
   renderOrders(cachedOrders);
 }
 
+async function updateOrderItems(orderId, inputs) {
+  const items = inputs.map(entry => ({id:entry.id, quantity:Number(entry.input.value)}));
+  if (items.some(item => !Number.isInteger(item.quantity) || item.quantity < 1 || item.quantity > 99)) {
+    alert("كل كمية يجب أن تكون عدداً صحيحاً بين 1 و99.");
+    return;
+  }
+  if (!confirm("تأكيد تعديل كميات منتجات هذا الطلب؟ سيتم إعادة حساب المجموع وتسجيل العملية.")) return;
+  try {
+    const result = await api("/api/orders/" + encodeURIComponent(orderId) + "/items", {
+      method:"PUT",
+      body:JSON.stringify({items:items})
+    });
+    alert("تم تحديث المنتجات. المجموع الجديد: " + result.total + " درهم.");
+    await loadOrders(true);
+  } catch (error) {
+    alert("تعذر تعديل المنتجات: " + error.message);
+  }
+}
+
+async function updateOrderDeliveryFee(orderId, value) {
+  const fee = Number(value);
+  if (!Number.isFinite(fee) || fee < 0 || fee > 1000 || Math.round(fee * 100) !== fee * 100) {
+    alert("أدخل رسوماً بين 0 و1000 درهم وبحد أقصى منزلتين عشريتين.");
+    return;
+  }
+  if (!confirm("تأكيد تعديل رسوم التوصيل لهذا الطلب؟ سيتم تحديث المجموع وتسجيل العملية.")) return;
+  try {
+    const result = await api("/api/orders/" + encodeURIComponent(orderId) + "/delivery-fee", {
+      method:"PUT",
+      body:JSON.stringify({delivery_fee:fee})
+    });
+    alert("تم تحديث رسوم التوصيل. المجموع الجديد: " + result.total + " درهم.");
+    await loadOrders(true);
+  } catch (error) {
+    alert("تعذر تعديل رسوم التوصيل: " + error.message);
+  }
+}
+
 function renderOrders(orders, containerId = "ordersList", archived = false) {
   const container = document.getElementById(containerId);
 
@@ -2844,18 +3434,44 @@ function renderOrders(orders, containerId = "ordersList", archived = false) {
     itemsTitle.textContent = "المنتجات:";
 
     const itemsList = document.createElement("ul");
+    const itemQuantityInputs = [];
 
     (Array.isArray(order.items) ? order.items : []).forEach(item => {
       const li = document.createElement("li");
-
-      li.textContent =
+      const itemLabel = document.createElement("span");
+      itemLabel.textContent =
         orderText(item.product_name) +
         " — " + Number(item.unit_price || 0) + " درهم × " +
         Number(item.quantity || 0) +
         " = " + Number(item.line_total || 0) + " درهم";
+      li.appendChild(itemLabel);
 
+      if (!archived && !["completed", "cancelled"].includes(order.status)) {
+        const quantityInput = document.createElement("input");
+        quantityInput.type = "number";
+        quantityInput.min = "1";
+        quantityInput.max = "99";
+        quantityInput.step = "1";
+        quantityInput.value = Number(item.quantity || 1);
+        quantityInput.setAttribute("aria-label", "الكمية الجديدة: " + orderText(item.product_name));
+        quantityInput.style.maxWidth = "90px";
+        quantityInput.style.marginInlineStart = "10px";
+        li.appendChild(quantityInput);
+        itemQuantityInputs.push({id:Number(item.id), input:quantityInput});
+      }
       itemsList.appendChild(li);
     });
+
+    const itemsEditor = document.createElement("div");
+    itemsEditor.className = "order-actions";
+    if (itemQuantityInputs.length) {
+      const saveItemsButton = document.createElement("button");
+      saveItemsButton.type = "button";
+      saveItemsButton.className = "secondary";
+      saveItemsButton.textContent = "حفظ كميات المنتجات";
+      saveItemsButton.addEventListener("click", () => updateOrderItems(order.id, itemQuantityInputs));
+      itemsEditor.appendChild(saveItemsButton);
+    }
 
     const subtotal = document.createElement("p");
     subtotal.textContent =
@@ -2864,6 +3480,27 @@ function renderOrders(orders, containerId = "ordersList", archived = false) {
     const deliveryFee = document.createElement("p");
     deliveryFee.textContent =
       "مصاريف التوصيل: " + Number(order.delivery_fee || 0) + " درهم";
+
+    const deliveryFeeEditor = document.createElement("div");
+    deliveryFeeEditor.className = "order-actions";
+    if (!archived && !["completed", "cancelled"].includes(order.status)) {
+      const feeInput = document.createElement("input");
+      feeInput.type = "number";
+      feeInput.min = "0";
+      feeInput.max = "1000";
+      feeInput.step = "0.01";
+      feeInput.value = Number(order.delivery_fee || 0);
+      feeInput.setAttribute("aria-label", "مصاريف التوصيل الجديدة");
+      feeInput.placeholder = "رسوم التوصيل بالدرهم";
+      if (order.delivery_method === "pickup") feeInput.disabled = true;
+      const feeButton = document.createElement("button");
+      feeButton.type = "button";
+      feeButton.className = "secondary";
+      feeButton.textContent = "حفظ رسوم التوصيل";
+      feeButton.disabled = order.delivery_method === "pickup";
+      feeButton.addEventListener("click", () => updateOrderDeliveryFee(order.id, feeInput.value));
+      deliveryFeeEditor.append(feeInput, feeButton);
+    }
 
     const total = document.createElement("h3");
     total.textContent =
@@ -2955,8 +3592,10 @@ function renderOrders(orders, containerId = "ordersList", archived = false) {
       notes,
       itemsTitle,
       itemsList,
+      itemsEditor,
       subtotal,
       deliveryFee,
+      deliveryFeeEditor,
       total,
       status,
       ...(archived ? [] : [select, updateButton]),
@@ -3012,14 +3651,15 @@ async function restoreOrder(orderId) {
   }
 }
 
-function logout() {
+async function logout() {
   stopOrdersPolling();
-
   knownOrderIds = [];
   ordersFirstLoad = true;
-
+  try { await api("/api/logout", {method:"POST"}); } catch {}
   location.reload();
 }
+
+document.addEventListener("DOMContentLoaded", restoreAdminSession);
 
 </script>
 </body>
