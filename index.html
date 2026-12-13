@@ -645,6 +645,15 @@ header{
 @media(max-width:760px){.category-discovery{padding:15px;border-radius:17px;margin-bottom:22px}.category-discovery-heading h2{font-size:18px}.category-cards{grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}.category-card{display:flex;flex-direction:column;justify-content:flex-start;align-items:stretch;gap:7px;padding:7px;border-radius:13px;min-height:0;text-align:center;aspect-ratio:1/1}.category-card-art{flex:0 0 auto;width:100%;height:auto;aspect-ratio:1/1;border-radius:10px}.category-card-art span{font-size:26px}.category-card-info{align-items:center;gap:3px;flex:1;justify-content:center}.category-card-info strong{font-size:10px;line-height:1.35;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}.category-card-info small{font-size:9px}.category-card-arrow{display:none}.show-all-categories{display:none!important}}
 @media(max-width:420px){.category-discovery-heading{align-items:flex-start}.category-discovery-heading p{font-size:10px}.category-cards{gap:7px}.category-card{gap:7px;padding:8px}.category-card-art{flex-basis:44px;width:44px;height:44px}.category-card-art span{font-size:23px}.category-card-info strong{font-size:10px}.category-card-arrow{display:none}.seasonal-category{gap:8px;padding:10px}.seasonal-category span{font-size:9px}.seasonal-category button{padding:9px;font-size:10px}}
 
+/* إصلاح ظهور أسماء الأقسام في شاشات الهاتف */
+@media(max-width:600px){
+  .category-card{aspect-ratio:auto;height:auto;min-height:0;overflow:visible}
+  .category-card-art{flex:0 0 auto;width:100%;height:auto;aspect-ratio:1/1}
+  .category-card-info{flex:0 0 auto;min-height:40px}
+  .category-card-info strong{display:block;overflow:visible;-webkit-line-clamp:unset;-webkit-box-orient:initial;white-space:normal;overflow-wrap:anywhere}
+  .category-card-info small{display:block}
+}
+
 /* SEVEN MARKET — readable typography and contrast */
 html{font-size:16px}
 body{font-size:15px;line-height:1.75;color:#29272b;-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
