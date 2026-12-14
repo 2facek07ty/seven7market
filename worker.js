@@ -1255,7 +1255,6 @@ export default {
                 p.variant_label,
                 p.description,
                 bp.price,
-                bp.stock_quantity,
                 bp.is_available,
                 bp.is_offer,
                 bp.offer_price,
@@ -1280,7 +1279,7 @@ export default {
 
             if (Number(product.is_available) !== 1) {
               return json({
-                error: `الكمية غير متوفرة للمنتج: ${product.name}`
+                error: `المنتج غير متاح للطلب حالياً: ${product.name}`
               }, 409);
             }
 
