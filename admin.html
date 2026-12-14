@@ -1613,23 +1613,20 @@ function getProductStatus(product) {
   const stock = Number(product.stock_quantity ?? product.stock ?? 0);
   const available = product.is_available ?? product.available;
 
-  if (available === 0 || available === false) {
-    return "غير متوفر";
-  }
-
-  if (stock <= 0) return "نفد المخزون";
-  if (stock <= 5) return "مخزون منخفض";
-
-  return "متوفر";
+  if (available === 0 || available === false || available === "0") return "متوقف للبيع";
+  if (stock <= 0) return "متاح للبيع · المخزون صفر";
+  if (stock <= 5) return "متاح للبيع · مخزون منخفض";
+  return "متاح للبيع";
 }
 
 function updateStats() {
   const available = allProducts.filter(p =>
-    Number(p.stock_quantity ?? p.stock ?? 0) > 0 &&
     p.is_available !== 0 &&
     p.is_available !== false &&
+    p.is_available !== "0" &&
     p.available !== 0 &&
-    p.available !== false
+    p.available !== false &&
+    p.available !== "0"
   ).length;
 
   const lowStock = allProducts.filter(p => {
@@ -2123,6 +2120,19 @@ function openProductEditor(product, card) {
   setDisplayAreas(areaPicker, getStoredDisplayAreas(product));
   makeField("السعر بالدرهم", "price", Number(product.price || 0), "number");
 
+  const availabilityLabel = document.createElement("label");
+  availabilityLabel.className = "check-row";
+  const availabilityToggle = document.createElement("input");
+  availabilityToggle.type = "checkbox";
+  availabilityToggle.dataset.edit = "is_available";
+  availabilityToggle.checked = product.is_available === undefined
+    ? true
+    : (product.is_available === 1 || product.is_available === true || product.is_available === "1");
+  const availabilityText = document.createElement("span");
+  availabilityText.textContent = "متاح للطلب في المتجر الإلكتروني";
+  availabilityLabel.append(availabilityToggle, availabilityText);
+  panel.appendChild(availabilityLabel);
+
   const offerPanel = document.createElement("div");
   offerPanel.className = "offer-panel";
   const offerTitle = document.createElement("h3");
@@ -2241,9 +2251,7 @@ async function saveProductEdits(product, panel, button) {
       body: JSON.stringify({
         price,
         stock_quantity: Number(product.stock_quantity ?? product.stock ?? 0),
-        is_available: product.is_available === undefined
-          ? true
-          : Boolean(product.is_available),
+        is_available: read("is_available").checked,
         is_offer: isOffer ? 1 : 0,
         offer_price: isOffer ? offerPrice : null,
         offer_ends_at: isOffer ? offerEndsAt : null,
