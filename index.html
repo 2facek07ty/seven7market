@@ -1890,12 +1890,9 @@ function renderCart() {
     const id = Number(item.id);
     const available = isAvailable(item);
     const price = getProductPrice(item);
-    const stock = Number(item.stock_quantity);
     const lineTotal = price * item.quantity;
 
-    const cannotIncrease =
-      !available ||
-      (Number.isFinite(stock) && item.quantity >= stock);
+    const cannotIncrease = !available;
 
     return `
     <div class="cart-item">
