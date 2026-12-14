@@ -1409,21 +1409,7 @@ function isTrue(value) {
 }
 
 function isAvailable(product) {
-  if (
-    product.is_available !== undefined &&
-    !isTrue(product.is_available)
-  ) {
-    return false;
-  }
-
-  if (
-    product.stock_quantity !== undefined &&
-    Number(product.stock_quantity) <= 0
-  ) {
-    return false;
-  }
-
-  return true;
+  return product.is_available === undefined || isTrue(product.is_available);
 }
 
 function isOfferActive(product) {
@@ -1822,16 +1808,6 @@ function addToCart(id) {
   );
 
   if (item) {
-    const stock = Number(product.stock_quantity);
-
-    if (
-      Number.isFinite(stock) &&
-      item.quantity >= stock
-    ) {
-      alert("وصلت إلى الكمية المتوفرة في المخزون.");
-      return;
-    }
-
     item.quantity++;
   } else {
     cart.push({
@@ -1860,15 +1836,6 @@ function changeQuantity(id, amount) {
       return;
     }
 
-    const stock = Number(current.stock_quantity);
-
-    if (
-      Number.isFinite(stock) &&
-      item.quantity >= stock
-    ) {
-      alert("وصلت إلى الكمية المتوفرة في المخزون.");
-      return;
-    }
   }
 
   item.quantity += amount;
