@@ -1,6 +1,6 @@
 {
   "name": "seven7market-test",
-  "main": "worker.js",
+  "main": "worker.test.js",
   "compatibility_date": "2026-12-05",
   "workers_dev": true,
   "d1_databases": [
