@@ -596,6 +596,7 @@ input:focus,select:focus,textarea:focus{
 <nav class="admin-nav" aria-label="أقسام الإدارة">
 <button type="button" class="active" data-section="home" onclick="showSection('home')">الرئيسية</button>
 <button type="button" data-section="orders" onclick="showSection('orders')">الطلبات</button>
+<button type="button" data-section="delivery" onclick="showSection('delivery')">أحياء التوصيل</button>
 <button type="button" data-section="add" onclick="showSection('add')">إضافة منتج</button>
 <button type="button" data-section="inventory" onclick="showSection('inventory')">المخزون</button>
 <button type="button" data-section="ads" onclick="showSection(&quot;ads&quot;)">إدارة الإعلانات</button>
@@ -647,6 +648,23 @@ input:focus,select:focus,textarea:focus{
 <p class="status">إذا لم تكن جداول الموظفين مفعّلة بعد، ستظهر رسالة خطأ. لا تُدخل بيانات الموظفين قبل تطبيق ملف التهيئة.</p>
 </div>
 
+
+<div class="card hidden" data-view="delivery" id="deliveryZonesCard">
+<h2>إدارة أحياء ورسوم التوصيل</h2>
+<p class="status">حدد رسوم كل حي للفرع المختار. رسوم الاستلام من المتجر تبقى صفراً.</p>
+<div class="add-product-section">
+<input type="hidden" id="deliveryZoneId">
+<label for="deliveryZoneName">اسم الحي</label>
+<input id="deliveryZoneName" maxlength="80" placeholder="مثال: بني مكادة">
+<label for="deliveryZoneFee">رسوم التوصيل بالدرهم</label>
+<input id="deliveryZoneFee" type="number" min="0" max="10000" step="0.5" inputmode="decimal" placeholder="مثال: 15">
+<label style="display:flex;align-items:center;gap:8px"><input id="deliveryZoneActive" type="checkbox" checked style="width:18px;height:18px"> الحي متاح للطلبات</label>
+<button type="button" id="saveDeliveryZoneButton" onclick="saveDeliveryZone()">حفظ الحي والرسوم</button>
+<button type="button" class="secondary" onclick="resetDeliveryZoneForm()">إلغاء / حي جديد</button>
+<div id="deliveryZonesMessage" class="status" role="status"></div>
+</div>
+<div id="deliveryZonesList">جار تحميل الأحياء...</div>
+</div>
 
 <div class="card" data-view="orders" id="ordersCard">
 <h2>طلبات الزبائن</h2>
@@ -1324,6 +1342,7 @@ function showSection(section) {
   });
 
   if (section === "orders") loadOrders(true);
+  if (section === "delivery") loadDeliveryZones();
   if (section === "inventory") loadProducts();
   if (section === "categories") loadCategories();
   if (section === "ads") loadAds();
@@ -2720,6 +2739,76 @@ function renderHomeOrdersDashboard() {
   });
 }
 
+let cachedDeliveryZones = [];
+
+function resetDeliveryZoneForm() {
+  document.getElementById("deliveryZoneId").value = "";
+  document.getElementById("deliveryZoneName").value = "";
+  document.getElementById("deliveryZoneFee").value = "";
+  document.getElementById("deliveryZoneActive").checked = true;
+  document.getElementById("saveDeliveryZoneButton").textContent = "حفظ الحي والرسوم";
+  document.getElementById("deliveryZonesMessage").textContent = "";
+}
+
+async function loadDeliveryZones() {
+  const list = document.getElementById("deliveryZonesList");
+  const branchId = document.getElementById("branchSelect")?.value || "";
+  if (!branchId) { list.textContent = "اختر الفرع أولاً."; return; }
+  list.textContent = "جار تحميل الأحياء...";
+  try {
+    cachedDeliveryZones = await api("/api/delivery-zones/manage?branch_id=" + encodeURIComponent(branchId));
+    if (!cachedDeliveryZones.length) { list.textContent = "لا توجد أحياء بعد. أضف الأحياء ورسومها أعلاه."; return; }
+    list.innerHTML = cachedDeliveryZones.map(zone =>
+      '<div class="product-card" style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap">' +
+      '<div><strong>' + esc(zone.name) + '</strong><p>' + Number(zone.fee).toFixed(2) + ' درهم · ' + (Number(zone.is_active) ? 'نشط' : 'متوقف') + '</p></div>' +
+      '<div style="display:flex;gap:7px;flex-wrap:wrap"><button type="button" class="secondary" onclick="editDeliveryZone(' + Number(zone.id) + ')">تعديل</button>' +
+      '<button type="button" class="secondary" onclick="toggleDeliveryZone(' + Number(zone.id) + ')">' + (Number(zone.is_active) ? 'إيقاف' : 'تفعيل') + '</button></div></div>'
+    ).join("");
+  } catch (error) { list.textContent = error.message || "تعذر تحميل الأحياء."; }
+}
+
+function editDeliveryZone(id) {
+  const zone = cachedDeliveryZones.find(item => Number(item.id) === Number(id));
+  if (!zone) return;
+  document.getElementById("deliveryZoneId").value = zone.id;
+  document.getElementById("deliveryZoneName").value = zone.name;
+  document.getElementById("deliveryZoneFee").value = zone.fee;
+  document.getElementById("deliveryZoneActive").checked = Number(zone.is_active) === 1;
+  document.getElementById("saveDeliveryZoneButton").textContent = "حفظ التعديلات";
+  document.getElementById("deliveryZonesMessage").textContent = "";
+  document.getElementById("deliveryZoneName").scrollIntoView({behavior:"smooth",block:"center"});
+}
+
+async function saveDeliveryZone() {
+  const id = document.getElementById("deliveryZoneId").value;
+  const branchId = Number(document.getElementById("branchSelect")?.value || 0);
+  const name = document.getElementById("deliveryZoneName").value.trim();
+  const fee = Number(document.getElementById("deliveryZoneFee").value);
+  const is_active = document.getElementById("deliveryZoneActive").checked;
+  const message = document.getElementById("deliveryZonesMessage");
+  if (!branchId || name.length < 2 || !Number.isFinite(fee) || fee < 0) { message.textContent = "أدخل اسم حي صحيحاً ورسوم توصيل غير سالبة."; return; }
+  try {
+    await api(id ? "/api/delivery-zones/" + encodeURIComponent(id) : "/api/delivery-zones", {
+      method:id ? "PUT" : "POST",
+      body:JSON.stringify(id ? {name,fee,is_active} : {branch_id:branchId,name,fee,is_active})
+    });
+    resetDeliveryZoneForm();
+    await loadDeliveryZones();
+    message.textContent = "تم حفظ الحي ورسومه.";
+  } catch (error) { message.textContent = error.message || "تعذر حفظ الحي."; }
+}
+
+async function toggleDeliveryZone(id) {
+  const zone = cachedDeliveryZones.find(item => Number(item.id) === Number(id));
+  if (!zone) return;
+  try {
+    await api("/api/delivery-zones/" + encodeURIComponent(id), {method:"PUT",body:JSON.stringify({
+      name:zone.name,fee:Number(zone.fee),is_active:!Number(zone.is_active)
+    })});
+    await loadDeliveryZones();
+  } catch (error) { alert(error.message || "تعذر تحديث الحي."); }
+}
+
 async function loadOrders(silent = false) {
   try {
     const result = await api("/api/orders");
@@ -2835,6 +2924,12 @@ function renderOrders(orders, containerId = "ordersList", archived = false) {
     const address = document.createElement("p");
     address.textContent =
       "العنوان: " + (order.delivery_method === "pickup" ? "استلام من المتجر" : orderText(order.address));
+
+    if (order.delivery_method !== "pickup" && order.delivery_zone) {
+      const zone = document.createElement("p");
+      zone.textContent = "الحي: " + orderText(order.delivery_zone);
+      card.appendChild(zone);
+    }
 
     const method = document.createElement("p");
     method.textContent =
