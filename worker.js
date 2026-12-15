@@ -182,6 +182,12 @@ async function ensureAdsSchema(db) {
   await db.prepare("CREATE INDEX IF NOT EXISTS idx_store_ads_active_order ON store_ads(is_active, sort_order, id)").run();
 }
 
+async function ensureDeliveryZoneSchema(db) {
+  await db.prepare("CREATE TABLE IF NOT EXISTS delivery_zones (id INTEGER PRIMARY KEY AUTOINCREMENT, branch_id INTEGER NOT NULL, name TEXT NOT NULL, fee REAL NOT NULL DEFAULT 0 CHECK (fee >= 0), is_active INTEGER NOT NULL DEFAULT 1 CHECK (is_active IN (0,1)), created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, FOREIGN KEY(branch_id) REFERENCES branches(id), UNIQUE(branch_id, name))").run();
+  await db.prepare("CREATE INDEX IF NOT EXISTS idx_delivery_zones_branch_active ON delivery_zones(branch_id, is_active, name)").run();
+  try { await db.prepare("ALTER TABLE orders ADD COLUMN delivery_zone TEXT NOT NULL DEFAULT ''").run(); } catch {}
+}
+
 async function ensureProductGroupingSchema(db) {
   try { await db.prepare("ALTER TABLE products ADD COLUMN parent_product_id INTEGER").run(); } catch {}
   try { await db.prepare("ALTER TABLE products ADD COLUMN variant_label TEXT NOT NULL DEFAULT ''").run(); } catch {}
@@ -304,6 +310,7 @@ export default {
       }
 
       await ensureAdsSchema(env.DB);
+      await ensureDeliveryZoneSchema(env.DB);
       await ensureProductGroupingSchema(env.DB);
       await ensureCategorySchema(env.DB);
 
@@ -614,6 +621,31 @@ export default {
           }
         } catch (error) {
           return json({ error: "تعذر إدارة أجهزة الكاشير. تأكد من تطبيق ترحيل قاعدة بيانات POS." }, 500);
+        }
+      }
+
+      // أحياء ورسوم التوصيل المتاحة للزبون في الفرع الافتراضي
+      if (path === "/api/delivery-zones" && method === "GET") {
+        try {
+          const branch = await getDefaultBranch(env.DB);
+          if (!branch) return json([]);
+          const rows = await env.DB.prepare("SELECT id, name, fee FROM delivery_zones WHERE branch_id = ? AND is_active = 1 ORDER BY name").bind(branch.id).all();
+          return json(rows.results || [], 200, { "Cache-Control": "public, max-age=30" });
+        } catch {
+          return json({ error: "تعذر تحميل أحياء التوصيل" }, 500);
+        }
+      }
+
+      // إدارة الأحياء ورسومها للمدير
+      if (path === "/api/delivery-zones/manage" && method === "GET") {
+        if (!(await verifySession(request, env.ADMIN_PASSWORD))) return json({ error: "يجب تسجيل الدخول أولاً" }, 401);
+        try {
+          const branchId = Number(url.searchParams.get("branch_id") || 0);
+          if (!Number.isInteger(branchId) || branchId <= 0) return json({ error: "اختر الفرع أولاً" }, 400);
+          const rows = await env.DB.prepare("SELECT id, branch_id, name, fee, is_active FROM delivery_zones WHERE branch_id = ? ORDER BY name").bind(branchId).all();
+          return json(rows.results || []);
+        } catch {
+          return json({ error: "تعذر تحميل إعدادات التوصيل" }, 500);
         }
       }
 
@@ -1195,6 +1227,7 @@ export default {
             : "";
 
           const deliveryMethod = data.delivery_method;
+          const deliveryZoneId = Number(data.delivery_zone_id || 0);
 
           if (
             customerName.length < 2 ||
@@ -1203,7 +1236,7 @@ export default {
             phone.length > 30 ||
             !["delivery", "pickup"].includes(deliveryMethod) ||
             (deliveryMethod === "delivery" &&
-              (address.length < 5 || address.length > 300)) ||
+              (address.length < 5 || address.length > 300 || !Number.isInteger(deliveryZoneId) || deliveryZoneId <= 0)) ||
             notes.length > 500 ||
             !Array.isArray(data.items) ||
             data.items.length < 1 ||
@@ -1242,6 +1275,12 @@ export default {
             if (quantities.get(productId) > 99) {
               return json({ error: "الكمية المطلوبة كبيرة جداً" }, 400);
             }
+          }
+
+          let deliveryZone = null;
+          if (deliveryMethod === "delivery") {
+            deliveryZone = await env.DB.prepare("SELECT id, name, fee FROM delivery_zones WHERE id = ? AND branch_id = ? AND is_active = 1 LIMIT 1").bind(deliveryZoneId, branch.id).first();
+            if (!deliveryZone) return json({ error: "الحي المختار غير متاح حالياً. حدّث القائمة واختر حياً آخر." }, 409);
           }
 
           const orderItems = [];
@@ -1324,7 +1363,8 @@ export default {
             "-" +
             crypto.randomUUID().slice(0, 6).toUpperCase();
 
-          const deliveryFee = 0;
+          const deliveryFee = deliveryMethod === "delivery" ? Number(deliveryZone.fee) : 0;
+          const deliveryZoneName = deliveryMethod === "delivery" ? deliveryZone.name : "";
           const total = Math.round(
             (subtotal + deliveryFee) * 100
           ) / 100;
@@ -1337,12 +1377,13 @@ export default {
               phone,
               address,
               delivery_method,
+              delivery_zone,
               notes,
               subtotal,
               delivery_fee,
               total
             )
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
           `).bind(
             orderNumber,
             branch.id,
@@ -1350,6 +1391,7 @@ export default {
             phone,
             deliveryMethod === "delivery" ? address : "",
             deliveryMethod,
+            deliveryZoneName,
             notes,
             subtotal,
             deliveryFee,
@@ -1385,6 +1427,9 @@ export default {
             success: true,
             message: "تم إرسال طلبك بنجاح",
             order_number: orderNumber,
+            subtotal,
+            delivery_zone: deliveryZoneName,
+            delivery_fee: deliveryFee,
             total,
             status: "new"
           }, 201);
@@ -1421,6 +1466,42 @@ export default {
         }
 
         try {
+          if (path === "/api/delivery-zones" && method === "POST") {
+            const data = await request.json();
+            const branchId = Number(data.branch_id);
+            const name = typeof data.name === "string" ? data.name.trim() : "";
+            const fee = Number(data.fee);
+            const active = data.is_active === false || data.is_active === 0 ? 0 : 1;
+            if (!Number.isInteger(branchId) || branchId <= 0 || name.length < 2 || name.length > 80 || !Number.isFinite(fee) || fee < 0 || fee > 10000) {
+              return json({ error: "تحقق من اسم الحي ورسوم التوصيل" }, 400);
+            }
+            const branch = await env.DB.prepare("SELECT id FROM branches WHERE id = ? AND is_active = 1").bind(branchId).first();
+            if (!branch) return json({ error: "الفرع غير موجود أو غير نشط" }, 404);
+            try {
+              const result = await env.DB.prepare("INSERT INTO delivery_zones (branch_id, name, fee, is_active) VALUES (?, ?, ?, ?)").bind(branchId, name, Math.round(fee * 100) / 100, active).run();
+              return json({ success: true, id: result.meta.last_row_id }, 201);
+            } catch {
+              return json({ error: "هذا الحي مسجل مسبقاً أو تعذر حفظه" }, 409);
+            }
+          }
+
+          const zoneMatch = path.match(/^\/api\/delivery-zones\/(\d+)$/);
+          if (zoneMatch && method === "PUT") {
+            const id = Number(zoneMatch[1]);
+            const data = await request.json();
+            const name = typeof data.name === "string" ? data.name.trim() : "";
+            const fee = Number(data.fee);
+            const active = data.is_active === true || data.is_active === 1 ? 1 : data.is_active === false || data.is_active === 0 ? 0 : null;
+            if (name.length < 2 || name.length > 80 || !Number.isFinite(fee) || fee < 0 || fee > 10000 || active === null) return json({ error: "تحقق من بيانات الحي" }, 400);
+            try {
+              const result = await env.DB.prepare("UPDATE delivery_zones SET name = ?, fee = ?, is_active = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?").bind(name, Math.round(fee * 100) / 100, active, id).run();
+              if (!Number(result.meta?.changes || 0)) return json({ error: "الحي غير موجود" }, 404);
+              return json({ success: true });
+            } catch {
+              return json({ error: "اسم الحي مستخدم بالفعل أو تعذر التعديل" }, 409);
+            }
+          }
+
           if (path === "/api/club/members" && method === "POST") {
             await ensureClubTables(env.DB);
             const data = await request.json();
