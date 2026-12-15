@@ -1033,6 +1033,68 @@ button,input,select,textarea{font:inherit}
   .category-card-info small{font-size:9px!important}
 }
 
+
+/* Mobile category cards: prevent square tiles from clipping their labels */
+@media(max-width:760px){
+  .category-cards{grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+  .category-card{
+    aspect-ratio:auto!important;
+    min-height:124px;
+    height:auto;
+    overflow:hidden;
+    padding:10px 7px;
+    gap:7px;
+    align-items:center;
+  }
+  .category-card-art{
+    flex:0 0 56px!important;
+    width:56px!important;
+    height:56px!important;
+    aspect-ratio:auto!important;
+    margin:0 auto;
+  }
+  .category-card-info{
+    width:100%;
+    min-height:38px;
+    flex:0 0 auto;
+    align-items:center;
+    justify-content:flex-start;
+  }
+  .category-card-info strong{
+    display:block!important;
+    width:100%;
+    font-size:12px!important;
+    line-height:1.45!important;
+    white-space:normal;
+    overflow:visible;
+    overflow-wrap:anywhere;
+    -webkit-line-clamp:unset;
+  }
+  .category-card-info small{font-size:11px!important;line-height:1.4}
+}
+@media(max-width:420px){
+  .category-cards{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+  .category-card{
+    min-height:82px;
+    flex-direction:row;
+    justify-content:flex-start;
+    align-items:center;
+    text-align:right;
+    padding:9px;
+    gap:9px;
+  }
+  .category-card-art{
+    flex:0 0 48px!important;
+    width:48px!important;
+    height:48px!important;
+    margin:0;
+  }
+  .category-card-art span{font-size:23px}
+  .category-card-info{align-items:flex-start;gap:3px;min-width:0}
+  .category-card-info strong{text-align:right;font-size:12px!important}
+  .category-card-info small{text-align:right;font-size:10px!important}
+}
+
 </style>
 </head>
 
