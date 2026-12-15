@@ -1340,6 +1340,7 @@ let totalProducts = 0;
 let currentPage = 1;
 let hasMoreProducts = false;
 let isLoadingProducts = false;
+let pendingProductsReload = false;
 let searchRequestTimer = null;
 const PRODUCTS_PER_PAGE = 10;
 
@@ -1601,7 +1602,10 @@ function productCard(product) {
 }
 
 async function loadProducts(reset = true) {
-  if (isLoadingProducts) return;
+  if (isLoadingProducts) {
+    if (reset) pendingProductsReload = true;
+    return;
+  }
   const container = document.getElementById("products");
   const loadMoreButton = document.getElementById("loadMoreProducts");
   const search = document.getElementById("searchInput").value.trim();
@@ -1653,6 +1657,10 @@ async function loadProducts(reset = true) {
     }
   } finally {
     isLoadingProducts = false;
+    if (pendingProductsReload) {
+      pendingProductsReload = false;
+      loadProducts(true);
+    }
   }
 }
 
