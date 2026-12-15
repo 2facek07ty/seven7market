@@ -1759,7 +1759,7 @@ function renderProducts() {
   const backButton = document.getElementById("backToCategories");
   const browsing = selectedCategory !== "all" || Boolean(search);
   setStoreBrowseView(browsing);
-  if (productArea) productArea.hidden = !browsing;
+  if (productArea) productArea.hidden = false;
   if (backButton) backButton.hidden = !browsing;
   const breadcrumb = document.getElementById("productBreadcrumb");
   const breadcrumbCategory = document.getElementById("breadcrumbCategory");
@@ -1767,10 +1767,9 @@ function renderProducts() {
   if (breadcrumbCategory) breadcrumbCategory.textContent = search ? "نتائج البحث" : (categoryNames[selectedCategory] || selectedCategory || "المنتجات");
   renderDisplayAreas(search);
   const title = document.getElementById("productsTitle");
-  if (title) title.textContent = search ? "نتائج البحث" : (categoryNames[selectedCategory] || selectedCategory || "المنتجات");
+  if (title) title.textContent = search ? "نتائج البحث" : (browsing ? (categoryNames[selectedCategory] || selectedCategory || "المنتجات") : "جميع المنتجات");
   const count = document.getElementById("productsCount");
-  if (count) count.textContent = browsing ? products.length + " من " + totalProducts + " منتج" : "اختر قسماً لعرض منتجاته";
-  if (!browsing) { container.replaceChildren(); return; }
+  if (count) count.textContent = products.length + " من " + totalProducts + " منتج";
   if (!products.length) { container.innerHTML = '<div class="empty">لا توجد منتجات مطابقة حالياً ❤️</div>'; return; }
   container.innerHTML = '<div class="group-products search-products">' + products.map(productCard).join("") + '</div>';
 }
