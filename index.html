@@ -1339,7 +1339,7 @@ function renderCategoryCards() {
       ? `<img src="${escapeHTML(imageProduct.image)}" alt="" loading="lazy" decoding="async">`
       : `<span>${icons[category] || "🛍️"}</span><i></i>`;
     return `
-      <button type="button" class="category-card${active}" data-category="${escapeHTML(category)}" onclick="filterCategory('${category}',this)" aria-pressed="${selectedCategory === category}">
+      <button type="button" class="category-card${active}" data-category="${escapeHTML(category)}" onclick="filterCategory(this.dataset.category,this)" aria-pressed="${selectedCategory === category}">
         <span class="category-card-art">${categoryArtwork}</span>
         <span class="category-card-info"><strong>${escapeHTML(categoryNames[category] || category)}</strong><small>${count} ${count === 1 ? "منتج" : "منتجات"}</small></span>
         <span class="category-card-arrow">←</span>
