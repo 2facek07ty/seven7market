@@ -1285,14 +1285,15 @@ export default {
 
             let unitPrice = Number(product.price);
 
+            const offerEndTime = product.offer_ends_at
+              ? new Date(product.offer_ends_at).getTime()
+              : NaN;
             const offerActive =
               Number(product.is_offer) === 1 &&
               Number(product.offer_price) > 0 &&
               Number(product.offer_price) < unitPrice &&
-              (
-                !product.offer_ends_at ||
-                new Date(product.offer_ends_at).getTime() > Date.now()
-              );
+              Number.isFinite(offerEndTime) &&
+              offerEndTime > Date.now();
 
             if (offerActive) {
               unitPrice = Number(product.offer_price);
