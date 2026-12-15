@@ -2157,6 +2157,7 @@ function checkoutMessage() {
   const zoneHint = document.getElementById("deliveryZoneHint");
   const submitButton = document.getElementById("submitOrder");
   let deliveryZones = [];
+  let isSubmittingOrder = false;
   const subtotalAmount = cart.reduce((sum, item) => sum + getProductPrice(item) * item.quantity, 0);
   const updateCheckoutTotals = () => {
     const isDelivery = method.value === "delivery";
@@ -2204,12 +2205,14 @@ function checkoutMessage() {
   form.addEventListener("submit", async event => {
     event.preventDefault();
 
+    if (isSubmittingOrder) return;
     if (!form.reportValidity()) return;
     if (method.value === "delivery" && !deliveryZones.some(zone => Number(zone.id) === Number(zoneSelect.value))) {
       errorBox.textContent = "اختر حياً متاحاً للتوصيل أولاً.";
       return;
     }
 
+    isSubmittingOrder = true;
     submitButton.disabled = true;
     submitButton.textContent = "جاري إرسال الطلب...";
     errorBox.textContent = "";
@@ -2260,6 +2263,7 @@ function checkoutMessage() {
       errorBox.textContent =
         error.message || "حدث خطأ. حاول مرة أخرى.";
 
+      isSubmittingOrder = false;
       submitButton.disabled = false;
       submitButton.textContent = "إعادة إرسال الطلب";
     }
