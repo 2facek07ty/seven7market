@@ -1095,6 +1095,43 @@ button,input,select,textarea{font:inherit}
   .category-card-info small{text-align:right;font-size:10px!important}
 }
 
+
+/* Mobile cart drawer: fit short carts to content and keep checkout reachable */
+@media(max-width:600px){
+  .cart-drawer{
+    top:auto!important;
+    right:0!important;
+    bottom:0!important;
+    width:100vw!important;
+    max-width:100vw!important;
+    height:auto!important;
+    max-height:100dvh!important;
+    border-radius:18px 18px 0 0;
+    overflow:hidden;
+  }
+  .drawer-header{flex:0 0 auto;padding:15px 17px}
+  .drawer-body{
+    flex:0 1 auto!important;
+    max-height:calc(100dvh - 190px);
+    min-height:0;
+    overflow-y:auto;
+    overscroll-behavior:contain;
+    padding:10px 16px;
+  }
+  .drawer-footer{
+    flex:0 0 auto;
+    padding:13px 16px calc(13px + env(safe-area-inset-bottom));
+  }
+  .cart-item{gap:10px;padding:12px 0}
+  .cart-item-thumb{width:58px;height:58px}
+  .checkout-button{width:100%;min-height:54px}
+}
+@media(max-width:380px){
+  .cart-item{grid-template-columns:54px minmax(0,1fr) auto;gap:8px}
+  .cart-item-thumb{width:54px;height:54px}
+  .drawer-header h2{font-size:18px}
+}
+
 </style>
 </head>
 
