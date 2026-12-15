@@ -1985,8 +1985,16 @@ function checkoutMessage() {
           <option value="pickup">الاستلام من المتجر</option>
         </select>
 
+        <div id="deliveryZoneField">
+          <label>الحي</label>
+          <select name="delivery_zone_id" id="deliveryZone" required style="width:100%;padding:13px;margin:7px 0 14px;border:1px solid #ddd;border-radius:9px;font-size:15px">
+            <option value="">جاري تحميل الأحياء...</option>
+          </select>
+          <small id="deliveryZoneHint" style="display:block;color:#777;margin:-8px 0 12px">اختر الحي لمعرفة رسوم التوصيل.</small>
+        </div>
+
         <div id="addressField">
-          <label>عنوان التوصيل</label>
+          <label>عنوان التوصيل بالتفصيل</label>
           <textarea name="address" id="deliveryAddress" required minlength="5" maxlength="300" autocomplete="street-address" placeholder="المدينة، الحي، الشارع، رقم المنزل..." style="width:100%;padding:13px;margin:7px 0 14px;border:1px solid #ddd;border-radius:9px;font-size:15px;min-height:85px"></textarea>
         </div>
 
@@ -2009,13 +2017,16 @@ function checkoutMessage() {
           </div>
           <div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:7px">
             <span>رسوم التوصيل</span>
-            <strong>تُؤكد عند مراجعة الطلب</strong>
+            <strong id="checkoutDeliveryFee">اختر الحي</strong>
           </div>
           <div style="display:flex;justify-content:space-between;gap:8px;border-top:1px solid #ddd;padding-top:10px;color:#c90024">
             <strong>مجموع المنتجات</strong>
-            <strong>${cart.reduce((sum, item) => sum + getProductPrice(item) * item.quantity, 0).toFixed(2)} درهم</strong>
+            <strong id="checkoutSubtotal">${cart.reduce((sum, item) => sum + getProductPrice(item) * item.quantity, 0).toFixed(2)} درهم</strong>
           </div>
-          <div style="font-size:12px;color:#777;margin-top:8px">المبلغ النهائي وأي رسوم توصيل إضافية سيتم تأكيدهما قبل تجهيز الطلب.</div>
+          <div style="display:flex;justify-content:space-between;gap:8px;border-top:1px solid #ddd;padding-top:10px;margin-top:8px;color:#c90024;font-size:16px">
+            <strong>المجموع النهائي</strong>
+            <strong id="checkoutGrandTotal">${cart.reduce((sum, item) => sum + getProductPrice(item) * item.quantity, 0).toFixed(2)} درهم</strong>
+          </div>
         </div>
 
         <div style="background:#fff8f8;border:1px solid #f1d5d9;padding:11px;border-radius:9px;margin-bottom:15px;font-size:13px">
@@ -2035,7 +2046,22 @@ function checkoutMessage() {
   const method = document.getElementById("deliveryMethod");
   const address = document.getElementById("deliveryAddress");
   const addressField = document.getElementById("addressField");
+  const zoneField = document.getElementById("deliveryZoneField");
+  const zoneSelect = document.getElementById("deliveryZone");
+  const zoneHint = document.getElementById("deliveryZoneHint");
   const submitButton = document.getElementById("submitOrder");
+  let deliveryZones = [];
+  const subtotalAmount = cart.reduce((sum, item) => sum + getProductPrice(item) * item.quantity, 0);
+  const updateCheckoutTotals = () => {
+    const isDelivery = method.value === "delivery";
+    const selectedZone = deliveryZones.find(zone => Number(zone.id) === Number(zoneSelect.value));
+    const fee = isDelivery && selectedZone ? Number(selectedZone.fee) : 0;
+    document.getElementById("checkoutDeliveryFee").textContent = isDelivery
+      ? (selectedZone ? fee.toFixed(2) + " درهم" : "اختر الحي")
+      : "0.00 درهم";
+    document.getElementById("checkoutSubtotal").textContent = subtotalAmount.toFixed(2) + " درهم";
+    document.getElementById("checkoutGrandTotal").textContent = (subtotalAmount + fee).toFixed(2) + " درهم";
+  };
   const errorBox = document.getElementById("checkoutError");
 
   document.getElementById("closeCheckout").onclick = () => modal.remove();
@@ -2047,13 +2073,36 @@ function checkoutMessage() {
   method.addEventListener("change", () => {
     const isDelivery = method.value === "delivery";
     addressField.style.display = isDelivery ? "block" : "none";
+    zoneField.style.display = isDelivery ? "block" : "none";
     address.required = isDelivery;
+    zoneSelect.required = isDelivery;
+    updateCheckoutTotals();
   });
+  zoneSelect.addEventListener("change", updateCheckoutTotals);
+  fetch("/api/delivery-zones", {cache:"no-store"})
+    .then(response => { if (!response.ok) throw new Error("تعذر تحميل الأحياء"); return response.json(); })
+    .then(zones => {
+      deliveryZones = Array.isArray(zones) ? zones : [];
+      zoneSelect.replaceChildren(new Option(deliveryZones.length ? "اختر الحي" : "لا توجد أحياء مفعّلة حالياً", ""));
+      deliveryZones.forEach(zone => zoneSelect.add(new Option(zone.name + " — " + Number(zone.fee).toFixed(2) + " درهم", String(zone.id))));
+      zoneSelect.disabled = !deliveryZones.length;
+      zoneHint.textContent = deliveryZones.length ? "رسوم التوصيل تختلف حسب الحي." : "يرجى التواصل مع المتجر لتفعيل مناطق التوصيل.";
+      updateCheckoutTotals();
+    })
+    .catch(() => {
+      zoneSelect.replaceChildren(new Option("تعذر تحميل الأحياء، حدّث الصفحة", ""));
+      zoneSelect.disabled = true;
+      zoneHint.textContent = "تعذر تحميل رسوم التوصيل.";
+    });
 
   form.addEventListener("submit", async event => {
     event.preventDefault();
 
     if (!form.reportValidity()) return;
+    if (method.value === "delivery" && !deliveryZones.some(zone => Number(zone.id) === Number(zoneSelect.value))) {
+      errorBox.textContent = "اختر حياً متاحاً للتوصيل أولاً.";
+      return;
+    }
 
     submitButton.disabled = true;
     submitButton.textContent = "جاري إرسال الطلب...";
@@ -2065,6 +2114,7 @@ function checkoutMessage() {
       customer_name: String(formData.get("customer_name") || "").trim(),
       phone: String(formData.get("phone") || "").trim(),
       delivery_method: method.value,
+      delivery_zone_id: method.value === "delivery" ? Number(zoneSelect.value) : null,
       address: method.value === "delivery" ? address.value.trim() : "",
       notes: String(formData.get("notes") || "").trim(),
       items: cart.map(item => ({
@@ -2095,7 +2145,7 @@ function checkoutMessage() {
 
       alert(
         "تم إرسال طلبك بنجاح ❤️\nرقم الطلب: " +
-        result.order_number
+        result.order_number + "\nالمجموع النهائي: " + Number(result.total || 0).toFixed(2) + " درهم"
       );
 
       await loadProducts();
