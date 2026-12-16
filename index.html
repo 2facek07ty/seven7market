@@ -2449,3 +2449,28 @@ loadHeroAds();
 
 </body>
 </html>
+
+
+/* Mobile campaign hero: keep all text clear of controls and artwork */
+@media(max-width:700px){
+  .hero-carousel{height:258px!important;min-height:258px!important;overflow:hidden}
+  .hero-slide{min-height:258px!important;height:258px;align-items:center;justify-content:flex-start;padding:46px 18px 58px!important;gap:0}
+  .hero-slide:not(.ad-slide) .hero-art{display:none!important}
+  .hero-slide .hero-copy{width:100%;max-width:100%!important;padding:0!important;margin:0;text-align:right;align-self:center}
+  .hero-slide .hero-kicker{display:inline-flex;margin-bottom:4px}
+  .hero-slide h1{font-size:21px!important;line-height:1.4!important;margin:7px 0 8px!important;max-width:100%;overflow-wrap:anywhere}
+  .hero-slide p{font-size:12px!important;line-height:1.65!important;margin:0!important;max-width:100%!important}
+  .hero-slide .hero-actions{margin-top:10px!important;gap:8px;align-items:center}
+  .hero-slide .hero-cta{font-size:11px!important;padding:8px 12px!important}
+  .hero-slide .hero-caption{font-size:10px!important}
+  .hero-controls{bottom:8px!important;left:12px!important;right:12px!important}
+  .hero-slide.ad-slide .ad-image{object-fit:cover}
+  .hero-slide.ad-slide .hero-copy{max-width:88%!important;padding:14px 16px!important}
+  .hero-slide.ad-slide h1{font-size:20px!important}
+  .hero-slide.ad-slide p{font-size:11px!important}
+}
+@media(max-width:380px){
+  .hero-carousel{height:270px!important;min-height:270px!important}
+  .hero-slide{height:270px;min-height:270px!important;padding-inline:14px!important}
+  .hero-slide h1{font-size:20px!important}
+}
