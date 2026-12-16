@@ -1238,6 +1238,74 @@ button,input,select,textarea{font:inherit}
   .hero-slide h1{font-size:21px!important}
   .hero-slide p{font-size:11px!important}
 }
+
+/* SEVEN MARKET — blended home discovery: campaign + visual categories + quick picks */
+.category-discovery{
+  background:#fff;border:1px solid #eee8e9;border-radius:20px;
+  box-shadow:0 8px 26px #21101508;padding:18px;margin:10px 0 24px
+}
+.category-discovery-heading{margin-bottom:14px}
+.category-cards{grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.category-card{
+  display:grid;grid-template-rows:auto minmax(0,1fr);gap:3px;
+  min-height:164px;aspect-ratio:1/1.08;padding:9px;
+  border:1px solid #f0e6dc;border-radius:15px;background:#fff1dc;
+  overflow:hidden;text-align:right
+}
+.category-card-art{
+  order:2;align-self:end;justify-self:stretch;
+  width:100%;height:100%;min-height:0;aspect-ratio:auto;flex:auto;
+  border-radius:10px;background:transparent
+}
+.category-card-art img{object-fit:contain;object-position:center bottom;padding:3px}
+.category-card-art span{font-size:36px}
+.category-card-info{order:1;align-items:flex-start;justify-content:flex-start;gap:0;padding:1px 2px}
+.category-card-info strong{font-size:13px!important;line-height:1.35!important}
+.category-card-info small,.category-card-arrow{display:none!important}
+.new-section .products,.offers-section .products{
+  display:flex;gap:12px;overflow-x:auto;overflow-y:hidden;
+  padding:2px 1px 12px;scroll-snap-type:x mandatory;
+  scrollbar-width:thin;overscroll-behavior-inline:contain
+}
+.new-section .product,.offers-section .product{
+  flex:0 0 190px;width:190px;min-width:190px;scroll-snap-align:start;
+  display:flex!important;flex-direction:column!important;
+  min-height:0!important;grid-template-columns:none!important;
+  grid-template-rows:none!important;column-gap:0!important;row-gap:0!important;
+  padding:10px!important
+}
+.new-section .product-image,.offers-section .product-image{
+  width:100%!important;height:auto!important;aspect-ratio:1/1!important;
+  grid-column:auto!important;grid-row:auto!important;margin:0 0 9px!important
+}
+.new-section .product-meta,.offers-section .product-meta,
+.new-section .product h3,.offers-section .product h3,
+.new-section .product-price-row,.offers-section .product-price-row,
+.new-section .product .add-button,.offers-section .product .add-button{
+  grid-column:auto!important;grid-row:auto!important
+}
+.new-section .product h3,.offers-section .product h3{
+  min-height:44px!important;margin:5px 0!important;font-size:13px!important
+}
+.new-section .product-price-row,.offers-section .product-price-row{margin:4px 0 9px!important}
+.new-section .product .add-button,.offers-section .product .add-button{margin-top:auto!important}
+@media(max-width:760px){
+  .category-discovery{padding:13px;border-radius:17px;margin:8px 0 19px}
+  .category-discovery-heading{margin-bottom:11px}
+  .category-cards{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+  .category-card{min-height:0;aspect-ratio:1/1.08;padding:7px;border-radius:12px}
+  .category-card-art{width:100%;height:100%;border-radius:9px}
+  .category-card-info strong{font-size:12px!important}
+  .new-section .product,.offers-section .product{flex-basis:158px;width:158px;min-width:158px}
+  .new-section .product h3,.offers-section .product h3{font-size:12px!important}
+}
+@media(max-width:380px){
+  .category-cards{gap:6px}
+  .category-card{padding:6px}
+  .category-card-info strong{font-size:11px!important}
+  .new-section .product,.offers-section .product{flex-basis:148px;width:148px;min-width:148px}
+}
+
 </style>
 </head>
 
