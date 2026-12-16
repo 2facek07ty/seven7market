@@ -2366,7 +2366,11 @@ async function loadHeroAds() {
     const response = await fetch("/api/ads/public", {cache:"no-store"});
     if (!response.ok) return;
     const ads = await response.json();
-    if (!Array.isArray(ads) || !ads.length) return;
+    if (!Array.isArray(ads) || !ads.length) {
+      carousel.hidden = true;
+      return;
+    }
+    carousel.hidden = false;
     const slides = ads.map((ad,index) => {
       const title = escapeHTML(ad.title || "");
       const description = escapeHTML(ad.description || "");
