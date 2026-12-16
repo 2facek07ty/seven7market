@@ -1132,6 +1132,55 @@ button,input,select,textarea{font:inherit}
   .drawer-header h2{font-size:18px}
 }
 
+
+/* SEVEN MARKET — polish pass 1: consistent storefront finish */
+:root{--brand-blue:#174c82;--card-radius:16px}
+:focus-visible{outline:3px solid #174c8240;outline-offset:2px}
+.search{border-color:#e4e7ec;box-shadow:0 5px 18px #17203308}
+.search:focus{border-color:var(--brand-blue);box-shadow:0 0 0 4px #174c8214}
+.category.active{border-color:#d9e5f1;background:#f1f6fb;color:var(--brand-blue);box-shadow:inset -3px 0 var(--red)}
+.product{border:1px solid #e8ebef;border-radius:var(--card-radius);box-shadow:0 5px 18px #1720330a;transition:border-color .18s,box-shadow .18s,transform .18s}
+.product:hover{border-color:#d7e1ec;box-shadow:0 12px 26px #17203312;transform:translateY(-2px)}
+.product-image{background:linear-gradient(145deg,#fafbfc,#f4f6f8);border:1px solid #edf0f3;border-radius:12px;overflow:hidden}
+.product-image img{object-fit:contain}
+.product h3{color:#252a32;font-weight:700;letter-spacing:0;overflow-wrap:anywhere}
+.product .price,.price{color:var(--red);font-variant-numeric:tabular-nums}
+.product .add-button{min-height:43px;border-radius:11px;box-shadow:0 3px 9px #c9002418}
+.product .add-button:active,.cart-button:active,.checkout-button:active{transform:scale(.98)}
+.category-group{border-color:#e8ebef;box-shadow:0 5px 18px #17203307}
+.section-heading h2{letter-spacing:-.25px}
+.cart-button,.checkout-button{border-radius:12px}
+@media(max-width:600px){
+  .container{width:94%}
+  header{padding:10px 3%;gap:8px}
+  .brand{gap:8px}
+  .brand-mark{width:38px;height:38px;border-radius:11px;font-size:23px}
+  .header-actions{gap:6px}
+  .cart-button{padding:10px 12px;font-size:12px;border-radius:10px}
+  .search-wrap{margin-top:18px}
+  .search{min-height:49px}
+  .products,.new-section .products,.offers-section .products,.group-products{gap:10px}
+  .product{padding:9px;border-radius:14px}
+  .product-image{aspect-ratio:1/1;margin-bottom:8px;border-radius:11px}
+  .product-image img{padding:7px}
+  .product h3{font-size:12px;line-height:1.55;min-height:38px;margin:6px 0 4px}
+  .product .price{font-size:14px}
+  .product .add-button{min-height:42px;font-size:12px;padding:9px 5px}
+  .section-heading{margin-bottom:12px}
+  .section-heading h2{font-size:18px}
+  .offers-section{border-radius:15px}
+}
+@media(max-width:380px){
+  .products,.new-section .products,.offers-section .products,.group-products{gap:7px}
+  .product{padding:7px;border-radius:12px}
+  .product h3{font-size:11px;min-height:35px}
+  .product .price{font-size:13px}
+  .product .add-button{font-size:11px}
+}
+@media(prefers-reduced-motion:reduce){
+  *,*::before,*::after{scroll-behavior:auto!important;transition-duration:.01ms!important;animation-duration:.01ms!important;animation-iteration-count:1!important}
+}
+
 </style>
 </head>
 
