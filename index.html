@@ -2474,3 +2474,29 @@ loadHeroAds();
   .hero-slide{height:270px;min-height:270px!important;padding-inline:14px!important}
   .hero-slide h1{font-size:20px!important}
 }
+
+
+/* Final mobile hero readability pass */
+@media(max-width:700px){
+  .hero-carousel{height:280px!important;min-height:280px!important;overflow:hidden!important}
+  .hero-slide{height:280px!important;min-height:280px!important;padding:34px 18px 62px!important;display:flex!important;align-items:center!important;justify-content:center!important}
+  .hero-slide .hero-art{display:none!important}
+  .hero-slide .hero-copy{position:relative!important;z-index:3!important;width:100%!important;max-width:100%!important;margin:0!important;padding:0!important;text-align:right!important;align-self:center!important}
+  .hero-slide .hero-kicker{font-size:9px!important;padding:6px 10px!important;margin:0 0 5px!important}
+  .hero-slide h1{font-size:23px!important;line-height:1.45!important;margin:7px 0 9px!important;max-width:100%!important;overflow-wrap:break-word}
+  .hero-slide p{font-size:12px!important;line-height:1.7!important;margin:0!important;max-width:100%!important}
+  .hero-slide .hero-actions{margin-top:10px!important;gap:8px!important}
+  .hero-slide .hero-cta{font-size:11px!important;padding:8px 13px!important}
+  .hero-controls{bottom:9px!important;left:13px!important;right:13px!important}
+  .hero-slide.ad-slide .ad-image{opacity:.13!important;object-fit:cover!important}
+  .hero-slide.ad-slide:after{background:linear-gradient(110deg,#fffdfdF2 0%,#fff8faE8 100%)!important}
+  .hero-slide.ad-slide .hero-copy{max-width:100%!important;padding:0!important;color:#19191d!important}
+  .hero-slide.ad-slide .hero-kicker{background:#fff!important;color:#a51a34!important;border-color:#efd9de!important}
+  .hero-slide.ad-slide h1,.hero-slide.ad-slide p,.hero-slide.ad-slide .hero-caption{color:#252329!important}
+}
+@media(max-width:380px){
+  .hero-carousel,.hero-slide{height:292px!important;min-height:292px!important}
+  .hero-slide{padding-inline:14px!important}
+  .hero-slide h1{font-size:21px!important}
+  .hero-slide p{font-size:11px!important}
+}
