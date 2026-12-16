@@ -1181,6 +1181,14 @@ button,input,select,textarea{font:inherit}
   *,*::before,*::after{scroll-behavior:auto!important;transition-duration:.01ms!important;animation-duration:.01ms!important;animation-iteration-count:1!important}
 }
 
+
+/* Product details quantity stepper */
+.details-quantity{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:14px 0;padding:11px 12px;border:1px solid #ececef;border-radius:12px;background:#fff}
+.details-quantity>span{font-size:13px;font-weight:800;color:var(--ink)}
+.details-quantity-controls{display:flex;align-items:center;gap:12px}
+.details-quantity-controls button{width:36px;height:36px;border:1px solid #ead1d6;border-radius:10px;background:#fff5f6;color:var(--red);font-size:22px;font-weight:800;line-height:1;cursor:pointer}
+.details-quantity-controls output{min-width:22px;text-align:center;font-size:15px;font-weight:900;font-variant-numeric:tabular-nums}
+.details-quantity-controls button:active{transform:scale(.96)}
 </style>
 </head>
 
@@ -2513,12 +2521,4 @@ loadHeroAds();
   .hero-slide p{font-size:11px!important}
 }
 
-<style>
-/* Product details quantity stepper */
-.details-quantity{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:14px 0;padding:11px 12px;border:1px solid #ececef;border-radius:12px;background:#fff}
-.details-quantity>span{font-size:13px;font-weight:800;color:var(--ink)}
-.details-quantity-controls{display:flex;align-items:center;gap:12px}
-.details-quantity-controls button{width:36px;height:36px;border:1px solid #ead1d6;border-radius:10px;background:#fff5f6;color:var(--red);font-size:22px;font-weight:800;line-height:1;cursor:pointer}
-.details-quantity-controls output{min-width:22px;text-align:center;font-size:15px;font-weight:900;font-variant-numeric:tabular-nums}
-.details-quantity-controls button:active{transform:scale(.96)}
-</style>
+<style></style>
