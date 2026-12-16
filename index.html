@@ -1033,6 +1033,33 @@ button,input,select,textarea{font:inherit}
   .category-card-info small{font-size:9px!important}
 }
 
+
+/* SEVEN MARKET: إصلاح ظهور أسماء الأقسام على الهاتف */
+@media (max-width: 760px) {
+  .category-card {
+    aspect-ratio: auto !important;
+    height: auto !important;
+    min-height: 0 !important;
+  }
+  .category-card-info {
+    flex: 0 0 auto !important;
+    width: 100%;
+    min-height: 2.8em;
+  }
+  .category-card-info strong {
+    display: block !important;
+    width: 100%;
+    min-height: 2.8em;
+    height: auto !important;
+    overflow: visible !important;
+    white-space: normal !important;
+    overflow-wrap: anywhere;
+    -webkit-line-clamp: unset !important;
+    -webkit-box-orient: initial !important;
+    line-height: 1.5 !important;
+  }
+}
+
 </style>
 </head>
 
