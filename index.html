@@ -1189,6 +1189,55 @@ button,input,select,textarea{font:inherit}
 .details-quantity-controls button{width:36px;height:36px;border:1px solid #ead1d6;border-radius:10px;background:#fff5f6;color:var(--red);font-size:22px;font-weight:800;line-height:1;cursor:pointer}
 .details-quantity-controls output{min-width:22px;text-align:center;font-size:15px;font-weight:900;font-variant-numeric:tabular-nums}
 .details-quantity-controls button:active{transform:scale(.96)}
+/* Mobile campaign hero: keep all text clear of controls and artwork */
+@media(max-width:700px){
+  .hero-carousel{height:258px!important;min-height:258px!important;overflow:hidden}
+  .hero-slide{min-height:258px!important;height:258px;align-items:center;justify-content:flex-start;padding:46px 18px 58px!important;gap:0}
+  .hero-slide:not(.ad-slide) .hero-art{display:none!important}
+  .hero-slide .hero-copy{width:100%;max-width:100%!important;padding:0!important;margin:0;text-align:right;align-self:center}
+  .hero-slide .hero-kicker{display:inline-flex;margin-bottom:4px}
+  .hero-slide h1{font-size:21px!important;line-height:1.4!important;margin:7px 0 8px!important;max-width:100%;overflow-wrap:anywhere}
+  .hero-slide p{font-size:12px!important;line-height:1.65!important;margin:0!important;max-width:100%!important}
+  .hero-slide .hero-actions{margin-top:10px!important;gap:8px;align-items:center}
+  .hero-slide .hero-cta{font-size:11px!important;padding:8px 12px!important}
+  .hero-slide .hero-caption{font-size:10px!important}
+  .hero-controls{bottom:8px!important;left:12px!important;right:12px!important}
+  .hero-slide.ad-slide .ad-image{object-fit:cover}
+  .hero-slide.ad-slide .hero-copy{max-width:88%!important;padding:14px 16px!important}
+  .hero-slide.ad-slide h1{font-size:20px!important}
+  .hero-slide.ad-slide p{font-size:11px!important}
+}
+@media(max-width:380px){
+  .hero-carousel{height:270px!important;min-height:270px!important}
+  .hero-slide{height:270px;min-height:270px!important;padding-inline:14px!important}
+  .hero-slide h1{font-size:20px!important}
+}
+
+
+/* Final mobile hero readability pass */
+@media(max-width:700px){
+  .hero-carousel{height:280px!important;min-height:280px!important;overflow:hidden!important}
+  .hero-slide{height:280px!important;min-height:280px!important;padding:34px 18px 62px!important;display:flex!important;align-items:center!important;justify-content:center!important}
+  .hero-slide .hero-art{display:none!important}
+  .hero-slide .hero-copy{position:relative!important;z-index:3!important;width:100%!important;max-width:100%!important;margin:0!important;padding:0!important;text-align:right!important;align-self:center!important}
+  .hero-slide .hero-kicker{font-size:9px!important;padding:6px 10px!important;margin:0 0 5px!important}
+  .hero-slide h1{font-size:23px!important;line-height:1.45!important;margin:7px 0 9px!important;max-width:100%!important;overflow-wrap:break-word}
+  .hero-slide p{font-size:12px!important;line-height:1.7!important;margin:0!important;max-width:100%!important}
+  .hero-slide .hero-actions{margin-top:10px!important;gap:8px!important}
+  .hero-slide .hero-cta{font-size:11px!important;padding:8px 13px!important}
+  .hero-controls{bottom:9px!important;left:13px!important;right:13px!important}
+  .hero-slide.ad-slide .ad-image{opacity:.13!important;object-fit:cover!important}
+  .hero-slide.ad-slide:after{background:linear-gradient(110deg,#fffdfdF2 0%,#fff8faE8 100%)!important}
+  .hero-slide.ad-slide .hero-copy{max-width:100%!important;padding:0!important;color:#19191d!important}
+  .hero-slide.ad-slide .hero-kicker{background:#fff!important;color:#a51a34!important;border-color:#efd9de!important}
+  .hero-slide.ad-slide h1,.hero-slide.ad-slide p,.hero-slide.ad-slide .hero-caption{color:#252329!important}
+}
+@media(max-width:380px){
+  .hero-carousel,.hero-slide{height:292px!important;min-height:292px!important}
+  .hero-slide{padding-inline:14px!important}
+  .hero-slide h1{font-size:21px!important}
+  .hero-slide p{font-size:11px!important}
+}
 </style>
 </head>
 
@@ -2469,56 +2518,3 @@ loadHeroAds();
 
 </body>
 </html>
-
-
-/* Mobile campaign hero: keep all text clear of controls and artwork */
-@media(max-width:700px){
-  .hero-carousel{height:258px!important;min-height:258px!important;overflow:hidden}
-  .hero-slide{min-height:258px!important;height:258px;align-items:center;justify-content:flex-start;padding:46px 18px 58px!important;gap:0}
-  .hero-slide:not(.ad-slide) .hero-art{display:none!important}
-  .hero-slide .hero-copy{width:100%;max-width:100%!important;padding:0!important;margin:0;text-align:right;align-self:center}
-  .hero-slide .hero-kicker{display:inline-flex;margin-bottom:4px}
-  .hero-slide h1{font-size:21px!important;line-height:1.4!important;margin:7px 0 8px!important;max-width:100%;overflow-wrap:anywhere}
-  .hero-slide p{font-size:12px!important;line-height:1.65!important;margin:0!important;max-width:100%!important}
-  .hero-slide .hero-actions{margin-top:10px!important;gap:8px;align-items:center}
-  .hero-slide .hero-cta{font-size:11px!important;padding:8px 12px!important}
-  .hero-slide .hero-caption{font-size:10px!important}
-  .hero-controls{bottom:8px!important;left:12px!important;right:12px!important}
-  .hero-slide.ad-slide .ad-image{object-fit:cover}
-  .hero-slide.ad-slide .hero-copy{max-width:88%!important;padding:14px 16px!important}
-  .hero-slide.ad-slide h1{font-size:20px!important}
-  .hero-slide.ad-slide p{font-size:11px!important}
-}
-@media(max-width:380px){
-  .hero-carousel{height:270px!important;min-height:270px!important}
-  .hero-slide{height:270px;min-height:270px!important;padding-inline:14px!important}
-  .hero-slide h1{font-size:20px!important}
-}
-
-
-/* Final mobile hero readability pass */
-@media(max-width:700px){
-  .hero-carousel{height:280px!important;min-height:280px!important;overflow:hidden!important}
-  .hero-slide{height:280px!important;min-height:280px!important;padding:34px 18px 62px!important;display:flex!important;align-items:center!important;justify-content:center!important}
-  .hero-slide .hero-art{display:none!important}
-  .hero-slide .hero-copy{position:relative!important;z-index:3!important;width:100%!important;max-width:100%!important;margin:0!important;padding:0!important;text-align:right!important;align-self:center!important}
-  .hero-slide .hero-kicker{font-size:9px!important;padding:6px 10px!important;margin:0 0 5px!important}
-  .hero-slide h1{font-size:23px!important;line-height:1.45!important;margin:7px 0 9px!important;max-width:100%!important;overflow-wrap:break-word}
-  .hero-slide p{font-size:12px!important;line-height:1.7!important;margin:0!important;max-width:100%!important}
-  .hero-slide .hero-actions{margin-top:10px!important;gap:8px!important}
-  .hero-slide .hero-cta{font-size:11px!important;padding:8px 13px!important}
-  .hero-controls{bottom:9px!important;left:13px!important;right:13px!important}
-  .hero-slide.ad-slide .ad-image{opacity:.13!important;object-fit:cover!important}
-  .hero-slide.ad-slide:after{background:linear-gradient(110deg,#fffdfdF2 0%,#fff8faE8 100%)!important}
-  .hero-slide.ad-slide .hero-copy{max-width:100%!important;padding:0!important;color:#19191d!important}
-  .hero-slide.ad-slide .hero-kicker{background:#fff!important;color:#a51a34!important;border-color:#efd9de!important}
-  .hero-slide.ad-slide h1,.hero-slide.ad-slide p,.hero-slide.ad-slide .hero-caption{color:#252329!important}
-}
-@media(max-width:380px){
-  .hero-carousel,.hero-slide{height:292px!important;min-height:292px!important}
-  .hero-slide{padding-inline:14px!important}
-  .hero-slide h1{font-size:21px!important}
-  .hero-slide p{font-size:11px!important}
-}
-
-<style></style>
