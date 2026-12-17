@@ -192,6 +192,7 @@ async function ensureProductGroupingSchema(db) {
 
 async function ensureCategorySchema(db) {
   await db.prepare("CREATE TABLE IF NOT EXISTS product_categories (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, parent_name TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, UNIQUE(name, parent_name))").run();
+  try { await db.prepare("ALTER TABLE product_categories ADD COLUMN image_url TEXT NOT NULL DEFAULT ''").run(); } catch {}
   await db.prepare("CREATE INDEX IF NOT EXISTS idx_product_categories_parent ON product_categories(parent_name)").run();
   await db.prepare("INSERT OR IGNORE INTO product_categories (name, parent_name) SELECT DISTINCT trim(category), '' FROM products WHERE trim(COALESCE(category, '')) <> ''").run();
   await db.prepare("INSERT OR IGNORE INTO product_categories (name, parent_name) SELECT DISTINCT trim(subcategory), trim(category) FROM products WHERE trim(COALESCE(subcategory, '')) <> '' AND trim(COALESCE(category, '')) <> ''").run();
@@ -732,7 +733,7 @@ export default {
         }
         try {
           if (path === "/api/categories" && method === "GET") {
-            const rows = await env.DB.prepare("SELECT id, name, parent_name FROM product_categories ORDER BY CASE WHEN parent_name = '' THEN 0 ELSE 1 END, parent_name, name").all();
+            const rows = await env.DB.prepare("SELECT id, name, parent_name, image_url FROM product_categories ORDER BY CASE WHEN parent_name = '' THEN 0 ELSE 1 END, parent_name, name").all();
             return json(rows.results);
           }
           if (path === "/api/categories" && method === "POST") {
@@ -753,10 +754,17 @@ export default {
           if (categoryMatch && method === "PUT") {
             const id = Number(categoryMatch[1]);
             const data = await request.json();
-            const name = typeof data.name === "string" ? data.name.trim() : "";
-            if (!name || name.length > 60) return json({ error: "اسم القسم مطلوب ولا يتجاوز 60 حرفاً" }, 400);
             const current = await env.DB.prepare("SELECT id, name, parent_name FROM product_categories WHERE id = ?").bind(id).first();
             if (!current) return json({ error: "القسم غير موجود" }, 404);
+            if (Object.prototype.hasOwnProperty.call(data, "image_url")) {
+              const imageUrl = typeof data.image_url === "string" ? data.image_url.trim() : "";
+              if (imageUrl.length > 2000 || (imageUrl && !/^https:\/\//i.test(imageUrl))) return json({ error: "رابط الصورة غير صالح" }, 400);
+              if (current.parent_name !== "") return json({ error: "يمكن تعيين صورة للقسم الرئيسي فقط" }, 400);
+              await env.DB.prepare("UPDATE product_categories SET image_url = ? WHERE id = ?").bind(imageUrl, id).run();
+              return json({ success: true, image_url: imageUrl });
+            }
+            const name = typeof data.name === "string" ? data.name.trim() : "";
+            if (!name || name.length > 60) return json({ error: "اسم القسم مطلوب ولا يتجاوز 60 حرفاً" }, 400);
             const duplicate = await env.DB.prepare("SELECT id FROM product_categories WHERE id <> ? AND lower(name) = lower(?) AND lower(parent_name) = lower(?)").bind(id, name, current.parent_name).first();
             if (duplicate) return json({ error: "يوجد قسم آخر بنفس الاسم في هذا المستوى" }, 409);
             await env.DB.prepare("UPDATE product_categories SET name = ? WHERE id = ?").bind(name, id).run();
@@ -945,6 +953,7 @@ export default {
               offers: attachVariants(offersResult.results),
               category_counts: Object.fromEntries(categoryResult.results.map(row => [row.category, Number(row.total || 0)])),
               subcategory_counts: Object.fromEntries(subcategoryResult.results.map(row => [row.subcategory, Number(row.total || 0)])),
+              category_images: Object.fromEntries((await env.DB.prepare("SELECT name, image_url FROM product_categories WHERE parent_name = '' AND image_url <> ''").all()).results.map(row => [row.name, row.image_url])),
               total, page, limit, has_more: offset + pageResult.results.length < total
             });
           }
