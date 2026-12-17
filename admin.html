@@ -1467,7 +1467,7 @@ async function loadCategories() {
       const actions=document.createElement("div"); actions.className="category-actions";
       const rename=document.createElement("button"); rename.type="button"; rename.className="secondary"; rename.textContent="تعديل الاسم"; rename.onclick=()=>renameCategory(main);
       const remove=document.createElement("button"); remove.type="button"; remove.className="category-delete"; remove.textContent="حذف"; remove.onclick=()=>deleteCategory(main);
-      actions.append(rename,remove); head.append(title,actions); group.appendChild(head);
+      actions.append(rename,remove); head.append(title,actions); group.appendChild(head); group.appendChild(imageBox);
       categories.filter(item=>item.parent_name===main.name).forEach(sub=>{
         const row=document.createElement("div"); row.className="category-row";
         const name=document.createElement("span"); name.textContent="↳ "+sub.name;
