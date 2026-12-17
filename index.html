@@ -1313,6 +1313,7 @@ const displayAreaNames = {
   personal_care_corner:"ركن العناية الشخصية"
 };
 let showAllCategories = false;
+let categoryImages = {};
 function getDisplayAreas(product) {
   if (Array.isArray(product.display_areas)) return product.display_areas;
   try { const parsed = JSON.parse(product.display_areas || "[]"); return Array.isArray(parsed) ? parsed : []; }
@@ -1362,8 +1363,9 @@ function renderCategoryCards() {
     const imageProduct = products.find(product =>
       product.category === category && product.image
     );
-    const categoryArtwork = imageProduct
-      ? `<img src="${escapeHTML(imageProduct.image)}" alt="" loading="lazy" decoding="async">`
+    const categoryImage = categoryImages[category] || (imageProduct && imageProduct.image) || "";
+    const categoryArtwork = categoryImage
+      ? `<img src="${escapeHTML(categoryImage)}" alt="" loading="lazy" decoding="async">`
       : `<span>${icons[category] || "🛍️"}</span><i></i>`;
     return `
       <button type="button" class="category-card${active}" data-category="${escapeHTML(category)}" onclick="filterCategory('${category}',this)" aria-pressed="${selectedCategory === category}">
@@ -1572,6 +1574,7 @@ async function loadProducts(reset = true) {
     hasMoreProducts = Boolean(data.has_more);
     totalProducts = Number(data.total || 0);
     categoryCounts = data.category_counts || {};
+    categoryImages = data.category_images || {};
     subcategoryCounts = data.subcategory_counts || {};
     renderSubcategoryFilters();
     recentProducts = data.recent || [];
