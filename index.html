@@ -5,6 +5,14 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
 <meta name="theme-color" content="#c90024">
+<meta name="description" content="تسوق احتياجاتك اليومية من SEVEN MARKET TANGER بسهولة، واطلب التوصيل أو الاستلام من المتجر.">
+<meta name="application-name" content="SEVEN MARKET">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="SEVEN MARKET">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/icons/icon.svg">
 <title>Seven7Market | متجر Seven Market</title>
 
 <style>
@@ -2313,5 +2321,14 @@ loadProducts();
 loadHeroAds();
 </script>
 
+
+<script>
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("/sw.js", { scope: "/" })
+      .catch(error => console.warn("تعذر تجهيز التطبيق للتثبيت:", error));
+  });
+}
+</script>
 </body>
 </html>
