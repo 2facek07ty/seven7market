@@ -1444,6 +1444,17 @@ async function loadCategories() {
   try {
     const categories = await api("/api/categories");
     const mains = categories.filter(item => !item.parent_name);
+    const categorySuggestions = document.getElementById("categorySuggestions");
+    if (categorySuggestions) {
+      const existing = new Set([...categorySuggestions.options].map(option => option.value));
+      mains.forEach(item => {
+        if (!existing.has(item.name)) {
+          const option = document.createElement("option");
+          option.value = item.name;
+          categorySuggestions.appendChild(option);
+        }
+      });
+    }
     parentSelect.replaceChildren();
     const placeholder = document.createElement("option");
     placeholder.value = ""; placeholder.textContent = "اختر القسم الرئيسي";
@@ -2425,8 +2436,17 @@ async function saveProduct() {
   const description = document.getElementById("description").value.trim();
   const hasVariants = document.getElementById("hasVariants").checked;
 
-  if (!name || !category || (!hasVariants && (!Number.isFinite(price) || price < 0))) {
-    alert("المرجو إدخال اسم المنتج والقسم والسعر بشكل صحيح.");
+  const branchId = Number(document.getElementById("branchSelect")?.value || 0);
+  if (!name || !category || !Number.isInteger(branchId) || branchId <= 0) {
+    alert("أدخل اسم المنتج والقسم، وتأكد من اختيار الفرع.");
+    return;
+  }
+  if (!hasVariants && (!Number.isFinite(price) || price <= 0)) {
+    alert("أدخل ثمناً أكبر من صفر حتى يمكن عرض المنتج للزبائن.");
+    return;
+  }
+  if (!hasVariants && (!Number.isInteger(stock) || stock < 1)) {
+    alert("أدخل كمية متوفرة في المخزون (1 على الأقل) حتى يظهر المنتج في التطبيق.");
     return;
   }
 
@@ -2460,10 +2480,10 @@ async function saveProduct() {
       }));
 
       if (variants.length < 2 || variants.some(v =>
-        !v.label || !Number.isFinite(v.price) || v.price < 0 ||
-        !Number.isInteger(v.stock) || v.stock < 0
+        !v.label || !Number.isFinite(v.price) || v.price <= 0 ||
+        !Number.isInteger(v.stock) || v.stock < 1
       )) {
-        alert("أضف نوعين على الأقل، وتأكد من اسم وسعر وكمية كل نوع.");
+        alert("أضف نوعين على الأقل، واجعل لكل نوع اسماً وثمناً أكبر من صفر وكمية متوفرة (1 على الأقل).");
         return;
       }
 
