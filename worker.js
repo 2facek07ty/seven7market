@@ -1,3 +1,7 @@
+async function ensureFeedbackSchema(db) {
+  await db.prepare("CREATE TABLE IF NOT EXISTS app_feedback (id INTEGER PRIMARY KEY AUTOINCREMENT, rating INTEGER NOT NULL, category TEXT NOT NULL DEFAULT 'general', message TEXT NOT NULL, contact TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)").run();
+}
+
 
 async function ensureClubTables(db) {
   await db.prepare("CREATE TABLE IF NOT EXISTS club_members (id INTEGER PRIMARY KEY AUTOINCREMENT, membership_no TEXT NOT NULL UNIQUE, first_name TEXT NOT NULL, phone TEXT NOT NULL UNIQUE, points_balance INTEGER NOT NULL DEFAULT 0, lifetime_earned INTEGER NOT NULL DEFAULT 0, show_leaderboard INTEGER NOT NULL DEFAULT 0, is_active INTEGER NOT NULL DEFAULT 1, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)").run();
@@ -299,6 +303,20 @@ export default {
       }
     }
 
+    if (path === "/api/feedback" && method === "POST") {
+      if (request.headers.get("Origin") !== url.origin) return json({ error: "طلب غير مسموح" }, 403);
+      try {
+        await ensureFeedbackSchema(env.DB);
+        const data = await request.json();
+        const rating = Number(data.rating);
+        const category = typeof data.category === "string" ? data.category.trim().slice(0, 40) : "تقييم عام";
+        const message = typeof data.message === "string" ? data.message.trim() : "";
+        const contact = typeof data.contact === "string" ? data.contact.trim().slice(0, 80) : "";
+        if (!Number.isInteger(rating) || rating < 1 || rating > 5 || message.length < 5 || message.length > 1500) return json({ error: "اختر تقييماً واكتب ملاحظة من 5 إلى 1500 حرف." }, 400);
+        await env.DB.prepare("INSERT INTO app_feedback (rating, category, message, contact) VALUES (?, ?, ?, ?)").bind(rating, category, message, contact).run();
+        return json({ success: true, message: "شكراً لمشاركتنا رأيك." });
+      } catch { return json({ error: "تعذر إرسال الملاحظة حالياً." }, 500); }
+    }
     if (path.startsWith("/api/")) {
       if (!env.ADMIN_PASSWORD) {
         return json({ error: "إعداد كلمة مرور الإدارة غير موجود" }, 500);
@@ -1077,6 +1095,11 @@ export default {
             return json(rows.results);
           }
         } catch { return json({ error: "تعذر تحميل بيانات SEVEN CLUB" }, 500); }
+      }
+      if (path === "/api/feedback" && method === "GET") {
+        if (!(await verifySession(request, env.ADMIN_PASSWORD))) return json({ error: "يجب تسجيل الدخول أولاً" }, 401);
+        try { await ensureFeedbackSchema(env.DB); const rows = await env.DB.prepare("SELECT id, rating, category, message, contact, created_at FROM app_feedback ORDER BY id DESC LIMIT 200").all(); return json(rows.results || []); }
+        catch { return json({ error: "تعذر تحميل ملاحظات الزبائن" }, 500); }
       }
       // عرض الطلبات النشطة والمؤرشفة للمدير فقط
       if (
