@@ -604,6 +604,7 @@ input:focus,select:focus,textarea:focus{
 <button type="button" data-section="add" onclick="showSection('add')">إضافة منتج</button>
 <button type="button" data-section="inventory" onclick="showSection('inventory')">المخزون</button>
 <button type="button" data-section="ads" onclick="showSection(&quot;ads&quot;)">إدارة الإعلانات</button>
+<button type="button" data-section="feedback" onclick="showSection(&quot;feedback&quot;)">ملاحظات التجربة</button>
 <button type="button" data-section="categories" onclick="showSection('categories')">إدارة الأقسام</button>
 <button type="button" data-section="club" onclick="showSection('club')">SEVEN CLUB</button>
 <button type="button" data-section="staff" onclick="showSection('staff')">الموظفون والأجهزة</button>
@@ -653,6 +654,12 @@ input:focus,select:focus,textarea:focus{
 </div>
 
 
+<div class="card hidden" data-view="feedback" id="feedbackCard">
+<h2>ملاحظات وتقييمات تجربة التطبيق</h2>
+<p class="status">ملاحظات الزبائن خلال الفترة التجريبية. هذه الرسائل خاصة بالإدارة.</p>
+<button type="button" class="secondary" onclick="loadFeedback()">تحديث الملاحظات</button>
+<div id="feedbackList" class="status">اضغط تحديث القائمة لعرض الملاحظات.</div>
+</div>
 <div class="card" data-view="orders" id="ordersCard">
 <h2>طلبات الزبائن</h2>
 <div class="stats">
@@ -1058,6 +1065,24 @@ function resetAdForm() {
   document.getElementById("adsMessage").textContent = "";
 }
 
+async function loadFeedback() {
+  const list = document.getElementById("feedbackList");
+  if (!list) return;
+  list.textContent = "جار تحميل الملاحظات...";
+  try {
+    const rows = await api("/api/feedback");
+    if (!rows.length) { list.textContent = "لا توجد ملاحظات حتى الآن."; return; }
+    list.replaceChildren();
+    rows.forEach(item => {
+      const card = document.createElement("article");
+      card.style.cssText = "padding:13px 0;border-bottom:1px solid #eee;line-height:1.8";
+      const heading = document.createElement("strong"); heading.style.color = "#c90024"; heading.textContent = "★".repeat(Number(item.rating)) + "☆".repeat(5 - Number(item.rating)) + " · " + item.category;
+      const message = document.createElement("p"); message.style.whiteSpace = "pre-wrap"; message.textContent = item.message;
+      const meta = document.createElement("small"); meta.style.color = "#777"; meta.textContent = (item.contact || "بدون رقم هاتف") + " · " + item.created_at;
+      card.append(heading, message, meta); list.appendChild(card);
+    });
+  } catch (error) { list.textContent = error.message || "تعذر تحميل الملاحظات."; }
+}
 async function loadAds() {
   const list = document.getElementById("adsList");
   if (!list) return;
@@ -1329,6 +1354,7 @@ function showSection(section) {
   });
 
   if (section === "orders") loadOrders(true);
+  if (section === "feedback") loadFeedback();
   if (section === "inventory") loadProducts();
   if (section === "categories") loadCategories();
   if (section === "ads") loadAds();
