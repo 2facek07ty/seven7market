@@ -2074,6 +2074,17 @@ function openProductEditor(product, card) {
   categoryWrap.append(categorySelect, categoryCustom, categoryValue);
   panel.appendChild(categoryWrap);
 
+  const availabilityLabel = document.createElement("label");
+  availabilityLabel.className = "check-row";
+  const availabilityToggle = document.createElement("input");
+  availabilityToggle.type = "checkbox";
+  availabilityToggle.dataset.edit = "is_available";
+  availabilityToggle.checked = Number(product.is_available) === 1 || product.is_available === true;
+  const availabilityText = document.createElement("span");
+  availabilityText.textContent = "إظهار المنتج للزبائن في التطبيق";
+  availabilityLabel.append(availabilityToggle, availabilityText);
+  panel.appendChild(availabilityLabel);
+
   // القسم الفرعي يتغير حسب القسم الرئيسي المختار
   const subcategoryWrap = document.createElement("label");
   subcategoryWrap.className = "edit-category-picker";
@@ -2266,9 +2277,7 @@ async function saveProductEdits(product, panel, button) {
       body: JSON.stringify({
         price,
         stock_quantity: Number(product.stock_quantity ?? product.stock ?? 0),
-        is_available: product.is_available === undefined
-          ? true
-          : Boolean(product.is_available),
+        is_available: read("is_available").checked,
         is_offer: isOffer ? 1 : 0,
         offer_price: isOffer ? offerPrice : null,
         offer_ends_at: isOffer ? offerEndsAt : null,
