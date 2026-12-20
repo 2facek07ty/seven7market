@@ -2158,6 +2158,7 @@ function openProductEditor(product, card) {
   panel.appendChild(areaPicker);
   setDisplayAreas(areaPicker, getStoredDisplayAreas(product));
   makeField("السعر بالدرهم", "price", Number(product.price || 0), "number");
+  makeField("الكمية في المخزون", "stock_quantity", Number(product.stock_quantity ?? product.stock ?? 0), "number");
 
   const offerPanel = document.createElement("div");
   offerPanel.className = "offer-panel";
@@ -2243,10 +2244,16 @@ async function saveProductEdits(product, panel, button) {
   const subcategory = read("subcategory").value.trim();
   const price = Number(read("price").value);
   const description = read("description").value.trim();
+  const stockQuantity = Number(read("stock_quantity").value);
+  const isAvailable = read("is_available").checked;
   let image = read("image").value.trim();
   const file = read("imageFile").files[0];
-  if (!name || !category || !Number.isFinite(price) || price < 0) {
-    alert("تحقق من اسم المنتج والقسم والسعر.");
+  if (!name || !category || !Number.isFinite(price) || price <= 0) {
+    alert("تحقق من اسم المنتج والقسم، وأدخل ثمناً أكبر من صفر.");
+    return;
+  }
+  if (!Number.isInteger(stockQuantity) || stockQuantity < 0 || (isAvailable && stockQuantity < 1)) {
+    alert("أدخل كمية صحيحة. لتفعيل المنتج للزبائن يجب أن تكون الكمية 1 على الأقل.");
     return;
   }
   if (file && (!["image/jpeg","image/png","image/webp"].includes(file.type) || file.size > 5 * 1024 * 1024)) {
@@ -2276,8 +2283,8 @@ async function saveProductEdits(product, panel, button) {
       method: "PUT",
       body: JSON.stringify({
         price,
-        stock_quantity: Number(product.stock_quantity ?? product.stock ?? 0),
-        is_available: read("is_available").checked,
+        stock_quantity: stockQuantity,
+        is_available: isAvailable,
         is_offer: isOffer ? 1 : 0,
         offer_price: isOffer ? offerPrice : null,
         offer_ends_at: isOffer ? offerEndsAt : null,
