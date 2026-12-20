@@ -1274,6 +1274,21 @@ button,input,select,textarea{font:inherit}
 </div>
 </div>
 
+<section class="container" id="betaFeedback" style="margin:28px auto;padding:20px;background:#fff;border:1px solid #eee;border-radius:18px">
+<h2 style="margin:0 0 8px;font-size:20px">💬 رأيك يهمنا – تقييم التطبيق</h2>
+<p style="color:#666;font-size:13px;line-height:1.8">أرسل لنا أي مشكلة أو اقتراح خلال فترة التجربة. ملاحظتك تصل إلى المتجر ولا تظهر للزبائن الآخرين.</p>
+<form id="betaFeedbackForm">
+<label for="feedbackRating">كيف تقيّم تجربتك؟</label>
+<select id="feedbackRating" required style="width:100%;padding:12px;margin:6px 0 12px;border:1px solid #ddd;border-radius:10px"><option value="">اختر التقييم</option><option value="5">⭐⭐⭐⭐⭐ ممتازة</option><option value="4">⭐⭐⭐⭐ جيدة جداً</option><option value="3">⭐⭐⭐ متوسطة</option><option value="2">⭐⭐ ضعيفة</option><option value="1">⭐ سيئة</option></select>
+<label for="feedbackCategory">نوع الملاحظة</label>
+<select id="feedbackCategory" style="width:100%;padding:12px;margin:6px 0 12px;border:1px solid #ddd;border-radius:10px"><option>تقييم عام</option><option>المنتجات والصور</option><option>السلة والشراء</option><option>إرسال ومتابعة الطلب</option><option>مشكلة تقنية</option><option>اقتراح أو تحسين</option></select>
+<label for="feedbackMessage">ملاحظتك أو المشكلة</label>
+<textarea id="feedbackMessage" required minlength="5" maxlength="1500" rows="4" placeholder="اكتب لنا ملاحظتك..." style="width:100%;box-sizing:border-box;padding:12px;margin:6px 0 12px;border:1px solid #ddd;border-radius:10px"></textarea>
+<label for="feedbackContact">رقم الهاتف (اختياري)</label>
+<input id="feedbackContact" maxlength="80" placeholder="06..." style="width:100%;box-sizing:border-box;padding:12px;margin:6px 0 12px;border:1px solid #ddd;border-radius:10px">
+<button id="feedbackSubmit" type="submit" style="width:100%;padding:14px;background:#c90024;color:white;border:0;border-radius:11px;font-weight:bold">إرسال الملاحظة إلى المتجر</button>
+<p id="feedbackMessageStatus" role="status" aria-live="polite"></p></form>
+<small style="color:#888">خانة مؤقتة خلال فترة التجربة.</small></section>
 <footer>Seven7Market © 2026 — جميع الحقوق محفوظة</footer>
 
 <script>
@@ -2329,6 +2344,23 @@ if ("serviceWorker" in navigator) {
       .catch(error => console.warn("تعذر تجهيز التطبيق للتثبيت:", error));
   });
 }
+</script>
+<script>
+document.getElementById("betaFeedbackForm")?.addEventListener("submit", async event => {
+  event.preventDefault();
+  const button = document.getElementById("feedbackSubmit");
+  const status = document.getElementById("feedbackMessageStatus");
+  const payload = { rating: Number(document.getElementById("feedbackRating").value), category: document.getElementById("feedbackCategory").value, message: document.getElementById("feedbackMessage").value.trim(), contact: document.getElementById("feedbackContact").value.trim() };
+  if (!payload.rating || payload.message.length < 5) { status.textContent = "يرجى اختيار التقييم وكتابة ملاحظة."; return; }
+  button.disabled = true; button.textContent = "جار الإرسال...";
+  try {
+    const response = await fetch("/api/feedback", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
+    const result = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(result.error || "تعذر إرسال الملاحظة.");
+    status.style.color = "#137333"; status.textContent = "شكراً لك! وصلت ملاحظتك إلى المتجر."; document.getElementById("betaFeedbackForm").reset();
+  } catch (error) { status.style.color = "#c90024"; status.textContent = error.message || "حدث خطأ أثناء الإرسال."; }
+  finally { button.disabled = false; button.textContent = "إرسال الملاحظة إلى المتجر"; }
+});
 </script>
 </body>
 </html>
