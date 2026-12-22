@@ -1208,34 +1208,6 @@ export default {
 
         try {
           await ensureOrderArchiveSchema(env.DB);
-          if (deliveryMethod === "delivery") {
-            const radians = value => value * Math.PI / 180;
-            const dLat = radians(deliveryLatitude - 35.7398702);
-            const dLon = radians(deliveryLongitude - (-5.8047499));
-            const a = Math.sin(dLat / 2) ** 2 +
-              Math.cos(radians(35.7398702)) * Math.cos(radians(deliveryLatitude)) *
-              Math.sin(dLon / 2) ** 2;
-            const distanceKm = 6371 * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
-            if (distanceKm > 5) {
-              return json({ error: "عنوانك خارج نطاق التوصيل. التوصيل متاح داخل 5 كم من المتجر، ويمكنك اختيار الاستلام من المتجر." }, 400);
-            }
-          }
-
-          if (deliveryMethod === "delivery") {
-            const storeLatitude = 35.7398702;
-            const storeLongitude = -5.8047499;
-            const radians = value => value * Math.PI / 180;
-            const dLat = radians(deliveryLatitude - storeLatitude);
-            const dLon = radians(deliveryLongitude - storeLongitude);
-            const a = Math.sin(dLat / 2) ** 2 +
-              Math.cos(radians(storeLatitude)) * Math.cos(radians(deliveryLatitude)) *
-              Math.sin(dLon / 2) ** 2;
-            const distanceKm = 6371 * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
-            if (distanceKm > 5) {
-              return json({ error: "عنوان التوصيل خارج نطاق التوصيل (5 كم). يمكنك اختيار الاستلام من المتجر." }, 400);
-            }
-          }
-
           const branch = await getDefaultBranch(env.DB);
 
           if (!branch) {
