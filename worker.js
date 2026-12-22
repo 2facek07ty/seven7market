@@ -1221,6 +1221,21 @@ export default {
             }
           }
 
+          if (deliveryMethod === "delivery") {
+            const storeLatitude = 35.7398702;
+            const storeLongitude = -5.8047499;
+            const radians = value => value * Math.PI / 180;
+            const dLat = radians(deliveryLatitude - storeLatitude);
+            const dLon = radians(deliveryLongitude - storeLongitude);
+            const a = Math.sin(dLat / 2) ** 2 +
+              Math.cos(radians(storeLatitude)) * Math.cos(radians(deliveryLatitude)) *
+              Math.sin(dLon / 2) ** 2;
+            const distanceKm = 6371 * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+            if (distanceKm > 5) {
+              return json({ error: "عنوان التوصيل خارج نطاق التوصيل (5 كم). يمكنك اختيار الاستلام من المتجر." }, 400);
+            }
+          }
+
           const branch = await getDefaultBranch(env.DB);
 
           if (!branch) {
@@ -1347,6 +1362,8 @@ export default {
             !["delivery", "pickup"].includes(deliveryMethod) ||
             (deliveryMethod === "delivery" &&
               (address.length < 5 || address.length > 300 ||
+                data.delivery_latitude === null || data.delivery_latitude === undefined ||
+                data.delivery_longitude === null || data.delivery_longitude === undefined ||
                 !Number.isFinite(deliveryLatitude) || deliveryLatitude < -90 || deliveryLatitude > 90 ||
                 !Number.isFinite(deliveryLongitude) || deliveryLongitude < -180 || deliveryLongitude > 180)) ||
             notes.length > 500 ||
