@@ -9,7 +9,7 @@ async function ensureClubTables(db) {
   await db.prepare("CREATE INDEX IF NOT EXISTS idx_club_transactions_member_date ON club_transactions(member_id, created_at)").run();
 }
 const SESSION_COOKIE = "seven_admin_session";
-const SESSION_DURATION = 8 * 60 * 60;
+const SESSION_DURATION = 10 * 60;
 
 function json(data, status = 200, headers = {}) {
   return Response.json(data, {
@@ -421,6 +421,20 @@ export default {
       await ensureAdsSchema(env.DB);
       await ensureProductGroupingSchema(env.DB);
       await ensureCategorySchema(env.DB);
+
+      if (path === "/api/session" && method === "GET") {
+        if (!(await verifySession(request, env.ADMIN_PASSWORD))) {
+          return json({ authenticated: false }, 401);
+        }
+        const token = await createSession(env.ADMIN_PASSWORD);
+        return json(
+          { authenticated: true },
+          200,
+          {
+            "Set-Cookie": SESSION_COOKIE + "=" + token + "; HttpOnly; Secure; SameSite=Strict; Path=/api; Max-Age=" + SESSION_DURATION
+          }
+        );
+      }
 
       if (path === "/api/login" && method === "POST") {
         if (request.headers.get("Origin") !== url.origin) {
