@@ -1126,8 +1126,11 @@ export default {
         }
       }
 
-      // منتجات الفرع للإدارة
+      // منتجات الفرع للإدارة — خاصة بالمدير
       if (path === "/api/branch-products" && method === "GET") {
+        if (!(await verifySession(request, env.ADMIN_PASSWORD))) {
+          return json({ error: "يجب تسجيل الدخول أولاً" }, 401);
+        }
         try {
           const branchParam = url.searchParams.get("branch_id");
           const branch = branchParam
