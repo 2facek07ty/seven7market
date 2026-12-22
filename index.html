@@ -1511,14 +1511,7 @@ function isAvailable(product) {
     return false;
   }
 
-  if (
-    product.stock_quantity !== undefined &&
-    Number(product.stock_quantity) <= 0
-  ) {
-    return false;
-  }
-
-  return true;
+return true;
 }
 
 function isOfferActive(product) {
@@ -1918,17 +1911,7 @@ function addToCart(id) {
   );
 
   if (item) {
-    const stock = Number(product.stock_quantity);
-
-    if (
-      Number.isFinite(stock) &&
-      item.quantity >= stock
-    ) {
-      alert("وصلت إلى الكمية المتوفرة في المخزون.");
-      return;
-    }
-
-    item.quantity++;
+item.quantity++;
   } else {
     cart.push({
       ...product,
@@ -1956,16 +1939,7 @@ function changeQuantity(id, amount) {
       return;
     }
 
-    const stock = Number(current.stock_quantity);
-
-    if (
-      Number.isFinite(stock) &&
-      item.quantity >= stock
-    ) {
-      alert("وصلت إلى الكمية المتوفرة في المخزون.");
-      return;
-    }
-  }
+}
 
   item.quantity += amount;
 
@@ -2019,12 +1993,8 @@ function renderCart() {
     const id = Number(item.id);
     const available = isAvailable(item);
     const price = getProductPrice(item);
-    const stock = Number(item.stock_quantity);
     const lineTotal = price * item.quantity;
-
-    const cannotIncrease =
-      !available ||
-      (Number.isFinite(stock) && item.quantity >= stock);
+    const cannotIncrease = !available;
 
     return `
     <div class="cart-item">
@@ -2149,7 +2119,7 @@ function checkoutMessage() {
             <strong>مجموع المنتجات</strong>
             <strong>${cart.reduce((sum, item) => sum + getProductPrice(item) * item.quantity, 0).toFixed(2)} درهم</strong>
           </div>
-          <div style="font-size:12px;color:#777;margin-top:8px">المبلغ النهائي وأي رسوم توصيل إضافية سيتم تأكيدهما قبل تجهيز الطلب.</div>
+          <div style="font-size:12px;color:#777;margin-top:8px">تبدأ مصاريف التوصيل من 15 درهماً، وقد تتغير حسب المسافة والوقت وسهولة الوصول. سيؤكد المتجر المبلغ النهائي قبل تجهيز الطلب.</div>
         </div>
 
         <div style="background:#fff8f8;border:1px solid #f1d5d9;padding:11px;border-radius:9px;margin-bottom:15px;font-size:13px">
@@ -2478,6 +2448,7 @@ function renderTrackingProgress(resultBox, data) {
     : ["تم استلام الطلب", "قيد التحضير", "خرج للتوصيل", "تم التسليم"];
   const statusIndex = {
     new: 0,
+    awaiting_confirmation: 0,
     preparing: 1,
     ready_for_pickup: 2,
     out_for_delivery: 2,
@@ -2486,7 +2457,8 @@ function renderTrackingProgress(resultBox, data) {
   const current = statusIndex[data.status];
   const noteLabels = {
     new: "توصلنا بطلبك، وسيتم مراجعته ثم البدء في تحضيره.",
-    preparing: "يتم الآن تجهيز منتجاتك بعناية.",
+    awaiting_confirmation: "توصلنا بطلبك. نتحقق الآن من توفر المنتجات قبل بدء التحضير.",
+    preparing: "تم تأكيد توفر المنتجات ويجري الآن تجهيز طلبك بعناية.",
     ready_for_pickup: "طلبك جاهز. يمكنك التوجه إلى المتجر لاستلامه.",
     out_for_delivery: "طلبك مع فريق التوصيل وفي طريقه إليك.",
     completed: "اكتملت العملية. شكراً لاختيارك SEVEN MARKET!",
@@ -2501,6 +2473,20 @@ function renderTrackingProgress(resultBox, data) {
     ? "طريقة الاستلام: من المتجر"
     : "طريقة الاستلام: التوصيل";
   resultBox.appendChild(method);
+
+  const priceDetails = document.createElement("div");
+  priceDetails.style.cssText = "margin-top:12px;padding:12px;background:#fff;border:1px solid #eee;border-radius:10px;font-size:13px;line-height:1.9;color:#444";
+  const subtotalLine = document.createElement("div");
+  subtotalLine.textContent = "مجموع المنتجات: " + Number(data.subtotal || 0).toFixed(2) + " درهم";
+  const feeLine = document.createElement("div");
+  feeLine.textContent = data.delivery_method === "pickup"
+    ? "مصاريف الاستلام من المتجر: 0.00 درهم"
+    : "مصاريف التوصيل المؤكدة: " + Number(data.delivery_fee || 0).toFixed(2) + " درهم";
+  const totalLine = document.createElement("strong");
+  totalLine.style.cssText = "display:block;margin-top:5px;padding-top:7px;border-top:1px solid #eee;color:#c90024;font-size:15px";
+  totalLine.textContent = "الإجمالي النهائي: " + Number(data.total || 0).toFixed(2) + " درهم";
+  priceDetails.append(subtotalLine, feeLine, totalLine);
+  resultBox.appendChild(priceDetails);
 
   if (data.status === "cancelled") {
     const cancelled = document.createElement("div");

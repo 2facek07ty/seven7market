@@ -69,7 +69,7 @@ button.small{width:auto;padding:10px 14px;font-size:14px;min-height:42px}
 .order-alert-settings button{width:auto;flex:1;margin:0;padding:10px 12px;font-size:13px;min-width:150px}
 .order-alert-settings .alert-enabled{background:#137333}
 .order-status{display:inline-block;padding:6px 10px;border-radius:20px;background:#eee;font-size:12px;font-weight:bold}
-.order-status.status-new{background:#e5f0ff;color:#9F151B}
+.order-status.status-new,.order-status.status-awaiting_confirmation{background:#e5f0ff;color:#9F151B}
 .order-status.status-preparing{background:#fff3cd;color:#805b00}
 .order-status.status-ready_for_pickup{background:#e4f7eb;color:#137333}
 .order-status.status-out_for_delivery{background:#e8e2ff;color:#5534a5}
@@ -2655,6 +2655,7 @@ function orderDate(value) {
 function orderStatusName(status) {
   const names = {
     new: "طلب جديد",
+    awaiting_confirmation: "طلب جديد - بانتظار تأكيد التوفر",
     preparing: "قيد التحضير",
     ready_for_pickup: "جاهز للاستلام",
     out_for_delivery: "خرج للتوصيل",
@@ -2815,7 +2816,10 @@ function renderHomeOrdersDashboard() {
   const orders = Array.isArray(cachedOrders) ? cachedOrders : [];
   const count = id => {
     const el = document.getElementById(id);
-    if (el) el.textContent = String(orders.filter(order => order.status === id).length);
+    const total = orders.filter(order => id === "new"
+      ? ["new", "awaiting_confirmation"].includes(order.status)
+      : order.status === id).length;
+    if (el) el.textContent = String(total);
   };
   count("homeNewOrders");
   count("homePreparingOrders");
@@ -2841,7 +2845,7 @@ function renderHomeOrdersDashboard() {
   }
 
   const statusLabels = {
-    new:"طلب جديد", preparing:"قيد التحضير",
+    new:"طلب جديد", awaiting_confirmation:"بانتظار تأكيد التوفر", preparing:"قيد التحضير",
     ready_for_pickup:"جاهز للاستلام", out_for_delivery:"خرج للتوصيل",
     completed:"مكتمل", cancelled:"ملغى"
   };
@@ -2876,7 +2880,7 @@ async function loadOrders(silent = false) {
     const orders = Array.isArray(result) ? result : [];
     cachedOrders = orders;
 
-    const pendingOrders = orders.filter(order => order.status === "new");
+    const pendingOrders = orders.filter(order => ["new", "awaiting_confirmation"].includes(order.status));
     updateAdminOrderIndicator(pendingOrders.length);
 
     if (ordersFirstLoad) {
@@ -2909,7 +2913,7 @@ async function loadOrders(silent = false) {
 
     if (newCount) {
       newCount.textContent = orders.filter(
-        order => order.status === "new"
+        order => ["new", "awaiting_confirmation"].includes(order.status)
       ).length;
     }
 
@@ -3025,9 +3029,34 @@ function renderOrders(orders, containerId = "ordersList", archived = false) {
     deliveryFee.textContent =
       "مصاريف التوصيل: " + Number(order.delivery_fee || 0) + " درهم";
 
+    const deliveryFeeInput = document.createElement("input");
+    deliveryFeeInput.type = "number";
+    deliveryFeeInput.min = "15";
+    deliveryFeeInput.max = "500";
+    deliveryFeeInput.step = "0.5";
+    deliveryFeeInput.value = String(Math.max(15, Number(order.delivery_fee || 0)));
+    deliveryFeeInput.placeholder = "مصاريف التوصيل (ابتداءً من 15 درهم)";
+    deliveryFeeInput.setAttribute("aria-label", "مصاريف التوصيل بالدرهم");
+    deliveryFeeInput.style.cssText = "width:100%;max-width:240px;padding:9px;border:1px solid #ccc;border-radius:8px;margin:5px 0 10px";
+    if (order.delivery_method !== "delivery" || archived || ["completed", "cancelled"].includes(order.status)) {
+      deliveryFeeInput.disabled = true;
+    }
+
     const total = document.createElement("h3");
     total.textContent =
       "الإجمالي النهائي: " + Number(order.total || 0) + " درهم";
+
+    const refreshOrderTotal = () => {
+      if (order.delivery_method !== "delivery") return;
+      const fee = Number(deliveryFeeInput.value);
+      if (!Number.isFinite(fee) || fee < 15 || fee > 500) {
+        total.textContent = "أدخل مصاريف توصيل بين 15 و500 درهم";
+        return;
+      }
+      const nextTotal = Math.round((Number(order.subtotal || 0) + fee) * 100) / 100;
+      total.textContent = "الإجمالي النهائي بعد التعديل: " + nextTotal + " درهم";
+    };
+    deliveryFeeInput.addEventListener("input", refreshOrderTotal);
 
     const status = document.createElement("p");
     status.textContent =
@@ -3037,7 +3066,8 @@ function renderOrders(orders, containerId = "ordersList", archived = false) {
     const select = document.createElement("select");
     const isPickup = order.delivery_method === "pickup";
     const statuses = [
-      ["new", "طلب جديد"],
+      [order.status === "awaiting_confirmation" ? "awaiting_confirmation" : "new",
+        order.status === "awaiting_confirmation" ? "طلب جديد - بانتظار تأكيد التوفر" : "طلب جديد"],
       ["preparing", "قيد التحضير"],
       ...(isPickup
         ? [["ready_for_pickup", "جاهز للاستلام"]]
@@ -3068,22 +3098,34 @@ function renderOrders(orders, containerId = "ordersList", archived = false) {
     }
 
     updateButton.addEventListener("click", async () => {
+      if (order.delivery_method === "delivery") {
+        const fee = Number(deliveryFeeInput.value);
+        if (!Number.isFinite(fee) || fee < 15 || fee > 500) {
+          alert("مصاريف التوصيل يجب أن تكون بين 15 و500 درهم.");
+          return;
+        }
+      }
       updateButton.disabled = true;
 
       try {
-        await api(
+        const updateResult = await api(
           "/api/orders/" + encodeURIComponent(order.id) + "/status",
           {
             method: "PUT",
             body: JSON.stringify({
-              status: select.value
+              status: select.value,
+              ...(order.delivery_method === "delivery" ? { delivery_fee: Number(deliveryFeeInput.value) } : {})
             })
           }
         );
 
         alert(select.value === "cancelled"
-          ? "تم إلغاء الطلب وإرجاع الكميات إلى المخزون."
-          : "تم تحديث حالة الطلب.");
+          ? (updateResult.stock_restored
+              ? "تم إلغاء الطلب وإرجاع الكميات إلى المخزون."
+              : "تم إلغاء الطلب قبل التحضير. لم يتغير المخزون.")
+          : select.value === "preparing" && updateResult.stock_deducted
+            ? "تم تأكيد توفر المنتجات وخصم الكميات من المخزون وبدء التحضير."
+            : "تم تحديث حالة الطلب.");
         await loadOrders(true);
 
       } catch (error) {
@@ -3119,7 +3161,7 @@ function renderOrders(orders, containerId = "ordersList", archived = false) {
       deliveryFee,
       total,
       status,
-      ...(archived ? [] : [select, updateButton]),
+      ...(archived ? [] : [select, ...(order.delivery_method === "delivery" ? [deliveryFeeInput] : []), updateButton]),
       archiveButton
     );
 
