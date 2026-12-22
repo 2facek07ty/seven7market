@@ -1112,6 +1112,19 @@ export default {
 
         try {
           await ensureOrderArchiveSchema(env.DB);
+          if (deliveryMethod === "delivery") {
+            const radians = value => value * Math.PI / 180;
+            const dLat = radians(deliveryLatitude - 35.7398702);
+            const dLon = radians(deliveryLongitude - (-5.8047499));
+            const a = Math.sin(dLat / 2) ** 2 +
+              Math.cos(radians(35.7398702)) * Math.cos(radians(deliveryLatitude)) *
+              Math.sin(dLon / 2) ** 2;
+            const distanceKm = 6371 * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+            if (distanceKm > 5) {
+              return json({ error: "عنوانك خارج نطاق التوصيل. التوصيل متاح داخل 5 كم من المتجر، ويمكنك اختيار الاستلام من المتجر." }, 400);
+            }
+          }
+
           const branch = await getDefaultBranch(env.DB);
 
           if (!branch) {
@@ -1227,6 +1240,8 @@ export default {
             : "";
 
           const deliveryMethod = data.delivery_method;
+          const deliveryLatitude = Number(data.delivery_latitude);
+          const deliveryLongitude = Number(data.delivery_longitude);
 
           if (
             customerName.length < 2 ||
@@ -1235,7 +1250,9 @@ export default {
             phone.length > 30 ||
             !["delivery", "pickup"].includes(deliveryMethod) ||
             (deliveryMethod === "delivery" &&
-              (address.length < 5 || address.length > 300)) ||
+              (address.length < 5 || address.length > 300 ||
+                !Number.isFinite(deliveryLatitude) || deliveryLatitude < -90 || deliveryLatitude > 90 ||
+                !Number.isFinite(deliveryLongitude) || deliveryLongitude < -180 || deliveryLongitude > 180)) ||
             notes.length > 500 ||
             !Array.isArray(data.items) ||
             data.items.length < 1 ||
