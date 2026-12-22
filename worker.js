@@ -201,7 +201,11 @@ async function ensureCategorySchema(db) {
   await db.prepare("INSERT OR IGNORE INTO product_categories (name, parent_name) SELECT DISTINCT trim(category), '' FROM products WHERE trim(COALESCE(category, '')) <> ''").run();
   await db.prepare("INSERT OR IGNORE INTO product_categories (name, parent_name) SELECT DISTINCT trim(subcategory), trim(category) FROM products WHERE trim(COALESCE(subcategory, '')) <> '' AND trim(COALESCE(category, '')) <> ''").run();
 
-  // Seed an editable starter catalog; INSERT OR IGNORE preserves existing categories and user edits.
+  // Seed the starter catalog once. Later owner edits and deletions remain permanent.
+  await db.prepare("CREATE TABLE IF NOT EXISTS product_category_seed_versions (version TEXT PRIMARY KEY, applied_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)").run();
+  const seedVersion = "starter-catalog-2026-12";
+  const seedApplied = await db.prepare("SELECT version FROM product_category_seed_versions WHERE version = ?").bind(seedVersion).first();
+  if (!seedApplied) {
   const starterCategories = [
     ["مواد غذائية", ""],
     ["مواد تنظيف", ""],
@@ -250,8 +254,11 @@ async function ensureCategorySchema(db) {
     ["المناديل والكلينيكس", "مستلزمات المنزل والتغليف"],
     ["الفوط الصحية (Always)", "النظافة النسائية"]
   ];
-  for (const [name, parentName] of starterCategories) {
-    await db.prepare("INSERT OR IGNORE INTO product_categories (name, parent_name) VALUES (?, ?)").bind(name, parentName).run();
+
+    for (const [name, parentName] of starterCategories) {
+      await db.prepare("INSERT OR IGNORE INTO product_categories (name, parent_name) VALUES (?, ?)").bind(name, parentName).run();
+    }
+    await db.prepare("INSERT OR IGNORE INTO product_category_seed_versions (version) VALUES (?)").bind(seedVersion).run();
   }
 }
 
