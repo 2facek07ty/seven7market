@@ -1444,12 +1444,9 @@ export default {
               return json({ error: "هذا منتج تجريبي مخصص للمعاينة ولا يمكن طلبه." }, 409);
             }
 
-            if (
-              Number(product.is_available) !== 1 ||
-              Number(product.stock_quantity) < quantity
-            ) {
+            if (Number(product.is_available) !== 1) {
               return json({
-                error: `الكمية غير متوفرة للمنتج: ${product.name}`
+                error: `المنتج غير متاح حالياً: ${product.name}`
               }, 409);
             }
 
@@ -1527,83 +1524,19 @@ export default {
 
           createdOrderId = orderResult.meta.last_row_id;
 
-          const statements = [];
-
-          for (const item of orderItems) {
-            statements.push(
-              env.DB.prepare(`
-                UPDATE branch_products
-                SET stock_quantity = stock_quantity - ?
-                WHERE branch_id = ?
-                  AND product_id = ?
-                  AND is_available = 1
-                  AND stock_quantity >= ?
-              `).bind(
-                item.quantity,
-                branch.id,
-                item.product_id,
-                item.quantity
+          const statements = orderItems.map(item =>
+            env.DB.prepare(`
+              INSERT INTO order_items (
+                order_id, product_id, product_name, unit_price, quantity, line_total
               )
-            );
+              VALUES (?, ?, ?, ?, ?, ?)
+            `).bind(
+              createdOrderId, item.product_id, item.product_name,
+              item.unit_price, item.quantity, item.line_total
+            )
+          );
 
-            statements.push(
-              env.DB.prepare(`
-                INSERT INTO order_items (
-                  order_id,
-                  product_id,
-                  product_name,
-                  unit_price,
-                  quantity,
-                  line_total
-                )
-                VALUES (?, ?, ?, ?, ?, ?)
-              `).bind(
-                createdOrderId,
-                item.product_id,
-                item.product_name,
-                item.unit_price,
-                item.quantity,
-                item.line_total
-              )
-            );
-          }
-
-          const results = await env.DB.batch(statements);
-
-          const successfulUpdates = [];
-
-          for (let i = 0; i < orderItems.length; i++) {
-            if (results[i * 2].meta.changes === 1) {
-              successfulUpdates.push(orderItems[i]);
-            }
-          }
-
-          if (successfulUpdates.length !== orderItems.length) {
-            const rollbackStatements = successfulUpdates.map(item =>
-              env.DB.prepare(`
-                UPDATE branch_products
-                SET stock_quantity = stock_quantity + ?
-                WHERE branch_id = ? AND product_id = ?
-              `).bind(
-                item.quantity,
-                branch.id,
-                item.product_id
-              )
-            );
-
-            rollbackStatements.push(
-              env.DB.prepare(
-                "DELETE FROM orders WHERE id = ?"
-              ).bind(createdOrderId)
-            );
-
-            await env.DB.batch(rollbackStatements);
-            createdOrderId = null;
-
-            return json({
-              error: "تغير المخزون أثناء الطلب. يرجى المحاولة من جديد"
-            }, 409);
-          }
+          await env.DB.batch(statements);
 
           return json({
             success: true,
@@ -1727,49 +1660,15 @@ export default {
             }
 
             if (data.status === "cancelled") {
-              const { results: items } = await env.DB.prepare(`
-                SELECT product_id, quantity
-                FROM order_items
-                WHERE order_id = ?
-              `).bind(orderId).all();
-
-              const statements = [
-                env.DB.prepare(`
-                  UPDATE orders
-                  SET status = 'cancelling'
-                  WHERE id = ?
-                    AND branch_id = ?
-                    AND status IN ('new', 'preparing', 'ready_for_pickup', 'out_for_delivery')
-                `).bind(orderId, branch.id)
-              ];
-
-              for (const item of items) {
-                statements.push(env.DB.prepare(`
-                  UPDATE branch_products
-                  SET stock_quantity = stock_quantity + ?
-                  WHERE branch_id = ?
-                    AND product_id = ?
-                    AND EXISTS (
-                      SELECT 1 FROM orders
-                      WHERE id = ? AND status = 'cancelling'
-                    )
-                `).bind(
-                  Number(item.quantity),
-                  branch.id,
-                  Number(item.product_id),
-                  orderId
-                ));
-              }
-
-              statements.push(env.DB.prepare(`
+              const result = await env.DB.prepare(`
                 UPDATE orders
                 SET status = 'cancelled'
-                WHERE id = ? AND branch_id = ? AND status = 'cancelling'
-              `).bind(orderId, branch.id));
+                WHERE id = ?
+                  AND branch_id = ?
+                  AND status IN ('new', 'preparing', 'ready_for_pickup', 'out_for_delivery')
+              `).bind(orderId, branch.id).run();
 
-              const results = await env.DB.batch(statements);
-
-              if (!results[0]?.meta?.changes) {
+              if (!result.meta.changes) {
                 return json({
                   error: "تعذر إلغاء الطلب؛ ربما تم تحديثه بالفعل"
                 }, 409);
