@@ -393,7 +393,7 @@ export default {
           return json({ error: "تحقق من رقم الطلب ورقم الهاتف." }, 400);
         }
         const order = await env.DB.prepare(`
-          SELECT order_number, status, delivery_method, created_at
+          SELECT order_number, status, delivery_method, subtotal, delivery_fee, total, created_at
           FROM orders
           WHERE order_number = ? AND phone = ?
           LIMIT 1
@@ -406,6 +406,9 @@ export default {
           order_number: order.order_number,
           status: order.status,
           delivery_method: order.delivery_method,
+          subtotal: Number(order.subtotal || 0),
+          delivery_fee: Number(order.delivery_fee || 0),
+          total: Number(order.total || 0),
           created_at: order.created_at
         });
       } catch {
