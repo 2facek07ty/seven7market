@@ -1081,6 +1081,22 @@ button,input,select,textarea{font:inherit}
   }
 }
 
+
+/* مراحل تتبّع الطلب */
+.tracking-progress{margin-top:16px;padding:16px;background:#fff;border:1px solid #eee;border-radius:13px}
+.tracking-progress-title{font-size:14px;font-weight:900;margin:0 0 14px;color:#25252a}
+.tracking-steps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px;position:relative}
+.tracking-step{min-width:0;text-align:center;position:relative;color:#92929a;font-size:10px;line-height:1.5}
+.tracking-step:before{content:"";display:block;width:25px;height:25px;border-radius:50%;margin:0 auto 7px;background:#eee;border:2px solid #e5e5e8;position:relative;z-index:1}
+.tracking-step.done:before{content:"✓";display:grid;place-items:center;background:#c90024;border-color:#c90024;color:white;font-size:13px;font-weight:900}
+.tracking-step.current{color:#b00020;font-weight:900}
+.tracking-step.current:before{background:#fff;border:7px solid #c90024;box-shadow:0 0 0 4px #c9002418}
+.tracking-step.done{color:#555;font-weight:800}
+.tracking-step-label{display:block;overflow-wrap:anywhere}
+.tracking-progress-note{font-size:12px;color:#666;line-height:1.8;margin:14px 0 0;padding-top:11px;border-top:1px solid #f0f0f1}
+.tracking-cancelled{margin-top:14px;padding:12px;border-radius:10px;background:#fff1f2;color:#a9001e;font-size:13px;font-weight:800}
+@media(max-width:420px){.tracking-progress{padding:12px 8px}.tracking-steps{gap:3px}.tracking-step{font-size:9px}.tracking-step:before{width:22px;height:22px}.tracking-progress-note{font-size:11px}}
+
 </style>
 </head>
 
@@ -2446,6 +2462,77 @@ document.getElementById("betaFeedbackForm")?.addEventListener("submit", async ev
 
 </script>
 <script>
+function renderTrackingProgress(resultBox, data) {
+  resultBox.replaceChildren();
+  const heading = document.createElement("strong");
+  heading.textContent = "الطلب " + data.order_number;
+  resultBox.appendChild(heading);
+
+  const labels = data.delivery_method === "pickup"
+    ? ["تم استلام الطلب", "قيد التحضير", "جاهز للاستلام", "تم الاستلام"]
+    : ["تم استلام الطلب", "قيد التحضير", "خرج للتوصيل", "تم التسليم"];
+  const statusIndex = {
+    new: 0,
+    preparing: 1,
+    ready_for_pickup: 2,
+    out_for_delivery: 2,
+    completed: 3
+  };
+  const current = statusIndex[data.status];
+  const noteLabels = {
+    new: "توصلنا بطلبك، وسيتم مراجعته ثم البدء في تحضيره.",
+    preparing: "يتم الآن تجهيز منتجاتك بعناية.",
+    ready_for_pickup: "طلبك جاهز. يمكنك التوجه إلى المتجر لاستلامه.",
+    out_for_delivery: "طلبك مع فريق التوصيل وفي طريقه إليك.",
+    completed: "اكتملت العملية. شكراً لاختيارك SEVEN MARKET!",
+    cancelled: "تم إلغاء هذا الطلب. إذا كنت تحتاج إلى توضيح، يرجى التواصل مع المتجر."
+  };
+
+  const method = document.createElement("div");
+  method.style.marginTop = "7px";
+  method.style.fontSize = "12px";
+  method.style.color = "#666";
+  method.textContent = data.delivery_method === "pickup"
+    ? "طريقة الاستلام: من المتجر"
+    : "طريقة الاستلام: التوصيل";
+  resultBox.appendChild(method);
+
+  if (data.status === "cancelled") {
+    const cancelled = document.createElement("div");
+    cancelled.className = "tracking-cancelled";
+    cancelled.textContent = noteLabels.cancelled;
+    resultBox.appendChild(cancelled);
+    return;
+  }
+
+  const progress = document.createElement("div");
+  progress.className = "tracking-progress";
+  const title = document.createElement("div");
+  title.className = "tracking-progress-title";
+  title.textContent = "مراحل طلبك";
+  const steps = document.createElement("div");
+  steps.className = "tracking-steps";
+
+  labels.forEach((label, index) => {
+    const step = document.createElement("div");
+    step.className = "tracking-step";
+    if (Number.isInteger(current) && index < current) step.classList.add("done");
+    if (Number.isInteger(current) && index === current) step.classList.add("current");
+    if (data.status === "completed") step.classList.add("done");
+    const text = document.createElement("span");
+    text.className = "tracking-step-label";
+    text.textContent = label;
+    step.appendChild(text);
+    steps.appendChild(step);
+  });
+
+  const note = document.createElement("p");
+  note.className = "tracking-progress-note";
+  note.textContent = noteLabels[data.status] || "حالة الطلب قيد التحديث.";
+  progress.append(title, steps, note);
+  resultBox.appendChild(progress);
+}
+
 document.getElementById("orderTrackingForm")?.addEventListener("submit", async event => {
   event.preventDefault();
   const form = event.currentTarget;
@@ -2458,6 +2545,7 @@ document.getElementById("orderTrackingForm")?.addEventListener("submit", async e
   button.textContent = "جارٍ البحث...";
   resultBox.style.display = "block";
   resultBox.style.color = "#555";
+  resultBox.style.background = "#fafafa";
   resultBox.textContent = "نبحث عن طلبك...";
   try {
     const response = await fetch("/api/order-tracking", {
@@ -2468,27 +2556,12 @@ document.getElementById("orderTrackingForm")?.addEventListener("submit", async e
     });
     const data = await response.json().catch(() => ({}));
     if (!response.ok || !data.success) throw new Error(data.error || "تعذر العثور على الطلب.");
-    const labels = {
-      new: "تم استلام طلبك – في انتظار المراجعة",
-      preparing: "طلبك قيد التحضير",
-      ready_for_pickup: "طلبك جاهز للاستلام من المتجر",
-      out_for_delivery: "طلبك خرج للتوصيل",
-      completed: "تم إكمال الطلب بنجاح",
-      cancelled: "تم إلغاء الطلب"
-    };
-    const statusLabel = labels[data.status] || "حالة الطلب قيد التحديث";
-    resultBox.replaceChildren();
-    const heading = document.createElement("strong");
-    heading.textContent = "الطلب " + data.order_number;
-    const line = document.createElement("div");
-    line.textContent = "الحالة: " + statusLabel;
-    const method = document.createElement("div");
-    method.textContent = data.delivery_method === "pickup" ? "طريقة الاستلام: من المتجر" : "طريقة الاستلام: التوصيل";
-    resultBox.append(heading, line, method);
-    resultBox.style.color = data.status === "cancelled" ? "#b00020" : "#245b35";
+    renderTrackingProgress(resultBox, data);
+    resultBox.style.color = "#245b35";
     resultBox.style.background = "#f5faf6";
   } catch (error) {
     resultBox.style.color = "#b00020";
+    resultBox.style.background = "#fff5f5";
     resultBox.textContent = error.message || "حدث خطأ. حاول مرة أخرى.";
   } finally {
     button.disabled = false;
