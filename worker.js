@@ -200,6 +200,59 @@ async function ensureCategorySchema(db) {
   await db.prepare("CREATE INDEX IF NOT EXISTS idx_product_categories_parent ON product_categories(parent_name)").run();
   await db.prepare("INSERT OR IGNORE INTO product_categories (name, parent_name) SELECT DISTINCT trim(category), '' FROM products WHERE trim(COALESCE(category, '')) <> ''").run();
   await db.prepare("INSERT OR IGNORE INTO product_categories (name, parent_name) SELECT DISTINCT trim(subcategory), trim(category) FROM products WHERE trim(COALESCE(subcategory, '')) <> '' AND trim(COALESCE(category, '')) <> ''").run();
+
+  // Seed an editable starter catalog; INSERT OR IGNORE preserves existing categories and user edits.
+  const starterCategories = [
+    ["مواد غذائية", ""],
+    ["مواد تنظيف", ""],
+    ["العناية الشخصية", ""],
+    ["منتجات الأطفال", ""],
+    ["مشروبات", ""],
+    ["مستلزمات المنزل والتغليف", ""],
+    ["النظافة النسائية", ""],
+    ["التوابل والأعشاب", "مواد غذائية"],
+    ["الشاي والقهوة والسكر", "مواد غذائية"],
+    ["العجائن والكسكس", "مواد غذائية"],
+    ["الزيوت", "مواد غذائية"],
+    ["الصلصات", "مواد غذائية"],
+    ["المربى والعسل", "مواد غذائية"],
+    ["المعلبات", "مواد غذائية"],
+    ["الحليب ومشتقاته", "مواد غذائية"],
+    ["البسكويت والحلويات", "مواد غذائية"],
+    ["المثلجات", "مواد غذائية"],
+    ["الصابون السائل", "مواد تنظيف"],
+    ["الصابون المعجون", "مواد تنظيف"],
+    ["الصابون الغبرة", "مواد تنظيف"],
+    ["الصابون البلدي", "مواد تنظيف"],
+    ["صابون اليدين", "مواد تنظيف"],
+    ["مسحوق الغسيل العادي", "مواد تنظيف"],
+    ["مسحوق الغسيل الأوتوماتيك", "مواد تنظيف"],
+    ["منظفات الأرضيات (سانيكروة)", "مواد تنظيف"],
+    ["منظفات الشحوم والسيارات", "مواد تنظيف"],
+    ["منظفات متعددة الاستعمال", "مواد تنظيف"],
+    ["أدوات التنظيف", "مواد تنظيف"],
+    ["أكياس الأزبال", "مواد تنظيف"],
+    ["الشامبو", "العناية الشخصية"],
+    ["جل الدوش", "العناية الشخصية"],
+    ["صابون الاستحمام", "العناية الشخصية"],
+    ["معجون الأسنان", "العناية الشخصية"],
+    ["العطور", "العناية الشخصية"],
+    ["الحفاضات", "منتجات الأطفال"],
+    ["مناديل الأطفال", "منتجات الأطفال"],
+    ["مستلزمات الرضع", "منتجات الأطفال"],
+    ["شامبو الأطفال", "منتجات الأطفال"],
+    ["المياه", "مشروبات"],
+    ["العصائر", "مشروبات"],
+    ["المشروبات الغازية", "مشروبات"],
+    ["مشروبات الطاقة", "مشروبات"],
+    ["الألمنيوم", "مستلزمات المنزل والتغليف"],
+    ["السيلوفان", "مستلزمات المنزل والتغليف"],
+    ["المناديل والكلينيكس", "مستلزمات المنزل والتغليف"],
+    ["الفوط الصحية (Always)", "النظافة النسائية"]
+  ];
+  for (const [name, parentName] of starterCategories) {
+    await db.prepare("INSERT OR IGNORE INTO product_categories (name, parent_name) VALUES (?, ?)").bind(name, parentName).run();
+  }
 }
 
 async function ensureOrderArchiveSchema(db) {
