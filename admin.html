@@ -3042,6 +3042,18 @@ function renderOrders(orders, containerId = "ordersList", archived = false) {
     total.textContent =
       "الإجمالي النهائي: " + Number(order.total || 0) + " درهم";
 
+    const refreshOrderTotal = () => {
+      if (order.delivery_method !== "delivery") return;
+      const fee = Number(deliveryFeeInput.value);
+      if (!Number.isFinite(fee) || fee < 15 || fee > 500) {
+        total.textContent = "أدخل مصاريف توصيل بين 15 و500 درهم";
+        return;
+      }
+      const nextTotal = Math.round((Number(order.subtotal || 0) + fee) * 100) / 100;
+      total.textContent = "الإجمالي النهائي بعد التعديل: " + nextTotal + " درهم";
+    };
+    deliveryFeeInput.addEventListener("input", refreshOrderTotal);
+
     const status = document.createElement("p");
     status.textContent =
       "الحالة الحالية: " + orderStatusName(order.status);
@@ -3081,6 +3093,13 @@ function renderOrders(orders, containerId = "ordersList", archived = false) {
     }
 
     updateButton.addEventListener("click", async () => {
+      if (order.delivery_method === "delivery") {
+        const fee = Number(deliveryFeeInput.value);
+        if (!Number.isFinite(fee) || fee < 15 || fee > 500) {
+          alert("مصاريف التوصيل يجب أن تكون بين 15 و500 درهم.");
+          return;
+        }
+      }
       updateButton.disabled = true;
 
       try {
