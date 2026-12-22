@@ -317,6 +317,42 @@ export default {
         return json({ success: true, message: "شكراً لمشاركتنا رأيك." });
       } catch { return json({ error: "تعذر إرسال الملاحظة حالياً." }, 500); }
     }
+    if (path === "/api/order-tracking" && method === "POST") {
+      if (request.headers.get("Origin") !== url.origin) {
+        return json({ error: "طلب غير مسموح" }, 403);
+      }
+      try {
+        const data = await request.json();
+        const orderNumber = typeof data.order_number === "string"
+          ? data.order_number.trim().toUpperCase().slice(0, 80)
+          : "";
+        const phone = typeof data.phone === "string"
+          ? data.phone.trim().slice(0, 30)
+          : "";
+        if (!/^SM-[A-Z0-9-]{8,75}$/.test(orderNumber) || phone.length < 6 || phone.length > 30) {
+          return json({ error: "تحقق من رقم الطلب ورقم الهاتف." }, 400);
+        }
+        const order = await env.DB.prepare(`
+          SELECT order_number, status, delivery_method, created_at
+          FROM orders
+          WHERE order_number = ? AND phone = ?
+          LIMIT 1
+        `).bind(orderNumber, phone).first();
+        if (!order) {
+          return json({ error: "لم نعثر على طلب بهذه البيانات. تحقق من الرقمين وحاول مجدداً." }, 404);
+        }
+        return json({
+          success: true,
+          order_number: order.order_number,
+          status: order.status,
+          delivery_method: order.delivery_method,
+          created_at: order.created_at
+        });
+      } catch {
+        return json({ error: "تعذر التحقق من الطلب حالياً. حاول مرة أخرى." }, 500);
+      }
+    }
+
     if (path.startsWith("/api/")) {
       if (!env.ADMIN_PASSWORD) {
         return json({ error: "إعداد كلمة مرور الإدارة غير موجود" }, 500);
