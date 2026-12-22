@@ -2239,10 +2239,15 @@ function checkoutMessage() {
     addressField.style.display = isDelivery ? "block" : "none";
     address.required = isDelivery;
     checkoutLocation = null;
-    if (isDelivery) checkDeliveryLocation();
-    else locationStatus.textContent = "الاستلام من المتجر لا يحتاج إلى تحديد الموقع.";
+    if (isDelivery) {
+      locationStatus.style.color = "#666";
+      locationStatus.textContent = "اضغط على زر «تحقق من منطقة التوصيل» عندما تكون مستعداً لتحديد موقعك.";
+      locationButton.textContent = "📍 تحقق من منطقة التوصيل";
+    } else {
+      locationStatus.style.color = "#287a3c";
+      locationStatus.textContent = "الاستلام من المتجر لا يحتاج إلى تحديد الموقع.";
+    }
   });
-  checkDeliveryLocation();
 
   form.addEventListener("submit", async event => {
     event.preventDefault();
