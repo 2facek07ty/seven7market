@@ -3025,6 +3025,19 @@ function renderOrders(orders, containerId = "ordersList", archived = false) {
     deliveryFee.textContent =
       "مصاريف التوصيل: " + Number(order.delivery_fee || 0) + " درهم";
 
+    const deliveryFeeInput = document.createElement("input");
+    deliveryFeeInput.type = "number";
+    deliveryFeeInput.min = "15";
+    deliveryFeeInput.max = "500";
+    deliveryFeeInput.step = "0.5";
+    deliveryFeeInput.value = String(Math.max(15, Number(order.delivery_fee || 0)));
+    deliveryFeeInput.placeholder = "مصاريف التوصيل (ابتداءً من 15 درهم)";
+    deliveryFeeInput.setAttribute("aria-label", "مصاريف التوصيل بالدرهم");
+    deliveryFeeInput.style.cssText = "width:100%;max-width:240px;padding:9px;border:1px solid #ccc;border-radius:8px;margin:5px 0 10px";
+    if (order.delivery_method !== "delivery" || archived || ["completed", "cancelled"].includes(order.status)) {
+      deliveryFeeInput.disabled = true;
+    }
+
     const total = document.createElement("h3");
     total.textContent =
       "الإجمالي النهائي: " + Number(order.total || 0) + " درهم";
@@ -3076,7 +3089,8 @@ function renderOrders(orders, containerId = "ordersList", archived = false) {
           {
             method: "PUT",
             body: JSON.stringify({
-              status: select.value
+              status: select.value,
+              ...(order.delivery_method === "delivery" ? { delivery_fee: Number(deliveryFeeInput.value) } : {})
             })
           }
         );
@@ -3119,7 +3133,7 @@ function renderOrders(orders, containerId = "ordersList", archived = false) {
       deliveryFee,
       total,
       status,
-      ...(archived ? [] : [select, updateButton]),
+      ...(archived ? [] : [select, ...(order.delivery_method === "delivery" ? [deliveryFeeInput] : []), updateButton]),
       archiveButton
     );
 
