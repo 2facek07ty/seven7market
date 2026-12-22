@@ -1274,6 +1274,20 @@ button,input,select,textarea{font:inherit}
 </div>
 </div>
 
+
+<section class="container" id="orderTracking" style="margin:28px auto;padding:20px;background:#fff;border:1px solid #eee;border-radius:18px">
+  <h2 style="margin:0 0 8px;font-size:20px">📦 تتبّع طلبك</h2>
+  <p style="color:#666;font-size:13px;line-height:1.8">أدخل رقم الطلب ورقم الهاتف المستعمل عند الشراء لمعرفة آخر تحديث.</p>
+  <form id="orderTrackingForm">
+    <label for="trackingOrderNumber">رقم الطلب</label>
+    <input id="trackingOrderNumber" required maxlength="80" placeholder="SM-..." autocomplete="off" style="width:100%;box-sizing:border-box;padding:13px;margin:7px 0 12px;border:1px solid #ddd;border-radius:9px">
+    <label for="trackingPhone">رقم الهاتف</label>
+    <input id="trackingPhone" type="tel" required minlength="6" maxlength="30" placeholder="رقم الهاتف الذي سجلت به الطلب" autocomplete="tel" style="width:100%;box-sizing:border-box;padding:13px;margin:7px 0 12px;border:1px solid #ddd;border-radius:9px">
+    <button id="trackingSubmit" type="submit" style="width:100%;padding:14px;background:#c90024;color:white;border:0;border-radius:10px;font-weight:bold">تحقق من حالة الطلب</button>
+  </form>
+  <div id="trackingResult" role="status" aria-live="polite" style="display:none;margin-top:15px;padding:14px;border-radius:12px;background:#fafafa;line-height:1.9"></div>
+</section>
+
 <section class="container" id="betaFeedback" style="margin:28px auto;padding:20px;background:#fff;border:1px solid #eee;border-radius:18px">
 <h2 style="margin:0 0 8px;font-size:20px">💬 رأيك يهمنا – تقييم التطبيق</h2>
 <p style="color:#666;font-size:13px;line-height:1.8">أرسل لنا أي مشكلة أو اقتراح خلال فترة التجربة. ملاحظتك تصل إلى المتجر ولا تظهر للزبائن الآخرين.</p>
@@ -2428,6 +2442,58 @@ document.getElementById("betaFeedbackForm")?.addEventListener("submit", async ev
     status.style.color = "#137333"; status.textContent = "شكراً لك! وصلت ملاحظتك إلى المتجر."; document.getElementById("betaFeedbackForm").reset();
   } catch (error) { status.style.color = "#c90024"; status.textContent = error.message || "حدث خطأ أثناء الإرسال."; }
   finally { button.disabled = false; button.textContent = "إرسال الملاحظة إلى المتجر"; }
+});
+
+</script>
+<script>
+document.getElementById("orderTrackingForm")?.addEventListener("submit", async event => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  if (!form.reportValidity()) return;
+  const button = document.getElementById("trackingSubmit");
+  const resultBox = document.getElementById("trackingResult");
+  const orderNumber = document.getElementById("trackingOrderNumber").value.trim().toUpperCase();
+  const phone = document.getElementById("trackingPhone").value.trim();
+  button.disabled = true;
+  button.textContent = "جارٍ البحث...";
+  resultBox.style.display = "block";
+  resultBox.style.color = "#555";
+  resultBox.textContent = "نبحث عن طلبك...";
+  try {
+    const response = await fetch("/api/order-tracking", {
+      method: "POST",
+      credentials: "same-origin",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ order_number: orderNumber, phone })
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok || !data.success) throw new Error(data.error || "تعذر العثور على الطلب.");
+    const labels = {
+      new: "تم استلام طلبك – في انتظار المراجعة",
+      preparing: "طلبك قيد التحضير",
+      ready_for_pickup: "طلبك جاهز للاستلام من المتجر",
+      out_for_delivery: "طلبك خرج للتوصيل",
+      completed: "تم إكمال الطلب بنجاح",
+      cancelled: "تم إلغاء الطلب"
+    };
+    const statusLabel = labels[data.status] || "حالة الطلب قيد التحديث";
+    resultBox.replaceChildren();
+    const heading = document.createElement("strong");
+    heading.textContent = "الطلب " + data.order_number;
+    const line = document.createElement("div");
+    line.textContent = "الحالة: " + statusLabel;
+    const method = document.createElement("div");
+    method.textContent = data.delivery_method === "pickup" ? "طريقة الاستلام: من المتجر" : "طريقة الاستلام: التوصيل";
+    resultBox.append(heading, line, method);
+    resultBox.style.color = data.status === "cancelled" ? "#b00020" : "#245b35";
+    resultBox.style.background = "#f5faf6";
+  } catch (error) {
+    resultBox.style.color = "#b00020";
+    resultBox.textContent = error.message || "حدث خطأ. حاول مرة أخرى.";
+  } finally {
+    button.disabled = false;
+    button.textContent = "تحقق من حالة الطلب";
+  }
 });
 </script>
 </body>
