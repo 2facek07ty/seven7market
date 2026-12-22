@@ -1490,7 +1490,7 @@ export default {
             "-" +
             crypto.randomUUID().slice(0, 6).toUpperCase();
 
-          const deliveryFee = 0;
+          const deliveryFee = deliveryMethod === "delivery" ? 15 : 0;
           const total = Math.round(
             (subtotal + deliveryFee) * 100
           ) / 100;
@@ -1643,7 +1643,7 @@ export default {
 
             const orderId = Number(orderStatusMatch[1]);
             const order = await env.DB.prepare(`
-              SELECT id, status
+              SELECT id, status, delivery_method, subtotal, delivery_fee
               FROM orders
               WHERE id = ? AND branch_id = ?
               LIMIT 1
@@ -1677,23 +1677,35 @@ export default {
               return json({ success: true, status: "cancelled" });
             }
 
+            let deliveryFee = Number(order.delivery_fee || 0);
+            if (order.delivery_method === "delivery" && data.delivery_fee !== undefined) {
+              deliveryFee = Number(data.delivery_fee);
+              if (!Number.isFinite(deliveryFee) || deliveryFee < 15 || deliveryFee > 500) {
+                return json({ error: "مصاريف التوصيل يجب أن تكون بين 15 و500 درهم" }, 400);
+              }
+            }
+            if (order.delivery_method === "pickup") deliveryFee = 0;
+            const total = Math.round((Number(order.subtotal || 0) + deliveryFee) * 100) / 100;
+
             const result = await env.DB.prepare(`
               UPDATE orders
-              SET status = ?
+              SET status = ?, delivery_fee = ?, total = ?
               WHERE id = ?
                 AND branch_id = ?
                 AND status NOT IN ('completed', 'cancelled')
             `).bind(
               data.status,
+              deliveryFee,
+              total,
               orderId,
               branch.id
             ).run();
 
             if (!result.meta.changes) {
-              return json({ error: "تعذر تحديث حالة الطلب" }, 409);
+              return json({ error: "تعذر تحديث الطلب" }, 409);
             }
 
-            return json({ success: true, status: data.status });
+            return json({ success: true, status: data.status, delivery_fee: deliveryFee, total });
           }
 
           // إنشاء وحذف مجموعة المعاينة التجريبية حصراً
