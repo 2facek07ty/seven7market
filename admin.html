@@ -1012,6 +1012,79 @@ async function uploadImage(file) {
   return result.secure_url;
 }
 
+
+let adminIdleTimer = null;
+let adminHeartbeatTimer = null;
+let adminSessionActive = false;
+const ADMIN_IDLE_LIMIT = 10 * 60 * 1000;
+
+function stopAdminSessionTimers() {
+  if (adminIdleTimer) clearTimeout(adminIdleTimer);
+  if (adminHeartbeatTimer) clearInterval(adminHeartbeatTimer);
+  adminIdleTimer = null;
+  adminHeartbeatTimer = null;
+  adminSessionActive = false;
+}
+
+function showAdminDashboard() {
+  document.getElementById("login").classList.add("hidden");
+  document.getElementById("dashboard").classList.remove("hidden");
+  showSection("home");
+  updateOrderAlertButtons();
+  knownOrderIds = new Set();
+  ordersFirstLoad = true;
+  loadBranches();
+  loadOrders();
+  startOrdersPolling();
+  startAdminSessionTimers();
+}
+
+function touchAdminSession() {
+  if (!adminSessionActive) return;
+  if (adminIdleTimer) clearTimeout(adminIdleTimer);
+  adminIdleTimer = setTimeout(() => expireAdminSession(), ADMIN_IDLE_LIMIT);
+}
+
+function startAdminSessionTimers() {
+  stopAdminSessionTimers();
+  adminSessionActive = true;
+  touchAdminSession();
+  adminHeartbeatTimer = setInterval(async () => {
+    if (!adminSessionActive) return;
+    try {
+      await api("/api/session");
+    } catch {
+      expireAdminSession(false);
+    }
+  }, 60 * 1000);
+}
+
+async function expireAdminSession(callLogout = true) {
+  const wasActive = adminSessionActive;
+  stopAdminSessionTimers();
+  stopOrdersPolling();
+  if (callLogout && wasActive) {
+    try { await api("/api/logout", { method: "POST" }); } catch {}
+  }
+  location.reload();
+}
+
+async function restoreAdminSession() {
+  try {
+    await api("/api/session");
+    showAdminDashboard();
+  } catch {
+    document.getElementById("login").classList.remove("hidden");
+    document.getElementById("dashboard").classList.add("hidden");
+  }
+}
+
+["click", "keydown", "touchstart", "scroll"].forEach(eventName => {
+  document.addEventListener(eventName, () => {
+    if (adminSessionActive) touchAdminSession();
+  }, { passive: true });
+});
+
 async function api(url, options = {}) {
   const response = await fetch(url, {
     ...options,
@@ -1219,18 +1292,8 @@ async function login() {
       body:JSON.stringify({password})
     });
 
-    document.getElementById("login").classList.add("hidden");
-    document.getElementById("dashboard").classList.remove("hidden");
     document.getElementById("password").value = "";
-    showSection("home");
-    updateOrderAlertButtons();
-
-    knownOrderIds = new Set();
-    ordersFirstLoad = true;
-
-    await loadBranches();
-    await loadOrders();
-    startOrdersPolling();
+    showAdminDashboard();
 
   } catch(error) {
     message.textContent = error.message;
@@ -3109,14 +3172,16 @@ async function restoreOrder(orderId) {
   }
 }
 
-function logout() {
+async function logout() {
+  stopAdminSessionTimers();
   stopOrdersPolling();
-
   knownOrderIds = [];
   ordersFirstLoad = true;
-
+  try { await api("/api/logout", { method: "POST" }); } catch {}
   location.reload();
 }
+
+restoreAdminSession();
 
 </script>
 </body>
