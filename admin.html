@@ -3082,7 +3082,7 @@ function renderOrders(orders, containerId = "ordersList", archived = false) {
         );
 
         alert(select.value === "cancelled"
-          ? "تم إلغاء الطلب وإرجاع الكميات إلى المخزون."
+          ? "تم إلغاء الطلب. لم يتم تغيير المخزون."
           : "تم تحديث حالة الطلب.");
         await loadOrders(true);
 
