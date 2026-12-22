@@ -2448,6 +2448,7 @@ function renderTrackingProgress(resultBox, data) {
     : ["تم استلام الطلب", "قيد التحضير", "خرج للتوصيل", "تم التسليم"];
   const statusIndex = {
     new: 0,
+    awaiting_confirmation: 0,
     preparing: 1,
     ready_for_pickup: 2,
     out_for_delivery: 2,
@@ -2456,7 +2457,8 @@ function renderTrackingProgress(resultBox, data) {
   const current = statusIndex[data.status];
   const noteLabels = {
     new: "توصلنا بطلبك، وسيتم مراجعته ثم البدء في تحضيره.",
-    preparing: "يتم الآن تجهيز منتجاتك بعناية.",
+    awaiting_confirmation: "توصلنا بطلبك. نتحقق الآن من توفر المنتجات قبل بدء التحضير.",
+    preparing: "تم تأكيد توفر المنتجات ويجري الآن تجهيز طلبك بعناية.",
     ready_for_pickup: "طلبك جاهز. يمكنك التوجه إلى المتجر لاستلامه.",
     out_for_delivery: "طلبك مع فريق التوصيل وفي طريقه إليك.",
     completed: "اكتملت العملية. شكراً لاختيارك SEVEN MARKET!",
