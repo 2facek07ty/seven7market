@@ -2089,7 +2089,9 @@ function checkoutMessage() {
 
         <div id="addressField">
           <label>عنوان التوصيل</label>
-          <textarea name="address" id="deliveryAddress" required minlength="5" maxlength="300" autocomplete="street-address" placeholder="المدينة، الحي، الشارع، رقم المنزل..." style="width:100%;padding:13px;margin:7px 0 14px;border:1px solid #ddd;border-radius:9px;font-size:15px;min-height:85px"></textarea>
+          <textarea name="address" id="deliveryAddress" required minlength="5" maxlength="300" autocomplete="street-address" placeholder="المدينة، الحي، الشارع، رقم المنزل..." style="width:100%;padding:13px;margin:7px 0 8px;border:1px solid #ddd;border-radius:9px;font-size:15px;min-height:85px"></textarea>
+          <button type="button" id="checkDeliveryLocation" style="width:100%;padding:11px;border:1px solid #c90024;border-radius:9px;background:#fff;color:#c90024;font-weight:bold">📍 تحقق من منطقة التوصيل</button>
+          <div id="deliveryLocationStatus" role="status" aria-live="polite" style="font-size:12px;line-height:1.7;margin:8px 2px 14px;color:#666">تحقق من موقعك لمعرفة ما إذا كان التوصيل متاحاً.</div>
         </div>
 
         <label>ملاحظات إضافية (اختياري)</label>
@@ -2139,8 +2141,64 @@ function checkoutMessage() {
   const addressField = document.getElementById("addressField");
   const submitButton = document.getElementById("submitOrder");
   const errorBox = document.getElementById("checkoutError");
+  const locationButton = document.getElementById("checkDeliveryLocation");
+  const locationStatus = document.getElementById("deliveryLocationStatus");
+  let checkoutLocation = null;
+  const STORE_LAT = 35.7398702;
+  const STORE_LNG = -5.8047499;
+  const DELIVERY_RADIUS_KM = 5;
+
+  function distanceInKm(lat1, lon1, lat2, lon2) {
+    const radians = value => value * Math.PI / 180;
+    const dLat = radians(lat2 - lat1);
+    const dLon = radians(lon2 - lon1);
+    const a = Math.sin(dLat / 2) ** 2 +
+      Math.cos(radians(lat1)) * Math.cos(radians(lat2)) *
+      Math.sin(dLon / 2) ** 2;
+    return 6371 * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+  }
+
+  function checkDeliveryLocation() {
+    checkoutLocation = null;
+    locationStatus.style.color = "#666";
+    locationStatus.textContent = "جارٍ تحديد موقعك... اسمح للمتصفح بالوصول إلى الموقع.";
+    locationButton.disabled = true;
+    locationButton.textContent = "جارٍ تحديد الموقع...";
+    if (!navigator.geolocation) {
+      locationStatus.textContent = "المتصفح لا يدعم تحديد الموقع. يمكنك اختيار الاستلام من المتجر.";
+      locationStatus.style.color = "#c90024";
+      locationButton.disabled = false;
+      locationButton.textContent = "إعادة التحقق من الموقع";
+      return;
+    }
+    navigator.geolocation.getCurrentPosition(position => {
+      const lat = Number(position.coords.latitude);
+      const lng = Number(position.coords.longitude);
+      const distance = distanceInKm(STORE_LAT, STORE_LNG, lat, lng);
+      checkoutLocation = distance <= DELIVERY_RADIUS_KM ? { latitude: lat, longitude: lng } : null;
+      if (distance <= DELIVERY_RADIUS_KM) {
+        locationStatus.textContent = "✅ موقعك داخل نطاق التوصيل (5 كم). المسافة التقريبية: " + distance.toFixed(2) + " كم.";
+        locationStatus.style.color = "#287a3c";
+      } else {
+        locationStatus.textContent = "❌ موقعك خارج نطاق التوصيل (5 كم). المسافة: " + distance.toFixed(2) + " كم. يمكنك اختيار الاستلام من المتجر.";
+        locationStatus.style.color = "#c90024";
+      }
+      locationButton.disabled = false;
+      locationButton.textContent = "إعادة التحقق من الموقع";
+    }, error => {
+      checkoutLocation = null;
+      const message = error.code === 1
+        ? "لم تسمح بالوصول إلى الموقع. فعّل إذن الموقع أو اختر الاستلام من المتجر."
+        : "تعذر تحديد موقعك. تأكد من تشغيل GPS وحاول مجدداً.";
+      locationStatus.textContent = message;
+      locationStatus.style.color = "#c90024";
+      locationButton.disabled = false;
+      locationButton.textContent = "إعادة التحقق من الموقع";
+    }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 60000 });
+  }
 
   document.getElementById("closeCheckout").onclick = () => modal.remove();
+  locationButton.addEventListener("click", checkDeliveryLocation);
 
   modal.addEventListener("click", event => {
     if (event.target === modal) modal.remove();
@@ -2150,12 +2208,20 @@ function checkoutMessage() {
     const isDelivery = method.value === "delivery";
     addressField.style.display = isDelivery ? "block" : "none";
     address.required = isDelivery;
+    checkoutLocation = null;
+    if (isDelivery) checkDeliveryLocation();
+    else locationStatus.textContent = "الاستلام من المتجر لا يحتاج إلى تحديد الموقع.";
   });
+  checkDeliveryLocation();
 
   form.addEventListener("submit", async event => {
     event.preventDefault();
 
     if (!form.reportValidity()) return;
+    if (method.value === "delivery" && !checkoutLocation) {
+      errorBox.textContent = "تحقق من موقعك أولاً. التوصيل متاح داخل دائرة 5 كم فقط من المتجر.";
+      return;
+    }
 
     submitButton.disabled = true;
     submitButton.textContent = "جاري إرسال الطلب...";
@@ -2168,6 +2234,8 @@ function checkoutMessage() {
       phone: String(formData.get("phone") || "").trim(),
       delivery_method: method.value,
       address: method.value === "delivery" ? address.value.trim() : "",
+      delivery_latitude: method.value === "delivery" ? checkoutLocation.latitude : null,
+      delivery_longitude: method.value === "delivery" ? checkoutLocation.longitude : null,
       notes: String(formData.get("notes") || "").trim(),
       items: cart.map(item => ({
         product_id: Number(item.id),
