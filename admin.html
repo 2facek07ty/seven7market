@@ -1817,7 +1817,8 @@ async function loadProducts() {
 
     updateStats();
     refreshInventoryFilters();
-    filterProducts();
+    // Keep the current inventory page after refreshing products following an edit/save.
+    filterProducts(false);
     loadBulkCategoryOptions();
 
   } catch (error) {
