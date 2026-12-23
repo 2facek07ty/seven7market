@@ -765,35 +765,15 @@ input:focus,select:focus,textarea:focus{
   <h3>1. المعلومات الأساسية</h3>
   <label class="field-label" for="name">اسم المنتج</label>
   <input id="name" placeholder="مثال: خميرة الخبز أو شامبو">
-  <label class="field-label" for="category">القسم</label>
-  <input id="category" list="categorySuggestions" placeholder="اختر أو اكتب القسم">
+  <label class="field-label" for="category">القسم الرئيسي</label>
+  <select id="category" onchange="refreshAddProductSubcategoryOptions()">
+    <option value="">جار تحميل الأقسام...</option>
+  </select>
   <label class="field-label" for="subcategory">القسم الفرعي (اختياري)</label>
-  <input id="subcategory" list="subcategorySuggestions" placeholder="مثال: شامبو الأطفال أو حفاضات">
-  <datalist id="subcategorySuggestions">
-    <option value="شامبو الأطفال"></option><option value="حفاضات"></option><option value="الرضاعة"></option>
-    <option value="مستلزمات الرضع"></option><option value="ألعاب تعليمية"></option><option value="سيارات وألعاب"></option><option value="دمى"></option>
-  </datalist>
-  <datalist id="categorySuggestions">
-    <option value="مواد غذائية"></option>
-    <option value="مشروبات"></option>
-    <option value="مواد تنظيف"></option>
-    <option value="العناية الشخصية"></option>
-    <option value="منتجات الأطفال"></option>
-    <option value="ألعاب الأطفال"></option>
-    <option value="أدوات مدرسية"></option>
-    <option value="أعياد ومناسبات"></option>
-    <option value="الشاي والقهوة والسكر"></option>
-    <option value="التوابل والبهارات"></option>
-    <option value="العجائن والحبوب"></option>
-    <option value="الزيوت والصلصات"></option>
-    <option value="البسكويت والحلويات"></option>
-    <option value="المعلبات"></option>
-    <option value="الورقيات والمناديل"></option>
-    <option value="مستلزمات الرضع"></option>
-    <option value="مستلزمات الحيوانات"></option>
-    <option value="أخرى"></option>
-  </datalist>
-  <p class="section-hint">يمكنك اختيار اقتراح أو كتابة اسم قسم خاص. حافظ على نفس اسم القسم للمنتجات المتشابهة.</p>
+  <select id="subcategory" disabled>
+    <option value="">اختر القسم الرئيسي أولاً</option>
+  </select>
+  <p class="section-hint">اختر القسم الرئيسي، وستظهر لك الأقسام الفرعية التابعة له تلقائياً. إذا لم يكن للمنتج قسم فرعي مناسب، اترك الاختيار على «بدون قسم فرعي».</p>
   <div class="display-area-picker" id="newDisplayAreas">
     <strong>أماكن عرض إضافية (اختياري)</strong>
     <div class="display-area-options">
@@ -944,6 +924,7 @@ let inventoryPage = 1;
 const INVENTORY_PAGE_SIZE = 30;
 const selectedProductIds = new Set();
 let bulkCategoryCache = [];
+let addProductCategoryCache = [];
 let productSaveInProgress = false;
 let ordersPollTimer = null;
 let knownOrderIds = new Set();
@@ -1417,6 +1398,7 @@ function showSection(section) {
     button.classList.toggle("active", button.dataset.section === section);
   });
 
+  if (section === "add") loadAddProductCategoryOptions();
   if (section === "orders") loadOrders(true);
   if (section === "feedback") loadFeedback();
   if (section === "inventory") loadProducts();
@@ -1424,6 +1406,41 @@ function showSection(section) {
   if (section === "ads") loadAds();
   if (section === "club") loadClub();
   if (section === "staff") loadStoreStaff();
+}
+
+async function loadAddProductCategoryOptions() {
+  const mainSelect = document.getElementById("category");
+  const subSelect = document.getElementById("subcategory");
+  if (!mainSelect || !subSelect) return;
+  try {
+    addProductCategoryCache = await api("/api/categories");
+    const mains = addProductCategoryCache.filter(item => !item.parent_name);
+    const current = mainSelect.value;
+    mainSelect.replaceChildren(new Option("اختر القسم الرئيسي", ""));
+    mains.forEach(item => mainSelect.add(new Option(item.name, item.name)));
+    mainSelect.value = mains.some(item => item.name === current) ? current : "";
+    refreshAddProductSubcategoryOptions();
+  } catch (error) {
+    mainSelect.replaceChildren(new Option("تعذر تحميل الأقسام", ""));
+    subSelect.replaceChildren(new Option("اختر القسم الرئيسي أولاً", ""));
+    subSelect.disabled = true;
+  }
+}
+
+function refreshAddProductSubcategoryOptions() {
+  const mainSelect = document.getElementById("category");
+  const subSelect = document.getElementById("subcategory");
+  if (!mainSelect || !subSelect) return;
+  const main = mainSelect.value;
+  const current = subSelect.value;
+  const subs = addProductCategoryCache.filter(item => item.parent_name === main);
+  subSelect.replaceChildren(new Option(
+    main ? (subs.length ? "بدون قسم فرعي" : "لا توجد أقسام فرعية") : "اختر القسم الرئيسي أولاً",
+    ""
+  ));
+  subs.forEach(item => subSelect.add(new Option(item.name, item.name)));
+  subSelect.disabled = !main || !subs.length;
+  subSelect.value = subs.some(item => item.name === current) ? current : "";
 }
 
 async function loadBulkCategoryOptions() {
