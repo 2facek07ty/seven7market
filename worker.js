@@ -1682,7 +1682,7 @@ export default {
           }
 
           // تحديد رسوم التوصيل يدوياً من لوحة الإدارة قبل بدء تجهيز الطلب
-          const deliveryFeeMatch = path.match(/^\\/api\\/orders\\/(\\d+)\\/delivery-fee$/);
+          const deliveryFeeMatch = path.match(/^\/api\/orders\/(\d+)\/delivery-fee$/);
           if (deliveryFeeMatch && method === "PUT") {
             const data = await request.json();
             const requestedFee = Number(data?.delivery_fee);
