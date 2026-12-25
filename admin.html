@@ -3052,6 +3052,9 @@ function renderOrders(orders, containerId = "ordersList", archived = false) {
       const feeLabel = document.createElement("label");
       feeLabel.textContent = "حدد رسوم التوصيل (ابتداءً من 15 درهم):";
       feeLabel.style.cssText = "font-size:13px;font-weight:bold";
+      const feeHelp = document.createElement("small");
+      feeHelp.textContent = "راعِ المسافة، الوقت (نهاراً أو ليلاً)، وصعوبة الوصول إلى العنوان.";
+      feeHelp.style.cssText = "flex-basis:100%;color:#725b28;font-size:12px";
       const feeInput = document.createElement("input");
       feeInput.type = "number";
       feeInput.min = "15";
@@ -3085,7 +3088,7 @@ function renderOrders(orders, containerId = "ordersList", archived = false) {
           saveFeeButton.disabled = false;
         }
       });
-      deliveryFeeEditor.append(feeLabel, feeInput, saveFeeButton);
+      deliveryFeeEditor.append(feeLabel, feeHelp, feeInput, saveFeeButton);
     }
 
     const total = document.createElement("h3");
