@@ -1337,6 +1337,8 @@ let totalProducts = 0;
 let currentPage = 1;
 let hasMoreProducts = false;
 let isLoadingProducts = false;
+let productsRequestId = 0;
+let productsRequestController = null;
 let searchRequestTimer = null;
 const PRODUCTS_PER_PAGE = 24;
 
@@ -1614,7 +1616,11 @@ function productCard(product) {
 }
 
 async function loadProducts(reset = true) {
-  if (isLoadingProducts) return;
+  const requestId = ++productsRequestId;
+  if (productsRequestController) productsRequestController.abort();
+  const controller = new AbortController();
+  productsRequestController = controller;
+
   const container = document.getElementById("products");
   const loadMoreButton = document.getElementById("loadMoreProducts");
   const search = document.getElementById("searchInput").value.trim();
@@ -1634,9 +1640,13 @@ async function loadProducts(reset = true) {
     if (selectedCategory !== "all") params.set("category", selectedCategory);
     if (selectedSubcategory) params.set("subcategory", selectedSubcategory);
     if (search) params.set("search", search);
-    const response = await fetch("/api/products?" + params.toString(), {cache:"no-store"});
+    const response = await fetch("/api/products?" + params.toString(), {
+      cache:"no-store",
+      signal:controller.signal
+    });
     if (!response.ok) throw new Error("API error");
     const data = await response.json();
+    if (requestId !== productsRequestId) return;
     if (!data || !Array.isArray(data.items)) throw new Error("Invalid data");
     products = reset ? data.items : [...products, ...data.items];
     currentPage = Number(data.page || 1);
@@ -1660,16 +1670,19 @@ async function loadProducts(reset = true) {
       loadMoreButton.textContent = "عرض المزيد من المنتجات";
     }
   } catch (error) {
+    if (requestId !== productsRequestId || error.name === "AbortError") return;
     if (reset && container) container.innerHTML = '<div class="empty">تعذر تحميل المنتجات. حاول تحديث الصفحة.</div>';
     else if (loadMoreButton) {
       loadMoreButton.disabled = false;
       loadMoreButton.textContent = "حاول تحميل المزيد";
     }
   } finally {
-    isLoadingProducts = false;
+    if (requestId === productsRequestId) {
+      isLoadingProducts = false;
+      productsRequestController = null;
+    }
   }
 }
-
 function loadMoreProducts() {
   if (!isLoadingProducts && hasMoreProducts) loadProducts(false);
 }
