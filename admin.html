@@ -3041,7 +3041,7 @@ function renderOrders(orders, containerId = "ordersList", archived = false) {
 
     const deliveryFee = document.createElement("p");
     const currentDeliveryFee = Number(order.delivery_fee || 0);
-    const feeNeedsConfirmation = order.delivery_method === "delivery" && currentDeliveryFee < 15;
+    const feeNeedsConfirmation = order.delivery_method === "delivery" && Number(order.delivery_fee_confirmed || 0) !== 1;
     deliveryFee.textContent = feeNeedsConfirmation
       ? "مصاريف التوصيل: لم تُحدد بعد"
       : "مصاريف التوصيل: " + currentDeliveryFee.toFixed(2) + " درهم";
