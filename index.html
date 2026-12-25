@@ -415,6 +415,9 @@ footer{border-top:1px solid #e9e9ed;background:#fff;color:#777;padding:30px 15px
 
 
 /* Clean professional storefront + rotating campaign hero */
+.image-fallback{display:flex!important;align-items:center;justify-content:center;font-size:42px;color:#a9001e;background:#fff5f6!important}
+.ad-slide.image-unavailable{background:linear-gradient(115deg,#a9001e 0%,#c90024 52%,#262326 100%)}
+.ad-slide.image-unavailable .hero-copy{position:relative;z-index:2}
 .hero-carousel{
   position:relative;display:block;min-height:330px;padding:0;overflow:hidden;
   background:#202126;border-radius:24px;isolation:isolate
@@ -1334,6 +1337,8 @@ let totalProducts = 0;
 let currentPage = 1;
 let hasMoreProducts = false;
 let isLoadingProducts = false;
+let productsRequestId = 0;
+let productsRequestController = null;
 let searchRequestTimer = null;
 const PRODUCTS_PER_PAGE = 24;
 
@@ -1542,9 +1547,9 @@ function getProductPrice(product) {
 }
 
 function getImage(product) {
-  return product.image
-    ? `<img src="${escapeHTML(product.image)}" alt="${escapeHTML(product.name)}" loading="lazy" decoding="async">`
-    : (icons[product.category] || "🛍️");
+  const image = typeof product.image === "string" ? product.image.trim() : "";
+  if (!image) return icons[product.category] || "🛍️";
+  return `<img src="${escapeHTML(image)}" alt="${escapeHTML(product.name)}" loading="lazy" decoding="async" onerror="this.onerror=null;this.remove();this.parentElement.classList.add('image-fallback');this.parentElement.insertAdjacentText('afterbegin','🛍️');">`;
 }
 
 function getSellableProduct(id) {
@@ -1611,7 +1616,11 @@ function productCard(product) {
 }
 
 async function loadProducts(reset = true) {
-  if (isLoadingProducts) return;
+  const requestId = ++productsRequestId;
+  if (productsRequestController) productsRequestController.abort();
+  const controller = new AbortController();
+  productsRequestController = controller;
+
   const container = document.getElementById("products");
   const loadMoreButton = document.getElementById("loadMoreProducts");
   const search = document.getElementById("searchInput").value.trim();
@@ -1631,9 +1640,13 @@ async function loadProducts(reset = true) {
     if (selectedCategory !== "all") params.set("category", selectedCategory);
     if (selectedSubcategory) params.set("subcategory", selectedSubcategory);
     if (search) params.set("search", search);
-    const response = await fetch("/api/products?" + params.toString(), {cache:"no-store"});
+    const response = await fetch("/api/products?" + params.toString(), {
+      cache:"no-store",
+      signal:controller.signal
+    });
     if (!response.ok) throw new Error("API error");
     const data = await response.json();
+    if (requestId !== productsRequestId) return;
     if (!data || !Array.isArray(data.items)) throw new Error("Invalid data");
     products = reset ? data.items : [...products, ...data.items];
     currentPage = Number(data.page || 1);
@@ -1657,16 +1670,19 @@ async function loadProducts(reset = true) {
       loadMoreButton.textContent = "عرض المزيد من المنتجات";
     }
   } catch (error) {
+    if (requestId !== productsRequestId || error.name === "AbortError") return;
     if (reset && container) container.innerHTML = '<div class="empty">تعذر تحميل المنتجات. حاول تحديث الصفحة.</div>';
     else if (loadMoreButton) {
       loadMoreButton.disabled = false;
       loadMoreButton.textContent = "حاول تحميل المزيد";
     }
   } finally {
-    isLoadingProducts = false;
+    if (requestId === productsRequestId) {
+      isLoadingProducts = false;
+      productsRequestController = null;
+    }
   }
 }
-
 function loadMoreProducts() {
   if (!isLoadingProducts && hasMoreProducts) loadProducts(false);
 }
@@ -1905,6 +1921,42 @@ function loadSavedCart() {
   renderCart();
 }
 
+function showAddedToCartNotice(product) {
+  let notice = document.getElementById("addedToCartNotice");
+  if (!notice) {
+    notice = document.createElement("div");
+    notice.id = "addedToCartNotice";
+    notice.setAttribute("role", "status");
+    notice.setAttribute("aria-live", "polite");
+    Object.assign(notice.style, {
+      position:"fixed",
+      right:"50%",
+      bottom:"24px",
+      transform:"translateX(50%)",
+      zIndex:"10000",
+      maxWidth:"calc(100vw - 32px)",
+      padding:"12px 18px",
+      borderRadius:"12px",
+      background:"#202124",
+      color:"#fff",
+      boxShadow:"0 8px 24px #0003",
+      fontSize:"14px",
+      fontWeight:"bold",
+      textAlign:"center",
+      opacity:"0",
+      transition:"opacity .18s ease"
+    });
+    document.body.appendChild(notice);
+  }
+
+  notice.textContent = "✓ تمت إضافة " + (product.name || "المنتج") + " إلى السلة";
+  notice.style.opacity = "1";
+  if (notice.hideTimer) clearTimeout(notice.hideTimer);
+  notice.hideTimer = setTimeout(() => {
+    notice.style.opacity = "0";
+  }, 1900);
+}
+
 function addToCart(id) {
   const product = getSellableProduct(id);
 
@@ -1938,7 +1990,7 @@ function addToCart(id) {
 
   renderCart();
   saveCart();
-  openCart();
+  showAddedToCartNotice(product);
 }
 
 function changeQuantity(id, amount) {
@@ -2363,15 +2415,20 @@ async function loadHeroAds() {
     if (!response.ok) return;
     const ads = await response.json();
     if (!Array.isArray(ads) || !ads.length) return;
-    const slides = ads.map((ad,index) => {
+    const validAds = ads.filter(ad => {
+      const image = typeof ad.image_url === "string" ? ad.image_url.trim() : "";
+      return image.startsWith("https://") || image.startsWith("/");
+    });
+    if (!validAds.length) return;
+    const slides = validAds.map((ad,index) => {
       const title = escapeHTML(ad.title || "");
       const description = escapeHTML(ad.description || "");
-      const image = escapeHTML(ad.image_url || "");
+      const image = escapeHTML(ad.image_url.trim());
       const href = typeof ad.link_url === "string" &&
         (ad.link_url.startsWith("/") || ad.link_url.startsWith("https://") || ad.link_url === "#shop")
         ? escapeHTML(ad.link_url) : "#shop";
       return '<div class="hero-slide ad-slide ' + (index === 0 ? "is-active" : "") + '" data-slide="' + index + '" aria-hidden="' + (index === 0 ? "false" : "true") + '">' +
-        '<img class="ad-image" src="' + image + '" alt="" loading="' + (index === 0 ? "eager" : "lazy") + '">' +
+        '<img class="ad-image" src="' + image + '" alt="" loading="' + (index === 0 ? "eager" : "lazy") + '" onerror="this.onerror=null;this.hidden=true;this.closest(\'.ad-slide\').classList.add(\'image-unavailable\')">' +
         '<div class="hero-copy"><span class="hero-kicker">SEVEN MARKET TANGER</span><h1>' + title + '</h1>' +
         (description ? '<p>' + description + '</p>' : "") +
         '<div class="hero-actions"><a class="hero-cta" href="' + href + '">اكتشف العرض ←</a></div></div></div>';
