@@ -415,6 +415,9 @@ footer{border-top:1px solid #e9e9ed;background:#fff;color:#777;padding:30px 15px
 
 
 /* Clean professional storefront + rotating campaign hero */
+.image-fallback{display:flex!important;align-items:center;justify-content:center;font-size:42px;color:#a9001e;background:#fff5f6!important}
+.ad-slide.image-unavailable{background:linear-gradient(115deg,#a9001e 0%,#c90024 52%,#262326 100%)}
+.ad-slide.image-unavailable .hero-copy{position:relative;z-index:2}
 .hero-carousel{
   position:relative;display:block;min-height:330px;padding:0;overflow:hidden;
   background:#202126;border-radius:24px;isolation:isolate
@@ -1542,9 +1545,9 @@ function getProductPrice(product) {
 }
 
 function getImage(product) {
-  return product.image
-    ? `<img src="${escapeHTML(product.image)}" alt="${escapeHTML(product.name)}" loading="lazy" decoding="async">`
-    : (icons[product.category] || "🛍️");
+  const image = typeof product.image === "string" ? product.image.trim() : "";
+  if (!image) return icons[product.category] || "🛍️";
+  return `<img src="${escapeHTML(image)}" alt="${escapeHTML(product.name)}" loading="lazy" decoding="async" onerror="this.onerror=null;this.remove();this.parentElement.classList.add('image-fallback');this.parentElement.insertAdjacentText('afterbegin','🛍️');">`;
 }
 
 function getSellableProduct(id) {
@@ -2363,15 +2366,20 @@ async function loadHeroAds() {
     if (!response.ok) return;
     const ads = await response.json();
     if (!Array.isArray(ads) || !ads.length) return;
-    const slides = ads.map((ad,index) => {
+    const validAds = ads.filter(ad => {
+      const image = typeof ad.image_url === "string" ? ad.image_url.trim() : "";
+      return image.startsWith("https://") || image.startsWith("/");
+    });
+    if (!validAds.length) return;
+    const slides = validAds.map((ad,index) => {
       const title = escapeHTML(ad.title || "");
       const description = escapeHTML(ad.description || "");
-      const image = escapeHTML(ad.image_url || "");
+      const image = escapeHTML(ad.image_url.trim());
       const href = typeof ad.link_url === "string" &&
         (ad.link_url.startsWith("/") || ad.link_url.startsWith("https://") || ad.link_url === "#shop")
         ? escapeHTML(ad.link_url) : "#shop";
       return '<div class="hero-slide ad-slide ' + (index === 0 ? "is-active" : "") + '" data-slide="' + index + '" aria-hidden="' + (index === 0 ? "false" : "true") + '">' +
-        '<img class="ad-image" src="' + image + '" alt="" loading="' + (index === 0 ? "eager" : "lazy") + '">' +
+        '<img class="ad-image" src="' + image + '" alt="" loading="' + (index === 0 ? "eager" : "lazy") + '" onerror="this.onerror=null;this.hidden=true;this.closest(\'.ad-slide\').classList.add(\'image-unavailable\')">' +
         '<div class="hero-copy"><span class="hero-kicker">SEVEN MARKET TANGER</span><h1>' + title + '</h1>' +
         (description ? '<p>' + description + '</p>' : "") +
         '<div class="hero-actions"><a class="hero-cta" href="' + href + '">اكتشف العرض ←</a></div></div></div>';
