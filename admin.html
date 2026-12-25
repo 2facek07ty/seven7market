@@ -3117,6 +3117,9 @@ function renderOrders(orders, containerId = "ordersList", archived = false) {
       const option = document.createElement("option");
       option.value = value;
       option.textContent = label;
+      if (feeNeedsConfirmation && value !== "new" && value !== "cancelled") {
+        option.disabled = true;
+      }
       select.appendChild(option);
     });
 
