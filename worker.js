@@ -271,6 +271,13 @@ async function ensureOrderArchiveSchema(db) {
   } catch {}
 }
 
+async function ensureDeliveryFeeSchema(db) {
+  try {
+    // Existing orders are treated as already handled; only new delivery orders await a fee.
+    await db.prepare("ALTER TABLE orders ADD COLUMN delivery_fee_confirmed INTEGER NOT NULL DEFAULT 1").run();
+  } catch {}
+}
+
 async function getDefaultBranch(db) {
   return db.prepare(
     "SELECT id, name FROM branches WHERE is_active = 1 ORDER BY id LIMIT 1"
@@ -382,6 +389,7 @@ export default {
         return json({ error: "طلب غير مسموح" }, 403);
       }
       try {
+        await ensureDeliveryFeeSchema(env.DB);
         const data = await request.json();
         const orderNumber = typeof data.order_number === "string"
           ? data.order_number.trim().toUpperCase().slice(0, 80)
@@ -393,7 +401,7 @@ export default {
           return json({ error: "تحقق من رقم الطلب ورقم الهاتف." }, 400);
         }
         const order = await env.DB.prepare(`
-          SELECT order_number, status, delivery_method, created_at, subtotal, delivery_fee, total
+          SELECT order_number, status, delivery_method, created_at, subtotal, delivery_fee, total, delivery_fee_confirmed
           FROM orders
           WHERE order_number = ? AND phone = ?
           LIMIT 1
@@ -409,6 +417,7 @@ export default {
           created_at: order.created_at,
           subtotal: Number(order.subtotal || 0),
           delivery_fee: Number(order.delivery_fee || 0),
+          delivery_fee_confirmed: Number(order.delivery_fee_confirmed || 0) === 1,
           total: Number(order.total || 0)
         });
       } catch {
@@ -424,6 +433,7 @@ export default {
       await ensureAdsSchema(env.DB);
       await ensureProductGroupingSchema(env.DB);
       await ensureCategorySchema(env.DB);
+      await ensureDeliveryFeeSchema(env.DB);
 
       if (path === "/api/session" && method === "GET") {
         if (!(await verifySession(request, env.ADMIN_PASSWORD))) {
@@ -1324,6 +1334,7 @@ export default {
         let createdOrderId = null;
 
         try {
+          await ensureDeliveryFeeSchema(env.DB);
           const data = await request.json();
 
           const customerName = typeof data.customer_name === "string"
@@ -1512,9 +1523,10 @@ export default {
               notes,
               subtotal,
               delivery_fee,
-              total
+              total,
+              delivery_fee_confirmed
             )
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
           `).bind(
             orderNumber,
             branch.id,
@@ -1525,7 +1537,8 @@ export default {
             notes,
             subtotal,
             deliveryFee,
-            total
+            total,
+            deliveryMethod === "delivery" ? 0 : 1
           ).run();
 
           createdOrderId = orderResult.meta.last_row_id;
@@ -1699,7 +1712,7 @@ export default {
 
             const orderId = Number(deliveryFeeMatch[1]);
             const order = await env.DB.prepare(`
-              SELECT id, status, delivery_method, subtotal
+              SELECT id, status, delivery_method, subtotal, delivery_fee_confirmed
               FROM orders
               WHERE id = ? AND branch_id = ?
               LIMIT 1
@@ -1715,7 +1728,7 @@ export default {
 
             const update = await env.DB.prepare(`
               UPDATE orders
-              SET delivery_fee = ?, total = ROUND(subtotal + ?, 2)
+              SET delivery_fee = ?, total = ROUND(subtotal + ?, 2), delivery_fee_confirmed = 1
               WHERE id = ? AND branch_id = ? AND status = 'new'
                 AND delivery_method = 'delivery'
             `).bind(deliveryFee, deliveryFee, orderId, branch.id).run();
@@ -1760,7 +1773,7 @@ export default {
 
             const orderId = Number(orderStatusMatch[1]);
             const order = await env.DB.prepare(`
-              SELECT id, status, delivery_method, delivery_fee
+              SELECT id, status, delivery_method, delivery_fee, delivery_fee_confirmed
               FROM orders
               WHERE id = ? AND branch_id = ?
               LIMIT 1
@@ -1778,7 +1791,7 @@ export default {
 
             if (
               order.delivery_method === "delivery" &&
-              Number(order.delivery_fee || 0) < 15 &&
+              Number(order.delivery_fee_confirmed || 0) !== 1 &&
               data.status !== "new" &&
               data.status !== "cancelled"
             ) {
