@@ -2535,7 +2535,7 @@ function renderTrackingProgress(resultBox, data) {
     : "طريقة الاستلام: التوصيل";
   resultBox.appendChild(method);
 
-  const feePending = data.delivery_method === "delivery" && Number(data.delivery_fee || 0) < 15;
+  const feePending = data.delivery_method === "delivery" && data.delivery_fee_confirmed !== true;
   const orderSummary = document.createElement("div");
   orderSummary.style.cssText = "margin-top:12px;padding:12px;background:#fff;border:1px solid #e8e8e8;border-radius:10px;font-size:13px;line-height:1.9";
   const subtotalLine = document.createElement("div");
