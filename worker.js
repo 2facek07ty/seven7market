@@ -1681,6 +1681,53 @@ export default {
             } catch { return json({ error: "رقم الفاتورة مستخدم من قبل أو تعذر تسجيل العملية" }, 409); }
           }
 
+          // تحديد رسوم التوصيل يدوياً من لوحة الإدارة قبل بدء تجهيز الطلب
+          const deliveryFeeMatch = path.match(/^\\/api\\/orders\\/(\\d+)\\/delivery-fee$/);
+          if (deliveryFeeMatch && method === "PUT") {
+            const data = await request.json();
+            const requestedFee = Number(data?.delivery_fee);
+            if (!Number.isFinite(requestedFee) || requestedFee < 15 || requestedFee > 500) {
+              return json({ error: "رسوم التوصيل يجب أن تكون بين 15 و500 درهم" }, 400);
+            }
+
+            const deliveryFee = Math.round(requestedFee * 100) / 100;
+            const branch = await getDefaultBranch(env.DB);
+            if (!branch) return json({ error: "لا يوجد فرع نشط" }, 404);
+
+            const orderId = Number(deliveryFeeMatch[1]);
+            const order = await env.DB.prepare(`
+              SELECT id, status, delivery_method, subtotal
+              FROM orders
+              WHERE id = ? AND branch_id = ?
+              LIMIT 1
+            `).bind(orderId, branch.id).first();
+
+            if (!order) return json({ error: "الطلب غير موجود" }, 404);
+            if (order.delivery_method !== "delivery") {
+              return json({ error: "هذا الطلب مخصص للاستلام من المتجر ولا يحتاج رسوم توصيل" }, 400);
+            }
+            if (order.status !== "new") {
+              return json({ error: "يمكن تحديد رسوم التوصيل قبل بدء تجهيز الطلب فقط" }, 409);
+            }
+
+            const update = await env.DB.prepare(`
+              UPDATE orders
+              SET delivery_fee = ?, total = ROUND(subtotal + ?, 2)
+              WHERE id = ? AND branch_id = ? AND status = 'new'
+                AND delivery_method = 'delivery'
+            `).bind(deliveryFee, deliveryFee, orderId, branch.id).run();
+
+            if (!update.meta.changes) {
+              return json({ error: "تعذر حفظ الرسوم؛ ربما بدأ تجهيز الطلب" }, 409);
+            }
+
+            return json({
+              success: true,
+              delivery_fee: deliveryFee,
+              total: Math.round((Number(order.subtotal || 0) + deliveryFee) * 100) / 100
+            });
+          }
+
           // تحديث حالة الطلب
           const orderStatusMatch = path.match(
             /^\/api\/orders\/(\d+)\/status$/
