@@ -2502,6 +2502,24 @@ function renderTrackingProgress(resultBox, data) {
     : "طريقة الاستلام: التوصيل";
   resultBox.appendChild(method);
 
+  const feePending = data.delivery_method === "delivery" && Number(data.delivery_fee || 0) < 15;
+  const orderSummary = document.createElement("div");
+  orderSummary.style.cssText = "margin-top:12px;padding:12px;background:#fff;border:1px solid #e8e8e8;border-radius:10px;font-size:13px;line-height:1.9";
+  const subtotalLine = document.createElement("div");
+  subtotalLine.textContent = "مجموع المنتجات: " + Number(data.subtotal || 0).toFixed(2) + " درهم";
+  const feeLine = document.createElement("div");
+  feeLine.textContent = feePending
+    ? "رسوم التوصيل: في انتظار التأكيد"
+    : "رسوم التوصيل: " + Number(data.delivery_fee || 0).toFixed(2) + " درهم";
+  const totalLine = document.createElement("strong");
+  totalLine.style.display = "block";
+  totalLine.style.marginTop = "5px";
+  totalLine.textContent = feePending
+    ? "المبلغ النهائي: سيتم تأكيده من المتجر قبل التحضير"
+    : "المبلغ النهائي: " + Number(data.total || 0).toFixed(2) + " درهم";
+  orderSummary.append(subtotalLine, feeLine, totalLine);
+  resultBox.appendChild(orderSummary);
+
   if (data.status === "cancelled") {
     const cancelled = document.createElement("div");
     cancelled.className = "tracking-cancelled";
