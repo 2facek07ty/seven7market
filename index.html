@@ -1908,6 +1908,42 @@ function loadSavedCart() {
   renderCart();
 }
 
+function showAddedToCartNotice(product) {
+  let notice = document.getElementById("addedToCartNotice");
+  if (!notice) {
+    notice = document.createElement("div");
+    notice.id = "addedToCartNotice";
+    notice.setAttribute("role", "status");
+    notice.setAttribute("aria-live", "polite");
+    Object.assign(notice.style, {
+      position:"fixed",
+      right:"50%",
+      bottom:"24px",
+      transform:"translateX(50%)",
+      zIndex:"10000",
+      maxWidth:"calc(100vw - 32px)",
+      padding:"12px 18px",
+      borderRadius:"12px",
+      background:"#202124",
+      color:"#fff",
+      boxShadow:"0 8px 24px #0003",
+      fontSize:"14px",
+      fontWeight:"bold",
+      textAlign:"center",
+      opacity:"0",
+      transition:"opacity .18s ease"
+    });
+    document.body.appendChild(notice);
+  }
+
+  notice.textContent = "✓ تمت إضافة " + (product.name || "المنتج") + " إلى السلة";
+  notice.style.opacity = "1";
+  if (notice.hideTimer) clearTimeout(notice.hideTimer);
+  notice.hideTimer = setTimeout(() => {
+    notice.style.opacity = "0";
+  }, 1900);
+}
+
 function addToCart(id) {
   const product = getSellableProduct(id);
 
@@ -1941,7 +1977,7 @@ function addToCart(id) {
 
   renderCart();
   saveCart();
-  openCart();
+  showAddedToCartNotice(product);
 }
 
 function changeQuantity(id, amount) {
