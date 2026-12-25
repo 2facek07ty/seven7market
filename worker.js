@@ -1760,7 +1760,7 @@ export default {
 
             const orderId = Number(orderStatusMatch[1]);
             const order = await env.DB.prepare(`
-              SELECT id, status
+              SELECT id, status, delivery_method, delivery_fee
               FROM orders
               WHERE id = ? AND branch_id = ?
               LIMIT 1
@@ -1773,6 +1773,17 @@ export default {
             if (order.status === "cancelled" || order.status === "completed") {
               return json({
                 error: "لا يمكن تغيير حالة طلب مكتمل أو ملغى"
+              }, 409);
+            }
+
+            if (
+              order.delivery_method === "delivery" &&
+              Number(order.delivery_fee || 0) < 15 &&
+              data.status !== "new" &&
+              data.status !== "cancelled"
+            ) {
+              return json({
+                error: "حدد رسوم التوصيل أولاً قبل بدء تجهيز الطلب"
               }, 409);
             }
 
