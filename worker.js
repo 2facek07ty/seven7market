@@ -426,10 +426,8 @@ export default {
     }
 
     if (path.startsWith("/api/")) {
-      if (!env.ADMIN_PASSWORD) {
-        return json({ error: "إعداد كلمة مرور الإدارة غير موجود" }, 500);
-      }
-
+      // Public storefront endpoints (including GET /api/products) must work
+      // even when the preview environment has no admin password configured.
       await ensureAdsSchema(env.DB);
       await ensureProductGroupingSchema(env.DB);
       await ensureCategorySchema(env.DB);
@@ -450,6 +448,9 @@ export default {
       }
 
       if (path === "/api/login" && method === "POST") {
+        if (!env.ADMIN_PASSWORD) {
+          return json({ error: "إعداد كلمة مرور الإدارة غير موجود" }, 500);
+        }
         if (request.headers.get("Origin") !== url.origin) {
           return json({ error: "طلب غير مسموح" }, 403);
         }
