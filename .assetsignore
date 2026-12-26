@@ -1,0 +1,10 @@
+**/.git
+**/.wrangler
+**/.github
+worker.js
+wrangler.jsonc
+README.md
+*.md
+*.sql
+migrations/
+.dev.vars*

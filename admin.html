@@ -3040,12 +3040,61 @@ function renderOrders(orders, containerId = "ordersList", archived = false) {
       "مجموع المنتجات: " + Number(order.subtotal || 0) + " درهم";
 
     const deliveryFee = document.createElement("p");
-    deliveryFee.textContent =
-      "مصاريف التوصيل: " + Number(order.delivery_fee || 0) + " درهم";
+    const currentDeliveryFee = Number(order.delivery_fee || 0);
+    const feeNeedsConfirmation = order.delivery_method === "delivery" && Number(order.delivery_fee_confirmed || 0) !== 1;
+    deliveryFee.textContent = feeNeedsConfirmation
+      ? "مصاريف التوصيل: لم تُحدد بعد"
+      : "مصاريف التوصيل: " + currentDeliveryFee.toFixed(2) + " درهم";
+
+    const deliveryFeeEditor = document.createElement("div");
+    deliveryFeeEditor.style.cssText = "display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:10px 0;padding:10px;background:#fff8e8;border:1px solid #f0dfb6;border-radius:9px";
+    if (!archived && order.delivery_method === "delivery" && order.status === "new") {
+      const feeLabel = document.createElement("label");
+      feeLabel.textContent = "حدد رسوم التوصيل (ابتداءً من 15 درهم):";
+      feeLabel.style.cssText = "font-size:13px;font-weight:bold";
+      const feeHelp = document.createElement("small");
+      feeHelp.textContent = "راعِ المسافة، الوقت (نهاراً أو ليلاً)، وصعوبة الوصول إلى العنوان.";
+      feeHelp.style.cssText = "flex-basis:100%;color:#725b28;font-size:12px";
+      const feeInput = document.createElement("input");
+      feeInput.type = "number";
+      feeInput.min = "15";
+      feeInput.max = "500";
+      feeInput.step = "0.5";
+      feeInput.inputMode = "decimal";
+      feeInput.value = String(currentDeliveryFee >= 15 ? currentDeliveryFee : 15);
+      feeInput.setAttribute("aria-label", "رسوم التوصيل بالدرهم");
+      feeInput.style.cssText = "width:110px;padding:9px;border:1px solid #ccc;border-radius:7px;font-size:15px";
+      const saveFeeButton = document.createElement("button");
+      saveFeeButton.type = "button";
+      saveFeeButton.textContent = "حفظ الرسوم";
+      saveFeeButton.style.cssText = "width:auto;margin:0;padding:9px 13px";
+      saveFeeButton.addEventListener("click", async () => {
+        const fee = Number(feeInput.value);
+        if (!Number.isFinite(fee) || fee < 15 || fee > 500) {
+          alert("أدخل رسوماً بين 15 و500 درهم.");
+          return;
+        }
+        saveFeeButton.disabled = true;
+        try {
+          await api("/api/orders/" + encodeURIComponent(order.id) + "/delivery-fee", {
+            method: "PUT",
+            body: JSON.stringify({ delivery_fee: fee })
+          });
+          alert("تم حفظ رسوم التوصيل وتحديث المبلغ النهائي.");
+          await loadOrders(true);
+        } catch (error) {
+          alert("تعذر حفظ رسوم التوصيل: " + error.message);
+        } finally {
+          saveFeeButton.disabled = false;
+        }
+      });
+      deliveryFeeEditor.append(feeLabel, feeHelp, feeInput, saveFeeButton);
+    }
 
     const total = document.createElement("h3");
-    total.textContent =
-      "الإجمالي النهائي: " + Number(order.total || 0) + " درهم";
+    total.textContent = feeNeedsConfirmation
+      ? "الإجمالي النهائي: في انتظار تحديد رسوم التوصيل"
+      : "الإجمالي النهائي: " + Number(order.total || 0).toFixed(2) + " درهم";
 
     const status = document.createElement("p");
     status.textContent =
@@ -3068,6 +3117,9 @@ function renderOrders(orders, containerId = "ordersList", archived = false) {
       const option = document.createElement("option");
       option.value = value;
       option.textContent = label;
+      if (feeNeedsConfirmation && value !== "new" && value !== "cancelled") {
+        option.disabled = true;
+      }
       select.appendChild(option);
     });
 
@@ -3135,6 +3187,7 @@ function renderOrders(orders, containerId = "ordersList", archived = false) {
       itemsList,
       subtotal,
       deliveryFee,
+      ...(deliveryFeeEditor.childNodes.length ? [deliveryFeeEditor] : []),
       total,
       status,
       ...(archived ? [] : [select, updateButton]),

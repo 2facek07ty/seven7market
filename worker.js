@@ -271,6 +271,13 @@ async function ensureOrderArchiveSchema(db) {
   } catch {}
 }
 
+async function ensureDeliveryFeeSchema(db) {
+  try {
+    // Existing orders are treated as already handled; only new delivery orders await a fee.
+    await db.prepare("ALTER TABLE orders ADD COLUMN delivery_fee_confirmed INTEGER NOT NULL DEFAULT 1").run();
+  } catch {}
+}
+
 async function getDefaultBranch(db) {
   return db.prepare(
     "SELECT id, name FROM branches WHERE is_active = 1 ORDER BY id LIMIT 1"
@@ -382,6 +389,7 @@ export default {
         return json({ error: "طلب غير مسموح" }, 403);
       }
       try {
+        await ensureDeliveryFeeSchema(env.DB);
         const data = await request.json();
         const orderNumber = typeof data.order_number === "string"
           ? data.order_number.trim().toUpperCase().slice(0, 80)
@@ -393,7 +401,7 @@ export default {
           return json({ error: "تحقق من رقم الطلب ورقم الهاتف." }, 400);
         }
         const order = await env.DB.prepare(`
-          SELECT order_number, status, delivery_method, created_at
+          SELECT order_number, status, delivery_method, created_at, subtotal, delivery_fee, total, delivery_fee_confirmed
           FROM orders
           WHERE order_number = ? AND phone = ?
           LIMIT 1
@@ -406,7 +414,11 @@ export default {
           order_number: order.order_number,
           status: order.status,
           delivery_method: order.delivery_method,
-          created_at: order.created_at
+          created_at: order.created_at,
+          subtotal: Number(order.subtotal || 0),
+          delivery_fee: Number(order.delivery_fee || 0),
+          delivery_fee_confirmed: Number(order.delivery_fee_confirmed || 0) === 1,
+          total: Number(order.total || 0)
         });
       } catch {
         return json({ error: "تعذر التحقق من الطلب حالياً. حاول مرة أخرى." }, 500);
@@ -414,13 +426,12 @@ export default {
     }
 
     if (path.startsWith("/api/")) {
-      if (!env.ADMIN_PASSWORD) {
-        return json({ error: "إعداد كلمة مرور الإدارة غير موجود" }, 500);
-      }
-
+      // Public storefront endpoints (including GET /api/products) must work
+      // even when the preview environment has no admin password configured.
       await ensureAdsSchema(env.DB);
       await ensureProductGroupingSchema(env.DB);
       await ensureCategorySchema(env.DB);
+      await ensureDeliveryFeeSchema(env.DB);
 
       if (path === "/api/session" && method === "GET") {
         if (!(await verifySession(request, env.ADMIN_PASSWORD))) {
@@ -437,6 +448,9 @@ export default {
       }
 
       if (path === "/api/login" && method === "POST") {
+        if (!env.ADMIN_PASSWORD) {
+          return json({ error: "إعداد كلمة مرور الإدارة غير موجود" }, 500);
+        }
         if (request.headers.get("Origin") !== url.origin) {
           return json({ error: "طلب غير مسموح" }, 403);
         }
@@ -1321,6 +1335,7 @@ export default {
         let createdOrderId = null;
 
         try {
+          await ensureDeliveryFeeSchema(env.DB);
           const data = await request.json();
 
           const customerName = typeof data.customer_name === "string"
@@ -1509,9 +1524,10 @@ export default {
               notes,
               subtotal,
               delivery_fee,
-              total
+              total,
+              delivery_fee_confirmed
             )
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
           `).bind(
             orderNumber,
             branch.id,
@@ -1522,7 +1538,8 @@ export default {
             notes,
             subtotal,
             deliveryFee,
-            total
+            total,
+            deliveryMethod === "delivery" ? 0 : 1
           ).run();
 
           createdOrderId = orderResult.meta.last_row_id;
@@ -1681,6 +1698,53 @@ export default {
             } catch { return json({ error: "رقم الفاتورة مستخدم من قبل أو تعذر تسجيل العملية" }, 409); }
           }
 
+          // تحديد رسوم التوصيل يدوياً من لوحة الإدارة قبل بدء تجهيز الطلب
+          const deliveryFeeMatch = path.match(/^\/api\/orders\/(\d+)\/delivery-fee$/);
+          if (deliveryFeeMatch && method === "PUT") {
+            const data = await request.json();
+            const requestedFee = Number(data?.delivery_fee);
+            if (!Number.isFinite(requestedFee) || requestedFee < 15 || requestedFee > 500) {
+              return json({ error: "رسوم التوصيل يجب أن تكون بين 15 و500 درهم" }, 400);
+            }
+
+            const deliveryFee = Math.round(requestedFee * 100) / 100;
+            const branch = await getDefaultBranch(env.DB);
+            if (!branch) return json({ error: "لا يوجد فرع نشط" }, 404);
+
+            const orderId = Number(deliveryFeeMatch[1]);
+            const order = await env.DB.prepare(`
+              SELECT id, status, delivery_method, subtotal, delivery_fee_confirmed
+              FROM orders
+              WHERE id = ? AND branch_id = ?
+              LIMIT 1
+            `).bind(orderId, branch.id).first();
+
+            if (!order) return json({ error: "الطلب غير موجود" }, 404);
+            if (order.delivery_method !== "delivery") {
+              return json({ error: "هذا الطلب مخصص للاستلام من المتجر ولا يحتاج رسوم توصيل" }, 400);
+            }
+            if (order.status !== "new") {
+              return json({ error: "يمكن تحديد رسوم التوصيل قبل بدء تجهيز الطلب فقط" }, 409);
+            }
+
+            const update = await env.DB.prepare(`
+              UPDATE orders
+              SET delivery_fee = ?, total = ROUND(subtotal + ?, 2), delivery_fee_confirmed = 1
+              WHERE id = ? AND branch_id = ? AND status = 'new'
+                AND delivery_method = 'delivery'
+            `).bind(deliveryFee, deliveryFee, orderId, branch.id).run();
+
+            if (!update.meta.changes) {
+              return json({ error: "تعذر حفظ الرسوم؛ ربما بدأ تجهيز الطلب" }, 409);
+            }
+
+            return json({
+              success: true,
+              delivery_fee: deliveryFee,
+              total: Math.round((Number(order.subtotal || 0) + deliveryFee) * 100) / 100
+            });
+          }
+
           // تحديث حالة الطلب
           const orderStatusMatch = path.match(
             /^\/api\/orders\/(\d+)\/status$/
@@ -1710,7 +1774,7 @@ export default {
 
             const orderId = Number(orderStatusMatch[1]);
             const order = await env.DB.prepare(`
-              SELECT id, status
+              SELECT id, status, delivery_method, delivery_fee, delivery_fee_confirmed
               FROM orders
               WHERE id = ? AND branch_id = ?
               LIMIT 1
@@ -1723,6 +1787,17 @@ export default {
             if (order.status === "cancelled" || order.status === "completed") {
               return json({
                 error: "لا يمكن تغيير حالة طلب مكتمل أو ملغى"
+              }, 409);
+            }
+
+            if (
+              order.delivery_method === "delivery" &&
+              Number(order.delivery_fee_confirmed || 0) !== 1 &&
+              data.status !== "new" &&
+              data.status !== "cancelled"
+            ) {
+              return json({
+                error: "حدد رسوم التوصيل أولاً قبل بدء تجهيز الطلب"
               }, 409);
             }
 
