@@ -898,6 +898,17 @@ button,input,select,textarea{font:inherit}
 
 .subcategory-filters{display:flex;flex-wrap:wrap;gap:9px;margin:0 0 18px;padding:4px 0}.subcategory-filters[hidden]{display:none}.subcategory-chip{border:1px solid #e5e5e5;background:#fff;color:#333;border-radius:999px;padding:9px 14px;font:inherit;font-size:13px;cursor:pointer}.subcategory-chip small{display:inline-block;margin-inline-start:5px;color:#888}.subcategory-chip.active{background:#c90024;border-color:#c90024;color:#fff}.subcategory-chip.active small{color:#fff}
 
+
+/* Subcategory-first browsing: show tidy square cards before product listings */
+.subcategory-filters{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:0 0 20px;padding:2px 0}
+.subcategory-card{display:flex;align-items:center;gap:10px;min-width:0;min-height:82px;padding:11px;border:1px solid #eee9eb;border-radius:15px;background:#fff;text-align:right;cursor:pointer;transition:transform .18s,border-color .18s,box-shadow .18s}
+.subcategory-card:hover{transform:translateY(-2px);border-color:#e7bd62;box-shadow:0 8px 20px #76000d10}
+.subcategory-card-art{display:grid;place-items:center;flex:0 0 48px;width:48px;height:48px;border-radius:13px;background:linear-gradient(145deg,#fff5df,#f8eeee);font-size:25px}
+.subcategory-card-info{display:flex;flex-direction:column;gap:5px;min-width:0}
+.subcategory-card-info strong{font-size:13px;line-height:1.4;color:#28252a}
+.subcategory-card-info small{font-size:10px;color:#8b858b}
+@media(max-width:480px){.subcategory-filters{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.subcategory-card{min-height:74px;padding:9px}.subcategory-card-art{flex-basis:42px;width:42px;height:42px;font-size:22px}.subcategory-card-info strong{font-size:12px}}
+
 /* Compact image-led managed campaign carousel */
 .hero-carousel{min-height:210px!important;height:210px;border-radius:18px}
 .hero-slide{min-height:210px;padding:24px 34px 52px!important;gap:18px}
@@ -1496,17 +1507,37 @@ function toggleAllCategories() {
 function renderSubcategoryFilters() {
   const host = document.getElementById("subcategoryFilters");
   if (!host) return;
-  const entries = Object.entries(subcategoryCounts || {}).filter(([name, count]) => name && Number(count) > 0);
-  if (selectedCategory === "all" || !entries.length) { host.hidden = true; host.innerHTML = ""; return; }
+  const entries = Object.entries(subcategoryCounts || {})
+    .filter(([name, count]) => String(name).trim() && Number(count) > 0)
+    .sort(([a], [b]) => String(a).localeCompare(String(b), "ar"));
+  if (selectedCategory === "all" || selectedSubcategory || !entries.length) {
+    host.hidden = true;
+    host.replaceChildren();
+    return;
+  }
   host.hidden = false;
-  const total = categoryProductCount(selectedCategory);
-  const allButton = '<button type="button" class="subcategory-chip' + (selectedSubcategory ? '' : ' active') + '" data-subcategory="" onclick="filterSubcategory(this.dataset.subcategory)">الكل <small>' + total + '</small></button>';
-  const chips = entries.map(([name, count]) => '<button type="button" class="subcategory-chip' + (selectedSubcategory === name ? ' active' : '') + '" data-subcategory="' + escapeHTML(name) + '" onclick="filterSubcategory(this.dataset.subcategory)">' + escapeHTML(name) + ' <small>' + Number(count) + '</small></button>').join('');
-  host.innerHTML = allButton + chips;
+  host.innerHTML = entries.map(([name, count]) => {
+    const icon = icons[name] || "🛍️";
+    return '<button type="button" class="subcategory-card" data-subcategory="' + escapeHTML(name) +
+      '" onclick="filterSubcategory(this.dataset.subcategory)">' +
+      '<span class="subcategory-card-art">' + icon + '</span>' +
+      '<span class="subcategory-card-info"><strong>' + escapeHTML(name) +
+      '</strong><small>' + Number(count) + ' منتجات</small></span><span class="category-card-arrow">←</span></button>';
+  }).join("");
 }
 
 function filterSubcategory(subcategory) {
   selectedSubcategory = String(subcategory || "");
+  renderSubcategoryFilters();
+  loadProducts(true);
+  const productArea = document.getElementById("productArea");
+  if (productArea) setTimeout(() => productArea.scrollIntoView({behavior:"smooth",block:"start"}), 60);
+}
+
+function backToSubcategories() {
+  selectedSubcategory = "";
+  products = [];
+  hasMoreProducts = false;
   renderSubcategoryFilters();
   loadProducts(true);
 }
@@ -1782,13 +1813,11 @@ function setStoreBrowseView(browsing) {
 function filterCategory(category, element) {
   selectedCategory = category;
   selectedSubcategory = "";
+  products = [];
+  hasMoreProducts = false;
   const searchInput = document.getElementById("searchInput");
   if (searchInput) searchInput.value = "";
-  document.querySelectorAll(".category-card").forEach(item => {
-    const active = item.dataset.category === category;
-    item.classList.toggle("active", active);
-    item.setAttribute("aria-pressed", active ? "true" : "false");
-  });
+  renderSubcategoryFilters();
   renderCategoryCards();
   loadProducts(true);
   const productArea = document.getElementById("productArea");
@@ -1816,18 +1845,38 @@ function renderProducts() {
   const productArea = document.getElementById("productArea");
   const backButton = document.getElementById("backToCategories");
   const browsing = selectedCategory !== "all" || Boolean(search);
+  const subcategories = Object.entries(subcategoryCounts || {}).filter(([name, count]) => name && Number(count) > 0);
+  const showingSubcategories = !search && selectedCategory !== "all" && !selectedSubcategory && subcategories.length > 0;
+
   setStoreBrowseView(browsing);
   if (productArea) productArea.hidden = !browsing;
-  if (backButton) backButton.hidden = !browsing;
+  if (backButton) {
+    backButton.hidden = !browsing;
+    backButton.textContent = selectedSubcategory ? "← رجوع إلى الأقسام الفرعية" : "← رجوع إلى الأقسام الرئيسية";
+    backButton.onclick = selectedSubcategory ? backToSubcategories : backToCategories;
+  }
   const breadcrumb = document.getElementById("productBreadcrumb");
   const breadcrumbCategory = document.getElementById("breadcrumbCategory");
   if (breadcrumb) breadcrumb.hidden = !browsing;
-  if (breadcrumbCategory) breadcrumbCategory.textContent = search ? "نتائج البحث" : (categoryNames[selectedCategory] || selectedCategory || "المنتجات");
+  if (breadcrumbCategory) breadcrumbCategory.textContent = search ? "نتائج البحث" :
+    (categoryNames[selectedCategory] || selectedCategory || "المنتجات") +
+    (selectedSubcategory ? " ← " + selectedSubcategory : "");
   renderDisplayAreas(search);
+
   const title = document.getElementById("productsTitle");
-  if (title) title.textContent = search ? "نتائج البحث" : (categoryNames[selectedCategory] || selectedCategory || "المنتجات");
+  if (title) title.textContent = search ? "نتائج البحث" :
+    (showingSubcategories ? "اختار القسم الفرعي" : (selectedSubcategory || categoryNames[selectedCategory] || selectedCategory || "المنتجات"));
   const count = document.getElementById("productsCount");
-  if (count) count.textContent = browsing ? products.length + " من " + totalProducts + " منتج" : "اختر قسماً لعرض منتجاته";
+  if (count) count.textContent = search ? products.length + " من " + totalProducts + " منتج" :
+    (showingSubcategories ? subcategories.length + " أقسام فرعية — اختار ما تحتاجه" : products.length + " من " + totalProducts + " منتج");
+
+  if (showingSubcategories) {
+    container.replaceChildren();
+    const loadMore = document.getElementById("loadMoreProducts");
+    if (loadMore) loadMore.hidden = true;
+    renderSubcategoryFilters();
+    return;
+  }
   if (!browsing) { container.replaceChildren(); return; }
   if (!products.length) { container.innerHTML = '<div class="empty">لا توجد منتجات مطابقة حالياً ❤️</div>'; return; }
   container.innerHTML = '<div class="group-products search-products">' + products.map(productCard).join("") + '</div>';
