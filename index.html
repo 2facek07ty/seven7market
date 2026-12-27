@@ -1672,14 +1672,6 @@ function syncCartWithProducts() {
   saveCart();
 }
 
-function getDate(product) {
-  if (!product.created_at) return 0;
-
-  const date = new Date(product.created_at).getTime();
-
-  return Number.isNaN(date) ? 0 : date;
-}
-
 function renderRecentProducts() {
   const container = document.getElementById("recentProducts");
   const section = container.closest(".new-section");
