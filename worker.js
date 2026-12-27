@@ -955,8 +955,8 @@ export default {
                 (bp.is_available = 1 AND bp.stock_quantity > 0)
                 OR EXISTS (SELECT 1 FROM products child WHERE child.parent_product_id = p.id)
               )
-              AND (? = '' OR p.category = ?)
-              AND (? = '' OR p.subcategory = ?)
+              AND (? = '' OR lower(trim(p.category)) = lower(trim(?)))
+              AND (? = '' OR lower(trim(p.subcategory)) = lower(trim(?)))
               AND (
                 ? = '' OR lower(p.name) LIKE lower(?)
                 OR lower(COALESCE(p.description, '')) LIKE lower(?)
@@ -988,7 +988,7 @@ export default {
             `).bind(activeBranchId, category, category, subcategory, subcategory, search, searchLike, searchLike, searchLike, limit, offset).all();
 
             const categoryResult = await env.DB.prepare(`
-              SELECT p.category, COUNT(*) AS total
+              SELECT MIN(trim(p.category)) AS category, COUNT(*) AS total
               FROM products p
               LEFT JOIN branch_products bp ON bp.product_id = p.id
                 AND bp.branch_id = COALESCE(?, (SELECT id FROM branches WHERE is_active = 1 ORDER BY id LIMIT 1))
@@ -1003,15 +1003,15 @@ export default {
                       AND cbp.is_available = 1 AND cbp.stock_quantity > 0
                   )
                 )
-              GROUP BY p.category
+              GROUP BY lower(trim(p.category))
             `).bind(activeBranchId, activeBranchId).all();
 
             const subcategoryResult = await env.DB.prepare(`
-              SELECT p.subcategory, COUNT(*) AS total
+              SELECT MIN(trim(p.subcategory)) AS subcategory, COUNT(*) AS total
               FROM products p
               LEFT JOIN branch_products bp ON bp.product_id = p.id
                 AND bp.branch_id = COALESCE(?, (SELECT id FROM branches WHERE is_active = 1 ORDER BY id LIMIT 1))
-              WHERE p.parent_product_id IS NULL AND p.category = ? AND p.subcategory <> ''
+              WHERE p.parent_product_id IS NULL AND lower(trim(p.category)) = lower(trim(?)) AND trim(p.subcategory) <> ''
                 AND (
                   (bp.is_available = 1 AND bp.stock_quantity > 0)
                   OR EXISTS (
@@ -1021,7 +1021,7 @@ export default {
                       AND cbp.is_available = 1 AND cbp.stock_quantity > 0
                   )
                 )
-              GROUP BY p.subcategory ORDER BY p.subcategory
+              GROUP BY lower(trim(p.subcategory)) ORDER BY MIN(trim(p.subcategory))
             `).bind(activeBranchId, category, activeBranchId).all();
 
             const recentResult = await env.DB.prepare(`
