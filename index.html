@@ -1449,10 +1449,8 @@ function renderSubcategoryFilters() {
   const entries = Object.entries(subcategoryCounts || {}).filter(([name, count]) => name && Number(count) > 0);
   if (selectedCategory === "all" || !entries.length) { host.hidden = true; host.innerHTML = ""; return; }
   host.hidden = false;
-  const total = categoryProductCount(selectedCategory);
-  const allButton = '<button type="button" class="subcategory-chip subcategory-all' + (selectedSubcategory ? '' : ' active') + '" data-subcategory="" onclick="filterSubcategory(this.dataset.subcategory)" aria-pressed="' + (!selectedSubcategory) + '"><strong>جميع المنتجات</strong><small>' + total + ' منتج</small></button>';
   const tiles = entries.map(([name, count]) => '<button type="button" class="subcategory-chip' + (selectedSubcategory === name ? ' active' : '') + '" data-subcategory="' + escapeHTML(name) + '" onclick="filterSubcategory(this.dataset.subcategory)" aria-pressed="' + (selectedSubcategory === name) + '"><strong>' + escapeHTML(name) + '</strong><small>' + Number(count) + ' منتج</small></button>').join('');
-  host.innerHTML = allButton + tiles;
+  host.innerHTML = tiles;
 }
 
 function filterSubcategory(subcategory) {
@@ -1769,12 +1767,14 @@ function renderProducts() {
   renderDisplayAreas(search);
   const title = document.getElementById("productsTitle");
   if (title) title.textContent = search ? "نتائج البحث" : (categoryNames[selectedCategory] || selectedCategory || "المنتجات");
-  const count = document.getElementById("productsCount");
-  if (count) count.textContent = browsing ? products.length + " من " + totalProducts + " منتج" : "اختر قسماً لعرض منتجاته";
-  if (!browsing) { container.replaceChildren(); return; }
   const needsSubcategoryChoice = selectedCategory !== "all" &&
     !selectedSubcategory &&
     Object.values(subcategoryCounts || {}).some(count => Number(count) > 0);
+  const count = document.getElementById("productsCount");
+  if (count) count.textContent = needsSubcategoryChoice
+    ? "اختر قسماً فرعياً لعرض المنتجات"
+    : browsing ? products.length + " من " + totalProducts + " منتج" : "اختر قسماً لعرض منتجاته";
+  if (!browsing) { container.replaceChildren(); return; }
   if (needsSubcategoryChoice) {
     container.innerHTML = '<div class="empty">اختر أحد الأقسام أعلاه لعرض منتجاته ❤️</div>';
     const loadMore = document.getElementById("loadMoreProducts");
