@@ -1253,7 +1253,6 @@ button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid #e7bd
         <h2>تسوق حسب الأقسام</h2>
         <p>كل ما تحتاجه، مرتب لك في مكان واحد</p>
       </div>
-      <button type="button" class="show-all-categories" id="showAllCategories" onclick="toggleAllCategories()" aria-expanded="false">عرض جميع الأقسام <span>←</span></button>
     </div>
     <div class="category-cards" id="categoryGrid" aria-live="polite"></div>
     <div class="seasonal-category" id="seasonalCategory" hidden>
@@ -1429,7 +1428,6 @@ const displayAreaNames = {
   birthday_corner:"ركن المناسبات",
   personal_care_corner:"ركن العناية الشخصية"
 };
-let showAllCategories = false;
 let categoryImages = {};
 function getDisplayAreas(product) {
   if (Array.isArray(product.display_areas)) return product.display_areas;
@@ -1492,16 +1490,8 @@ function renderCategoryCards() {
       </button>`;
   }).join("");
 
-  const showAllButton = document.getElementById("showAllCategories");
-  if (showAllButton) showAllButton.hidden = true;
-
   const seasonal = document.getElementById("seasonalCategory");
   if (seasonal) seasonal.hidden = categoryProductCount("birthday") === 0;
-}
-
-function toggleAllCategories() {
-  showAllCategories = !showAllCategories;
-  renderCategoryCards();
 }
 
 function renderSubcategoryFilters() {
