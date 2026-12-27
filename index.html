@@ -1486,7 +1486,7 @@ function renderSubcategoryFilters() {
   Object.entries(subcategoryCounts || {}).forEach(([name, count]) => {
     const label = String(name || "").trim().replace(/\s+/g, " ");
     const key = normalizeCategoryKey(label);
-    if (!key || Number(count) <= 0) return;
+    if (!key || !Number.isFinite(Number(count)) || Number(count) < 0) return;
     const existing = uniqueEntries.get(key);
     uniqueEntries.set(key, {
       name: existing ? existing.name : label,
