@@ -1726,7 +1726,11 @@ async function loadProducts(reset = true) {
     renderOffers();
     renderCart();
     if (loadMoreButton) {
-      loadMoreButton.hidden = !hasMoreProducts;
+      const awaitingSubcategory = selectedCategory !== "all" &&
+        !selectedSubcategory &&
+        !document.getElementById("searchInput").value.trim() &&
+        Object.values(subcategoryCounts || {}).some(count => Number(count) > 0);
+      loadMoreButton.hidden = !hasMoreProducts || awaitingSubcategory;
       loadMoreButton.disabled = false;
       loadMoreButton.textContent = "عرض المزيد من المنتجات";
     }
