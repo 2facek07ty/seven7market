@@ -1007,12 +1007,8 @@ export default {
             `).bind(activeBranchId, activeBranchId).all();
 
             const subcategoryResult = await env.DB.prepare(`
-              SELECT MIN(trim(p.subcategory)) AS subcategory, COUNT(*) AS total
-              FROM products p
-              LEFT JOIN branch_products bp ON bp.product_id = p.id
-                AND bp.branch_id = COALESCE(?, (SELECT id FROM branches WHERE is_active = 1 ORDER BY id LIMIT 1))
-              WHERE p.parent_product_id IS NULL AND lower(trim(p.category)) = lower(trim(?)) AND trim(p.subcategory) <> ''
-                AND (
+              SELECT c.name AS subcategory,
+                COUNT(CASE WHEN
                   (bp.is_available = 1 AND bp.stock_quantity > 0)
                   OR EXISTS (
                     SELECT 1 FROM products child JOIN branch_products cbp ON cbp.product_id = child.id
@@ -1020,9 +1016,17 @@ export default {
                       AND cbp.branch_id = COALESCE(?, (SELECT id FROM branches WHERE is_active = 1 ORDER BY id LIMIT 1))
                       AND cbp.is_available = 1 AND cbp.stock_quantity > 0
                   )
-                )
-              GROUP BY lower(trim(p.subcategory)) ORDER BY MIN(trim(p.subcategory))
-            `).bind(activeBranchId, category, activeBranchId).all();
+                THEN p.id END) AS total
+              FROM product_categories c
+              LEFT JOIN products p ON p.parent_product_id IS NULL
+                AND lower(trim(p.category)) = lower(trim(c.parent_name))
+                AND lower(trim(p.subcategory)) = lower(trim(c.name))
+              LEFT JOIN branch_products bp ON bp.product_id = p.id
+                AND bp.branch_id = COALESCE(?, (SELECT id FROM branches WHERE is_active = 1 ORDER BY id LIMIT 1))
+              WHERE lower(trim(c.parent_name)) = lower(trim(?))
+              GROUP BY c.id, c.name
+              ORDER BY c.name
+            `).bind(activeBranchId, activeBranchId, category).all();
 
             const recentResult = await env.DB.prepare(`
               SELECT p.id, p.name, bp.price, p.category, p.subcategory, p.image, p.description,
