@@ -415,6 +415,9 @@ footer{border-top:1px solid #e9e9ed;background:#fff;color:#777;padding:30px 15px
 
 
 /* Clean professional storefront + rotating campaign hero */
+.image-fallback{display:flex!important;align-items:center;justify-content:center;font-size:42px;color:#a9001e;background:#fff5f6!important}
+.ad-slide.image-unavailable{background:linear-gradient(115deg,#a9001e 0%,#c90024 52%,#262326 100%)}
+.ad-slide.image-unavailable .hero-copy{position:relative;z-index:2}
 .hero-carousel{
   position:relative;display:block;min-height:330px;padding:0;overflow:hidden;
   background:#202126;border-radius:24px;isolation:isolate
@@ -627,8 +630,6 @@ header{
 .category-eyebrow{display:block;color:#bd1835;font-size:10px;font-weight:900;letter-spacing:1.1px;margin-bottom:6px}
 .category-discovery-heading h2{margin:0;color:#19191d;font-size:22px;font-weight:900}
 .category-discovery-heading p{margin:6px 0 0;color:#77717a;font-size:12px}
-.show-all-categories{border:1px solid #f0d6dc;background:#fff7f8;color:#a91430;border-radius:11px;padding:11px 14px;font-weight:800;font-size:12px;cursor:pointer;white-space:nowrap}
-.show-all-categories span{margin-right:7px}
 .category-cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:13px}
 .category-card{position:relative;display:flex;align-items:center;gap:13px;min-width:0;padding:12px;border:1px solid #eee9eb;border-radius:16px;background:#fff;text-align:right;cursor:pointer;transition:transform .18s,border-color .18s,box-shadow .18s;}
 .category-card:hover,.category-card.active{transform:translateY(-2px);border-color:#e8bdc6;box-shadow:0 10px 24px #c9002410}
@@ -895,6 +896,17 @@ button,input,select,textarea{font:inherit}
 
 .subcategory-filters{display:flex;flex-wrap:wrap;gap:9px;margin:0 0 18px;padding:4px 0}.subcategory-filters[hidden]{display:none}.subcategory-chip{border:1px solid #e5e5e5;background:#fff;color:#333;border-radius:999px;padding:9px 14px;font:inherit;font-size:13px;cursor:pointer}.subcategory-chip small{display:inline-block;margin-inline-start:5px;color:#888}.subcategory-chip.active{background:#c90024;border-color:#c90024;color:#fff}.subcategory-chip.active small{color:#fff}
 
+
+/* Subcategory-first browsing: show tidy square cards before product listings */
+.subcategory-filters{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:0 0 20px;padding:2px 0}
+.subcategory-card{display:flex;align-items:center;gap:10px;min-width:0;min-height:82px;padding:11px;border:1px solid #eee9eb;border-radius:15px;background:#fff;text-align:right;cursor:pointer;transition:transform .18s,border-color .18s,box-shadow .18s}
+.subcategory-card:hover{transform:translateY(-2px);border-color:#e7bd62;box-shadow:0 8px 20px #76000d10}
+.subcategory-card-art{display:grid;place-items:center;flex:0 0 48px;width:48px;height:48px;border-radius:13px;background:linear-gradient(145deg,#fff5df,#f8eeee);font-size:25px}
+.subcategory-card-info{display:flex;flex-direction:column;gap:5px;min-width:0}
+.subcategory-card-info strong{font-size:13px;line-height:1.4;color:#28252a}
+.subcategory-card-info small{font-size:10px;color:#8b858b}
+@media(max-width:480px){.subcategory-filters{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.subcategory-card{min-height:74px;padding:9px}.subcategory-card-art{flex-basis:42px;width:42px;height:42px;font-size:22px}.subcategory-card-info strong{font-size:12px}}
+
 /* Compact image-led managed campaign carousel */
 .hero-carousel{min-height:210px!important;height:210px;border-radius:18px}
 .hero-slide{min-height:210px;padding:24px 34px 52px!important;gap:18px}
@@ -1097,6 +1109,41 @@ button,input,select,textarea{font:inherit}
 .tracking-cancelled{margin-top:14px;padding:12px;border-radius:10px;background:#fff1f2;color:#a9001e;font-size:13px;font-weight:800}
 @media(max-width:420px){.tracking-progress{padding:12px 8px}.tracking-steps{gap:3px}.tracking-step{font-size:9px}.tracking-step:before{width:22px;height:22px}.tracking-progress-note{font-size:11px}}
 
+
+/* SEVEN MARKET — gold identity and lightweight motion */
+:root{--gold:#e7bd62;--gold-light:#ffe8a6;--brand-burgundy:#76000d}
+.logo{
+  color:#8b0012;
+  background:linear-gradient(110deg,#9b6b20 0%,#f4d77f 35%,#b8862f 65%,#f9e7a4 100%);
+  -webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;
+  filter:drop-shadow(0 1px 0 #7a4b1720)
+}
+.brand-sub{color:#8a6a3a}
+.hero{background:radial-gradient(circle at 15% 22%,#f7d98a22 0 2px,transparent 3px),linear-gradient(118deg,#65000b 0%,#990018 48%,#252126 100%)}
+.hero:before{border-color:#f2d38c35;box-shadow:0 0 0 35px #f2d38c0c,0 0 0 75px #f2d38c08}
+.hero-kicker{border-color:#f4d78a66;color:#ffe9b0}
+.hero-cta{color:#7b0010;box-shadow:0 5px 16px #0002}
+.product{animation:seven-card-in .42s both;transform-origin:center bottom}
+.product:nth-child(2n){animation-delay:35ms}
+.product:nth-child(3n){animation-delay:70ms}
+.product:nth-child(4n){animation-delay:105ms}
+.product:active{transform:scale(.985)}
+.product-image img{transition:transform .28s ease,filter .28s ease}
+.product:hover .product-image img{transform:scale(1.055);filter:saturate(1.06)}
+.add-button{transition:transform .18s ease,box-shadow .18s ease,background .18s ease}
+.add-button:active{transform:scale(.96);box-shadow:0 0 0 4px #c9002418}
+.cart-button:active{transform:scale(.96)}
+.weekly-mark{border-color:#f1d38a;color:#ffe5a0;animation:seven-float 4s ease-in-out infinite}
+.hero-art{animation:seven-float 5s ease-in-out infinite}
+button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid #e7bd62;outline-offset:3px}
+@keyframes seven-card-in{from{opacity:0;transform:translateY(12px) scale(.99)}to{opacity:1;transform:translateY(0) scale(1)}}
+@keyframes seven-float{0%,100%{translate:0 0}50%{translate:0 -6px}}
+@media(prefers-reduced-motion:reduce){
+  *,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
+}
+
+.brand-logo{display:block;width:min(100%,250px);height:auto;max-height:48px;object-fit:contain;object-position:left center;filter:drop-shadow(0 1px 2px #35000655)}
+@media(max-width:480px){.brand-logo{width:min(100%,190px);max-height:38px}}
 </style>
 </head>
 
@@ -1106,7 +1153,7 @@ button,input,select,textarea{font:inherit}
   <div class="brand">
     
     <div class="brand-copy">
-      <div class="logo" aria-label="SEVEN MARKET">SEVEN MARKET</div>
+      <img class="brand-logo" src="data:image/webp;base64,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" alt="SEVEN MARKET" width="620" height="100" decoding="async">
       <div class="brand-sub">TANGER · YOUR DAILY MARKET</div>
     </div>
   </div>
@@ -1204,7 +1251,6 @@ button,input,select,textarea{font:inherit}
         <h2>تسوق حسب الأقسام</h2>
         <p>كل ما تحتاجه، مرتب لك في مكان واحد</p>
       </div>
-      <button type="button" class="show-all-categories" id="showAllCategories" onclick="toggleAllCategories()" aria-expanded="false">عرض جميع الأقسام <span>←</span></button>
     </div>
     <div class="category-cards" id="categoryGrid" aria-live="polite"></div>
     <div class="seasonal-category" id="seasonalCategory" hidden>
@@ -1334,6 +1380,8 @@ let totalProducts = 0;
 let currentPage = 1;
 let hasMoreProducts = false;
 let isLoadingProducts = false;
+let productsRequestId = 0;
+let productsRequestController = null;
 let searchRequestTimer = null;
 const PRODUCTS_PER_PAGE = 24;
 
@@ -1378,7 +1426,6 @@ const displayAreaNames = {
   birthday_corner:"ركن المناسبات",
   personal_care_corner:"ركن العناية الشخصية"
 };
-let showAllCategories = false;
 let categoryImages = {};
 function getDisplayAreas(product) {
   if (Array.isArray(product.display_areas)) return product.display_areas;
@@ -1441,32 +1488,44 @@ function renderCategoryCards() {
       </button>`;
   }).join("");
 
-  const showAllButton = document.getElementById("showAllCategories");
-  if (showAllButton) showAllButton.hidden = true;
-
   const seasonal = document.getElementById("seasonalCategory");
   if (seasonal) seasonal.hidden = categoryProductCount("birthday") === 0;
-}
-
-function toggleAllCategories() {
-  showAllCategories = !showAllCategories;
-  renderCategoryCards();
 }
 
 function renderSubcategoryFilters() {
   const host = document.getElementById("subcategoryFilters");
   if (!host) return;
-  const entries = Object.entries(subcategoryCounts || {}).filter(([name, count]) => name && Number(count) > 0);
-  if (selectedCategory === "all" || !entries.length) { host.hidden = true; host.innerHTML = ""; return; }
+  const entries = Object.entries(subcategoryCounts || {})
+    .filter(([name, count]) => String(name).trim() && Number(count) > 0)
+    .sort(([a], [b]) => String(a).localeCompare(String(b), "ar"));
+  if (selectedCategory === "all" || selectedSubcategory || !entries.length) {
+    host.hidden = true;
+    host.replaceChildren();
+    return;
+  }
   host.hidden = false;
-  const total = categoryProductCount(selectedCategory);
-  const allButton = '<button type="button" class="subcategory-chip' + (selectedSubcategory ? '' : ' active') + '" data-subcategory="" onclick="filterSubcategory(this.dataset.subcategory)">الكل <small>' + total + '</small></button>';
-  const chips = entries.map(([name, count]) => '<button type="button" class="subcategory-chip' + (selectedSubcategory === name ? ' active' : '') + '" data-subcategory="' + escapeHTML(name) + '" onclick="filterSubcategory(this.dataset.subcategory)">' + escapeHTML(name) + ' <small>' + Number(count) + '</small></button>').join('');
-  host.innerHTML = allButton + chips;
+  host.innerHTML = entries.map(([name, count]) => {
+    const icon = icons[name] || "🛍️";
+    return '<button type="button" class="subcategory-card" data-subcategory="' + escapeHTML(name) +
+      '" onclick="filterSubcategory(this.dataset.subcategory)">' +
+      '<span class="subcategory-card-art">' + icon + '</span>' +
+      '<span class="subcategory-card-info"><strong>' + escapeHTML(name) +
+      '</strong><small>' + Number(count) + ' منتجات</small></span><span class="category-card-arrow">←</span></button>';
+  }).join("");
 }
 
 function filterSubcategory(subcategory) {
   selectedSubcategory = String(subcategory || "");
+  renderSubcategoryFilters();
+  loadProducts(true);
+  const productArea = document.getElementById("productArea");
+  if (productArea) setTimeout(() => productArea.scrollIntoView({behavior:"smooth",block:"start"}), 60);
+}
+
+function backToSubcategories() {
+  selectedSubcategory = "";
+  products = [];
+  hasMoreProducts = false;
   renderSubcategoryFilters();
   loadProducts(true);
 }
@@ -1542,9 +1601,9 @@ function getProductPrice(product) {
 }
 
 function getImage(product) {
-  return product.image
-    ? `<img src="${escapeHTML(product.image)}" alt="${escapeHTML(product.name)}" loading="lazy" decoding="async">`
-    : (icons[product.category] || "🛍️");
+  const image = typeof product.image === "string" ? product.image.trim() : "";
+  if (!image) return icons[product.category] || "🛍️";
+  return `<img src="${escapeHTML(image)}" alt="${escapeHTML(product.name)}" loading="lazy" decoding="async" onerror="this.onerror=null;this.remove();this.parentElement.classList.add('image-fallback');this.parentElement.insertAdjacentText('afterbegin','🛍️');">`;
 }
 
 function getSellableProduct(id) {
@@ -1611,7 +1670,9 @@ function productCard(product) {
 }
 
 async function loadProducts(reset = true) {
-  if (isLoadingProducts) return;
+  const requestId = ++productsRequestId;
+  if (productsRequestController) productsRequestController.abort();
+  const controller = new AbortController();
   const container = document.getElementById("products");
   const loadMoreButton = document.getElementById("loadMoreProducts");
   const search = document.getElementById("searchInput").value.trim();
@@ -1631,9 +1692,10 @@ async function loadProducts(reset = true) {
     if (selectedCategory !== "all") params.set("category", selectedCategory);
     if (selectedSubcategory) params.set("subcategory", selectedSubcategory);
     if (search) params.set("search", search);
-    const response = await fetch("/api/products?" + params.toString(), {cache:"no-store"});
+    const response = await fetch("/api/products?" + params.toString(), {cache:"no-store", signal:controller.signal});
     if (!response.ok) throw new Error("API error");
     const data = await response.json();
+    if (requestId !== productsRequestId) return;
     if (!data || !Array.isArray(data.items)) throw new Error("Invalid data");
     products = reset ? data.items : [...products, ...data.items];
     currentPage = Number(data.page || 1);
@@ -1652,18 +1714,26 @@ async function loadProducts(reset = true) {
     renderOffers();
     renderCart();
     if (loadMoreButton) {
-      loadMoreButton.hidden = !hasMoreProducts;
+      const awaitingSubcategory = selectedCategory !== "all" &&
+        !selectedSubcategory &&
+        !document.getElementById("searchInput").value.trim() &&
+        Object.values(subcategoryCounts || {}).some(count => Number(count) > 0);
+      loadMoreButton.hidden = !hasMoreProducts || awaitingSubcategory;
       loadMoreButton.disabled = false;
       loadMoreButton.textContent = "عرض المزيد من المنتجات";
     }
   } catch (error) {
+    if (requestId !== productsRequestId || error.name === "AbortError") return;
     if (reset && container) container.innerHTML = '<div class="empty">تعذر تحميل المنتجات. حاول تحديث الصفحة.</div>';
     else if (loadMoreButton) {
       loadMoreButton.disabled = false;
       loadMoreButton.textContent = "حاول تحميل المزيد";
     }
   } finally {
-    isLoadingProducts = false;
+    if (requestId === productsRequestId) {
+      isLoadingProducts = false;
+      productsRequestController = null;
+    }
   }
 }
 
@@ -1735,13 +1805,11 @@ function setStoreBrowseView(browsing) {
 function filterCategory(category, element) {
   selectedCategory = category;
   selectedSubcategory = "";
+  products = [];
+  hasMoreProducts = false;
   const searchInput = document.getElementById("searchInput");
   if (searchInput) searchInput.value = "";
-  document.querySelectorAll(".category-card").forEach(item => {
-    const active = item.dataset.category === category;
-    item.classList.toggle("active", active);
-    item.setAttribute("aria-pressed", active ? "true" : "false");
-  });
+  renderSubcategoryFilters();
   renderCategoryCards();
   loadProducts(true);
   const productArea = document.getElementById("productArea");
@@ -1769,18 +1837,38 @@ function renderProducts() {
   const productArea = document.getElementById("productArea");
   const backButton = document.getElementById("backToCategories");
   const browsing = selectedCategory !== "all" || Boolean(search);
+  const subcategories = Object.entries(subcategoryCounts || {}).filter(([name, count]) => name && Number(count) > 0);
+  const showingSubcategories = !search && selectedCategory !== "all" && !selectedSubcategory && subcategories.length > 0;
+
   setStoreBrowseView(browsing);
   if (productArea) productArea.hidden = !browsing;
-  if (backButton) backButton.hidden = !browsing;
+  if (backButton) {
+    backButton.hidden = !browsing;
+    backButton.textContent = selectedSubcategory ? "← رجوع إلى الأقسام الفرعية" : "← رجوع إلى الأقسام الرئيسية";
+    backButton.onclick = selectedSubcategory ? backToSubcategories : backToCategories;
+  }
   const breadcrumb = document.getElementById("productBreadcrumb");
   const breadcrumbCategory = document.getElementById("breadcrumbCategory");
   if (breadcrumb) breadcrumb.hidden = !browsing;
-  if (breadcrumbCategory) breadcrumbCategory.textContent = search ? "نتائج البحث" : (categoryNames[selectedCategory] || selectedCategory || "المنتجات");
+  if (breadcrumbCategory) breadcrumbCategory.textContent = search ? "نتائج البحث" :
+    (categoryNames[selectedCategory] || selectedCategory || "المنتجات") +
+    (selectedSubcategory ? " ← " + selectedSubcategory : "");
   renderDisplayAreas(search);
+
   const title = document.getElementById("productsTitle");
-  if (title) title.textContent = search ? "نتائج البحث" : (categoryNames[selectedCategory] || selectedCategory || "المنتجات");
+  if (title) title.textContent = search ? "نتائج البحث" :
+    (showingSubcategories ? "اختار القسم الفرعي" : (selectedSubcategory || categoryNames[selectedCategory] || selectedCategory || "المنتجات"));
   const count = document.getElementById("productsCount");
-  if (count) count.textContent = browsing ? products.length + " من " + totalProducts + " منتج" : "اختر قسماً لعرض منتجاته";
+  if (count) count.textContent = search ? products.length + " من " + totalProducts + " منتج" :
+    (showingSubcategories ? subcategories.length + " أقسام فرعية — اختار ما تحتاجه" : products.length + " من " + totalProducts + " منتج");
+
+  if (showingSubcategories) {
+    container.replaceChildren();
+    const loadMore = document.getElementById("loadMoreProducts");
+    if (loadMore) loadMore.hidden = true;
+    renderSubcategoryFilters();
+    return;
+  }
   if (!browsing) { container.replaceChildren(); return; }
   if (!products.length) { container.innerHTML = '<div class="empty">لا توجد منتجات مطابقة حالياً ❤️</div>'; return; }
   container.innerHTML = '<div class="group-products search-products">' + products.map(productCard).join("") + '</div>';
@@ -1905,6 +1993,22 @@ function loadSavedCart() {
   renderCart();
 }
 
+function showAddedToCartNotice(product) {
+  let notice = document.getElementById("addedToCartNotice");
+  if (!notice) {
+    notice = document.createElement("div");
+    notice.id = "addedToCartNotice";
+    notice.setAttribute("role", "status");
+    notice.setAttribute("aria-live", "polite");
+    Object.assign(notice.style, {position:"fixed",right:"50%",bottom:"24px",transform:"translateX(50%)",zIndex:"10000",maxWidth:"calc(100vw - 32px)",padding:"12px 18px",borderRadius:"12px",background:"#202124",color:"#fff",boxShadow:"0 8px 24px #0003",fontSize:"14px",fontWeight:"bold",textAlign:"center",opacity:"0",transition:"opacity .18s ease"});
+    document.body.appendChild(notice);
+  }
+  notice.textContent = "✓ تمت إضافة " + (product.name || "المنتج") + " إلى السلة";
+  notice.style.opacity = "1";
+  if (notice.hideTimer) clearTimeout(notice.hideTimer);
+  notice.hideTimer = setTimeout(() => { notice.style.opacity = "0"; }, 1900);
+}
+
 function addToCart(id) {
   const product = getSellableProduct(id);
 
@@ -1938,7 +2042,7 @@ function addToCart(id) {
 
   renderCart();
   saveCart();
-  openCart();
+  showAddedToCartNotice(product);
 }
 
 function changeQuantity(id, amount) {
@@ -2363,15 +2467,20 @@ async function loadHeroAds() {
     if (!response.ok) return;
     const ads = await response.json();
     if (!Array.isArray(ads) || !ads.length) return;
-    const slides = ads.map((ad,index) => {
+    const validAds = ads.filter(ad => {
+      const image = typeof ad.image_url === "string" ? ad.image_url.trim() : "";
+      return image.startsWith("https://") || image.startsWith("/");
+    });
+    if (!validAds.length) return;
+    const slides = validAds.map((ad,index) => {
       const title = escapeHTML(ad.title || "");
       const description = escapeHTML(ad.description || "");
-      const image = escapeHTML(ad.image_url || "");
+      const image = escapeHTML(ad.image_url.trim());
       const href = typeof ad.link_url === "string" &&
         (ad.link_url.startsWith("/") || ad.link_url.startsWith("https://") || ad.link_url === "#shop")
         ? escapeHTML(ad.link_url) : "#shop";
       return '<div class="hero-slide ad-slide ' + (index === 0 ? "is-active" : "") + '" data-slide="' + index + '" aria-hidden="' + (index === 0 ? "false" : "true") + '">' +
-        '<img class="ad-image" src="' + image + '" alt="" loading="' + (index === 0 ? "eager" : "lazy") + '">' +
+        '<img class="ad-image" src="' + image + '" alt="" loading="' + (index === 0 ? "eager" : "lazy") + '" onerror="this.onerror=null;this.hidden=true;this.closest(\'.ad-slide\').classList.add(\'image-unavailable\')">' +
         '<div class="hero-copy"><span class="hero-kicker">SEVEN MARKET TANGER</span><h1>' + title + '</h1>' +
         (description ? '<p>' + description + '</p>' : "") +
         '<div class="hero-actions"><a class="hero-cta" href="' + href + '">اكتشف العرض ←</a></div></div></div>';
@@ -2501,6 +2610,24 @@ function renderTrackingProgress(resultBox, data) {
     ? "طريقة الاستلام: من المتجر"
     : "طريقة الاستلام: التوصيل";
   resultBox.appendChild(method);
+
+  const feePending = data.delivery_method === "delivery" && data.delivery_fee_confirmed !== true;
+  const orderSummary = document.createElement("div");
+  orderSummary.style.cssText = "margin-top:12px;padding:12px;background:#fff;border:1px solid #e8e8e8;border-radius:10px;font-size:13px;line-height:1.9";
+  const subtotalLine = document.createElement("div");
+  subtotalLine.textContent = "مجموع المنتجات: " + Number(data.subtotal || 0).toFixed(2) + " درهم";
+  const feeLine = document.createElement("div");
+  feeLine.textContent = feePending
+    ? "رسوم التوصيل: في انتظار التأكيد"
+    : "رسوم التوصيل: " + Number(data.delivery_fee || 0).toFixed(2) + " درهم";
+  const totalLine = document.createElement("strong");
+  totalLine.style.display = "block";
+  totalLine.style.marginTop = "5px";
+  totalLine.textContent = feePending
+    ? "المبلغ النهائي: سيتم تأكيده من المتجر قبل التحضير"
+    : "المبلغ النهائي: " + Number(data.total || 0).toFixed(2) + " درهم";
+  orderSummary.append(subtotalLine, feeLine, totalLine);
+  resultBox.appendChild(orderSummary);
 
   if (data.status === "cancelled") {
     const cancelled = document.createElement("div");
