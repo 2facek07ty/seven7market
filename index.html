@@ -1237,7 +1237,7 @@ button,input,select,textarea{font:inherit}
   <div class="layout" id="shop">
     <section id="productArea" hidden>
       <div class="product-breadcrumb" id="productBreadcrumb">
-        <button type="button" onclick="backToCategories()" aria-label="الرجوع إلى الأقسام"><span class="breadcrumb-back-icon" aria-hidden="true">←</span><span>رجوع</span></button>
+        <button type="button" onclick="backToCategories()" aria-label="الرجوع إلى الأقسام"><span class="breadcrumb-back-icon" aria-hidden="true">→</span><span>رجوع</span></button>
         <strong id="breadcrumbCategory">القسم</strong>
       </div>
       <div class="section-heading">
@@ -1532,15 +1532,13 @@ function renderSubcategoryFilters() {
   host.innerHTML = allButton + tiles;
 }
 
-function filterSubcategory(subcategory) {
+async function filterSubcategory(subcategory) {
   selectedSubcategory = String(subcategory || "");
   renderSubcategoryFilters();
-  loadProducts(true);
-  // Move the customer to the filtered products after choosing a subcategory.
-  const productArea = document.getElementById("productArea");
-  if (productArea) {
-    setTimeout(() => productArea.scrollIntoView({behavior:"smooth",block:"start"}), 100);
-  }
+  await loadProducts(true);
+  // After filtering, bring the actual product list into view, below the tiles.
+  const productList = document.getElementById("products");
+  if (productList) productList.scrollIntoView({behavior:"smooth",block:"start"});
 }
 
 function escapeHTML(value) {
@@ -1804,7 +1802,7 @@ function setStoreBrowseView(browsing) {
   if (searchWrap) searchWrap.hidden = false;
 }
 
-function filterCategory(category, element) {
+async function filterCategory(category, element) {
   selectedCategory = category;
   selectedSubcategory = "";
   const searchInput = document.getElementById("searchInput");
@@ -1815,9 +1813,10 @@ function filterCategory(category, element) {
     item.setAttribute("aria-pressed", active ? "true" : "false");
   });
   renderCategoryCards();
-  loadProducts(true);
+  await loadProducts(true);
+  // Align the selected category's products and filters consistently at the top.
   const productArea = document.getElementById("productArea");
-  if (productArea) setTimeout(() => productArea.scrollIntoView({behavior:"smooth",block:"start"}), 60);
+  if (productArea) productArea.scrollIntoView({behavior:"smooth",block:"start"});
 }
 
 function backToCategories() {
