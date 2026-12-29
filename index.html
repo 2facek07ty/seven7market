@@ -1449,7 +1449,7 @@ function renderCategoryCards() {
       <button type="button" class="category-card${active}" data-category="${escapeHTML(category)}" onclick="filterCategory(this.dataset.category,this)" aria-pressed="${selectedCategory === category}">
         <span class="category-card-art">${categoryArtwork}</span>
         <span class="category-card-info"><strong>${escapeHTML(categoryNames[category] || category)}</strong><small>${count} ${count === 1 ? "منتج" : "منتجات"}</small></span>
-        <span class="category-card-arrow">←</span>
+        <span class="category-card-arrow">→</span>
       </button>`;
   }).join("");
 
@@ -1529,16 +1529,29 @@ function renderSubcategoryFilters() {
   const total = categoryProductCount(selectedCategory);
   const allButton = `<button type="button" class="subcategory-chip${selectedSubcategory ? "" : " active"}" data-subcategory="" onclick="filterSubcategory(this.dataset.subcategory)"><span class="subcategory-icon">🛍️</span><strong>جميع المنتجات</strong><small>${total} منتج</small></button>`;
   const tiles = entries.map(({name,count}) => `<button type="button" class="subcategory-chip${selectedSubcategory === name ? " active" : ""}" data-subcategory="${escapeHTML(name)}" onclick="filterSubcategory(this.dataset.subcategory)"><span class="subcategory-icon">${subcategoryIcon(name)}</span><strong>${escapeHTML(name)}</strong><small>${count} منتج</small></button>`).join("");
-  host.innerHTML = allButton + tiles;
+  // Once a subcategory is selected, collapse the grid to avoid repeating tiles above the products.
+  const selectedEntry = entries.find(entry => entry.name === selectedSubcategory);
+  if (selectedEntry) {
+    host.innerHTML = `<div class="subcategory-chip active" aria-current="true"><span class="subcategory-icon">${subcategoryIcon(selectedEntry.name)}</span><strong>${escapeHTML(selectedEntry.name)}</strong><small>${selectedEntry.count} منتج</small></div><button type="button" class="subcategory-chip" onclick="showSubcategoryChoices()"><span class="subcategory-icon">☷</span><strong>تغيير الصنف</strong><small>عرض باقي الأقسام</small></button>`;
+  } else {
+    host.innerHTML = allButton + tiles;
+  }
 }
 
 async function filterSubcategory(subcategory) {
   selectedSubcategory = String(subcategory || "");
   renderSubcategoryFilters();
   await loadProducts(true);
-  // After filtering, bring the actual product list into view, below the tiles.
   const productList = document.getElementById("products");
   if (productList) productList.scrollIntoView({behavior:"smooth",block:"start"});
+}
+
+function showSubcategoryChoices() {
+  selectedSubcategory = "";
+  renderSubcategoryFilters();
+  loadProducts(true);
+  const filters = document.getElementById("subcategoryFilters");
+  if (filters) filters.scrollIntoView({behavior:"smooth",block:"start"});
 }
 
 function escapeHTML(value) {
