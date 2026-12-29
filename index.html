@@ -1479,6 +1479,15 @@ function subcategoryIcon(name) {
   if (/معطرات الجو|معطر الجو/.test(value)) return "🌸";
   if (/منظفات الأرضيات|الأرضيات|سانيكروة|sanicro/.test(value)) return "🧹";
 
+  // Food subcategories shown in the customer-facing tile grid.
+  if (/تونة|سردين|سمك/.test(value)) return "🐟";
+  if (/خميرة|خمار|خمارات/.test(value)) return "🥖";
+  if (/مركزات الطماطم|مركز الطماطم|طماطم|معجون الطماطم/.test(value)) return "🍅";
+  if (/بسكويت|ويفر/.test(value)) return "🍪";
+  if (/شوكولاتة|بدرة الشوكولاتة|كاكاو/.test(value)) return "🍫";
+  if (/ياوورت|ياغورت|حليبية|حليب/.test(value)) return "🥛";
+  if (/مربى|عسل/.test(value)) return "🍯";
+
   if (/سكر/.test(value)) return "🧂";
   if (/شاي|أتاي/.test(value)) return "🍵";
   if (/قهوة/.test(value)) return "☕";
@@ -1527,6 +1536,11 @@ function filterSubcategory(subcategory) {
   selectedSubcategory = String(subcategory || "");
   renderSubcategoryFilters();
   loadProducts(true);
+  // Move the customer to the filtered products after choosing a subcategory.
+  const productArea = document.getElementById("productArea");
+  if (productArea) {
+    setTimeout(() => productArea.scrollIntoView({behavior:"smooth",block:"start"}), 100);
+  }
 }
 
 function escapeHTML(value) {
