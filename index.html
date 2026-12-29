@@ -1467,41 +1467,41 @@ function toggleAllCategories() {
 function subcategoryIcon(name) {
   const value = normalizeCategoryKey(name);
 
-  // Specific product-category artwork comes before broad category matches.
+  // Cleaning and household
   if (/أكياس.*(أزبال|قمامة)|أكياس القمامة/.test(value)) return "🗑️";
   if (/أدوات التنظيف|معدات التنظيف|فرشاة|إسفنجة|كراطات|ممسحة/.test(value)) return "🧽";
-  if (/الصابون.*(البلدي|الغبرة|المعجون)|صابون.*(بلدي|غبرة|معجون)/.test(value)) return "🧼";
-  if (/الصابون السائل|صابون سائل/.test(value)) return "🫧";
-  if (/صابون.*(يدين|الأيدي)|صابون اليدين/.test(value)) return "🧴";
-  if (/صابون.*(تصبين|غسيل)|مسحوق الغسيل|مسحوق.*الغسيل/.test(value)) return "🧺";
-  if (/ماء جافيل|مطهر|مطهرات/.test(value)) return "🧴";
-  if (/منظف الزجاج|زجاج/.test(value)) return "🪟";
-  if (/معطرات الجو|معطر الجو/.test(value)) return "🌸";
-  if (/منظفات الأرضيات|الأرضيات|سانيكروة|sanicro/.test(value)) return "🧹";
+  if (/صابون/.test(value)) return "🧼";
+  if (/مسحوق الغسيل|ملابس|غسيل/.test(value)) return "🧺";
+  if (/جافيل|مطهر|منظف|تنظيف|سانيكروة/.test(value)) return "🧴";
+  if (/زجاج/.test(value)) return "🪟";
+  if (/معطر/.test(value)) return "🌸";
+  if (/مناديل|ورقيات/.test(value)) return "🧻";
 
-  // Food subcategories shown in the customer-facing tile grid.
-  if (/تونة|سردين|سمك/.test(value)) return "🐟";
+  // Food categories: give each common shelf a recognizable symbol.
+  if (/أرز|الارز|بقوليات|قطاني|عدس|حمص|لوبيا|فول/.test(value)) return "🫘";
+  if (/توابل|بهارات|إبزار|ابزار|فلفل|كمون|قرفة/.test(value)) return "🌶️";
+  if (/بيض/.test(value)) return "🥚";
+  if (/تونة|سردين|سمك|معلبات/.test(value)) return "🥫";
   if (/خميرة|خمار|خمارات/.test(value)) return "🥖";
-  if (/مركزات الطماطم|مركز الطماطم|طماطم|معجون الطماطم/.test(value)) return "🍅";
-  if (/بسكويت|ويفر/.test(value)) return "🍪";
-  if (/شوكولاتة|بدرة الشوكولاتة|كاكاو/.test(value)) return "🍫";
-  if (/ياوورت|ياغورت|حليبية|حليب/.test(value)) return "🥛";
+  if (/طماطم|مركزات|معجون/.test(value)) return "🍅";
+  if (/بسكويت|ويفر|حلويات/.test(value)) return "🍪";
+  if (/شوكولاتة|كاكاو/.test(value)) return "🍫";
+  if (/ياوورت|ياغورت|حليب|ألبان|جبن/.test(value)) return "🥛";
   if (/مربى|عسل/.test(value)) return "🍯";
-
   if (/سكر/.test(value)) return "🧂";
   if (/شاي|أتاي/.test(value)) return "🍵";
   if (/قهوة/.test(value)) return "☕";
-  if (/(زيت|زيوت)/.test(value)) return "🫒";
-  if (/(عجائن|كسكس|مكرونة|معكرونة|شعرية|سباغيتي|إندومي)/.test(value)) return "🍝";
-  if (/(معلبات|سردين)/.test(value)) return "🥫";
-  if (/(مربى|عسل)/.test(value)) return "🍯";
-  if (/(حليب|ألبان|جبن)/.test(value)) return "🥛";
-  if (/(تنظيف|صابون|منظف)/.test(value)) return "🧼";
-  if (/(شامبو|عناية|تجميل|صباغة|أظافر)/.test(value)) return "🧴";
-  if (/(بسكويت|حلويات|شوكولاتة)/.test(value)) return "🍫";
+  if (/زيت|زيوت|صلصات/.test(value)) return "🫒";
+  if (/عجائن|كسكس|مكرونة|معكرونة|شعرية|سباغيتي|إندومي|حبوب/.test(value)) return "🍝";
+  if (/عصير|مشروبات|ماء/.test(value)) return "🧃";
+  if (/فاكهة|فواكه/.test(value)) return "🍎";
+  if (/خضر|خضروات/.test(value)) return "🥕";
+  if (/شامبو|عناية|تجميل|صباغة|أظافر/.test(value)) return "🧴";
+  if (/أطفال|رضع|حفاضات|حفاظات/.test(value)) return "🍼";
+  if (/مدرسة|قرطاسية|أقلام/.test(value)) return "✏️";
+
   return "🛍️";
 }
-
 function renderSubcategoryFilters() {
   const host = document.getElementById("subcategoryFilters");
   if (!host) return;
