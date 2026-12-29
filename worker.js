@@ -215,7 +215,9 @@ async function ensureCategorySchema(db) {
     ["مستلزمات المنزل والتغليف", ""],
     ["النظافة النسائية", ""],
     ["التوابل والأعشاب", "مواد غذائية"],
-    ["الشاي والقهوة والسكر", "مواد غذائية"],
+    ["أتاي", "مواد غذائية"],
+    ["القهوة", "مواد غذائية"],
+    ["السكر", "مواد غذائية"],
     ["العجائن والكسكس", "مواد غذائية"],
     ["الزيوت", "مواد غذائية"],
     ["الصلصات", "مواد غذائية"],
@@ -955,8 +957,8 @@ export default {
                 (bp.is_available = 1 AND bp.stock_quantity > 0)
                 OR EXISTS (SELECT 1 FROM products child WHERE child.parent_product_id = p.id)
               )
-              AND (? = '' OR p.category = ?)
-              AND (? = '' OR p.subcategory = ?)
+              AND (? = '' OR lower(trim(p.category)) = lower(trim(?)))
+              AND (? = '' OR lower(trim(p.subcategory)) = lower(trim(?)))
               AND (
                 ? = '' OR lower(p.name) LIKE lower(?)
                 OR lower(COALESCE(p.description, '')) LIKE lower(?)
@@ -988,7 +990,7 @@ export default {
             `).bind(activeBranchId, category, category, subcategory, subcategory, search, searchLike, searchLike, searchLike, limit, offset).all();
 
             const categoryResult = await env.DB.prepare(`
-              SELECT p.category, COUNT(*) AS total
+              SELECT MIN(trim(p.category)) AS category, COUNT(*) AS total
               FROM products p
               LEFT JOIN branch_products bp ON bp.product_id = p.id
                 AND bp.branch_id = COALESCE(?, (SELECT id FROM branches WHERE is_active = 1 ORDER BY id LIMIT 1))
@@ -1003,16 +1005,12 @@ export default {
                       AND cbp.is_available = 1 AND cbp.stock_quantity > 0
                   )
                 )
-              GROUP BY p.category
+              GROUP BY lower(trim(p.category))
             `).bind(activeBranchId, activeBranchId).all();
 
             const subcategoryResult = await env.DB.prepare(`
-              SELECT p.subcategory, COUNT(*) AS total
-              FROM products p
-              LEFT JOIN branch_products bp ON bp.product_id = p.id
-                AND bp.branch_id = COALESCE(?, (SELECT id FROM branches WHERE is_active = 1 ORDER BY id LIMIT 1))
-              WHERE p.parent_product_id IS NULL AND p.category = ? AND p.subcategory <> ''
-                AND (
+              SELECT c.name AS subcategory,
+                COUNT(CASE WHEN
                   (bp.is_available = 1 AND bp.stock_quantity > 0)
                   OR EXISTS (
                     SELECT 1 FROM products child JOIN branch_products cbp ON cbp.product_id = child.id
@@ -1020,9 +1018,17 @@ export default {
                       AND cbp.branch_id = COALESCE(?, (SELECT id FROM branches WHERE is_active = 1 ORDER BY id LIMIT 1))
                       AND cbp.is_available = 1 AND cbp.stock_quantity > 0
                   )
-                )
-              GROUP BY p.subcategory ORDER BY p.subcategory
-            `).bind(activeBranchId, category, activeBranchId).all();
+                THEN p.id END) AS total
+              FROM product_categories c
+              LEFT JOIN products p ON p.parent_product_id IS NULL
+                AND lower(trim(p.category)) = lower(trim(c.parent_name))
+                AND lower(trim(p.subcategory)) = lower(trim(c.name))
+              LEFT JOIN branch_products bp ON bp.product_id = p.id
+                AND bp.branch_id = COALESCE(?, (SELECT id FROM branches WHERE is_active = 1 ORDER BY id LIMIT 1))
+              WHERE lower(trim(c.parent_name)) = lower(trim(?))
+              GROUP BY c.id, c.name
+              ORDER BY c.name
+            `).bind(activeBranchId, activeBranchId, category).all();
 
             const recentResult = await env.DB.prepare(`
               SELECT p.id, p.name, bp.price, p.category, p.subcategory, p.image, p.description,
