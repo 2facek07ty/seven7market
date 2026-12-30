@@ -1477,7 +1477,12 @@ function subcategoryIcon(name) {
   if (/معطر/.test(value)) return "🌸";
   if (/مناديل|ورقيات/.test(value)) return "🧻";
 
-  // Food shelves
+  // Food shelves — specific matches first to avoid generic fallbacks.
+  if (/دقيق|طحين|فورص|سميد|دقيق الذرة/.test(value)) return "🌾";
+  if (/زبدة|مارغرين|مارجرين|مرغرين/.test(value)) return "🧈";
+  if (/مثلجات|مجمدات|آيس كريم|ايس كريم|بوظة/.test(value)) return "🍦";
+  if (/كيك|كيكس|كيكيسات|طورطة|حلويات مخبوزة/.test(value)) return "🧁";
+  if (/جبن|فرماج|fromage/.test(value)) return "🧀";
   if (/أرز|الارز|بقوليات|قطاني|عدس|حمص|لوبيا|فول/.test(value)) return "🫘";
   if (/توابل|بهارات|إبزار|ابزار|فلفل|كمون|قرفة/.test(value)) return "🌶️";
   if (/بيض/.test(value)) return "🥚";
@@ -1486,7 +1491,7 @@ function subcategoryIcon(name) {
   if (/طماطم|مركزات|معجون/.test(value)) return "🍅";
   if (/بسكويت|ويفر|حلويات/.test(value)) return "🍪";
   if (/شوكولاتة|كاكاو/.test(value)) return "🍫";
-  if (/ياوورت|ياغورت|حليب|ألبان|جبن/.test(value)) return "🥛";
+  if (/ياوورت|ياغورت|حليب|ألبان|لبن|رايب/.test(value)) return "🥛";
   if (/مربى|عسل/.test(value)) return "🍯";
   if (/سكر/.test(value)) return "🧂";
   if (/شاي|أتاي/.test(value)) return "🍵";
@@ -1518,7 +1523,10 @@ function renderSubcategoryFilters() {
       count: Number(existing?.count || 0) + Number(count)
     });
   });
-  const entries = [...uniqueEntries.values()].sort((a,b) => a.name.localeCompare(b.name, "ar"));
+  // لا نعرض الأصناف التي لا تحتوي حالياً على منتجات حتى لا تبدو الواجهة فارغة.
+  const entries = [...uniqueEntries.values()]
+    .filter(entry => entry.count > 0)
+    .sort((a,b) => a.name.localeCompare(b.name, "ar"));
 
   if (selectedCategory === "all" || !entries.length) {
     host.hidden = true;
