@@ -2750,7 +2750,7 @@ document.getElementById("orderTrackingForm")?.addEventListener("submit", async e
    });
   }catch(e){box.textContent=e.message;}
  }
- $("customerLogout")?.addEventListener("click",async()=>{try{await send("/api/customer/logout",{});msg("تم تسجيل الخروج.");await refreshCustomer();}catch(err){msg(err.message);}});
+ $("customerLogout")?.addEventListener("click",async()=>{try{await send("/api/customer/logout",{});msg("تم تسجيل الخروج.");const tracking=$("orderTracking");if(tracking){tracking.style.display="none";$("trackingOrderNumber").value="";$("trackingPhone").value="";}await refreshCustomer();}catch(err){msg(err.message);}});
  refreshCustomer();
 })();
 </script>
