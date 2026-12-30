@@ -1291,7 +1291,17 @@ button,input,select,textarea{font:inherit}
 </div>
 
 
-<section class="container" id="orderTracking" style="margin:28px auto;padding:20px;background:#fff;border:1px solid #eee;border-radius:18px">
+<section class="container" id="customerAccount" style="margin:28px auto;padding:20px;background:#fff;border:1px solid #eee;border-radius:18px">
+<h2 style="margin:0 0 8px;font-size:20px">👤 حسابي ومشترياتي</h2>
+<div id="customerLoggedOut"><p style="color:#666;font-size:13px;line-height:1.8">أنشئ حسابك أو سجّل الدخول لمتابعة مشترياتك والاحتفاظ بحسابك على هذا الجهاز.</p>
+<div style="display:flex;gap:8px;flex-wrap:wrap;margin:10px 0"><button type="button" id="showCustomerLogin" style="padding:10px 16px;background:#c90024;color:white;border:0;border-radius:9px">دخول</button><button type="button" id="showCustomerRegister" style="padding:10px 16px;background:#eee;border:0;border-radius:9px">إنشاء حساب</button></div>
+<form id="customerLoginForm"><label>رقم الهاتف</label><input id="customerLoginPhone" type="tel" required autocomplete="tel" style="width:100%;box-sizing:border-box;padding:12px;margin:6px 0 10px;border:1px solid #ddd;border-radius:9px"><label>الرمز السري</label><input id="customerLoginPin" type="password" inputmode="numeric" minlength="6" maxlength="12" required autocomplete="current-password" style="width:100%;box-sizing:border-box;padding:12px;margin:6px 0 10px;border:1px solid #ddd;border-radius:9px"><button type="submit" style="width:100%;padding:12px;background:#c90024;color:white;border:0;border-radius:9px">تسجيل الدخول</button><button type="button" id="forgotCustomerPin" style="margin-top:10px;background:none;border:0;color:#a00;text-decoration:underline">نسيت الرمز السري؟</button></form>
+<form id="customerRegisterForm" style="display:none"><label>الاسم الكامل</label><input id="customerRegisterName" required minlength="2" maxlength="80" style="width:100%;box-sizing:border-box;padding:12px;margin:6px 0 10px;border:1px solid #ddd;border-radius:9px"><label>رقم الهاتف</label><input id="customerRegisterPhone" type="tel" required autocomplete="tel" style="width:100%;box-sizing:border-box;padding:12px;margin:6px 0 10px;border:1px solid #ddd;border-radius:9px"><label>اختر رمزاً سرياً (6 إلى 12 رقماً)</label><input id="customerRegisterPin" type="password" inputmode="numeric" minlength="6" maxlength="12" pattern="[0-9]{6,12}" required autocomplete="new-password" style="width:100%;box-sizing:border-box;padding:12px;margin:6px 0 10px;border:1px solid #ddd;border-radius:9px"><button type="submit" style="width:100%;padding:12px;background:#c90024;color:white;border:0;border-radius:9px">إرسال طلب إنشاء الحساب</button></form>
+<div id="customerAccountMessage" role="status" aria-live="polite" style="margin-top:10px;color:#555"></div></div>
+<div id="customerLoggedIn" style="display:none"><p id="customerWelcome" style="font-weight:bold"></p><form id="customerProfileForm"><label>تعديل الاسم (يرسل للمتجر للموافقة)</label><input id="customerProfileName" required minlength="2" maxlength="80" style="width:100%;box-sizing:border-box;padding:12px;margin:6px 0 10px;border:1px solid #ddd;border-radius:9px"><button type="submit" style="padding:11px 16px;background:#c90024;color:white;border:0;border-radius:9px">إرسال طلب تعديل الاسم</button></form><button type="button" id="customerLogout" style="margin-top:12px;padding:10px 16px;background:#eee;border:0;border-radius:9px">تسجيل الخروج</button></div>
+</section>
+
+<section class="container" id="orderTracking" style="margin:28px auto;padding:20px;background:#fff;border:1px solid #eee;border-radius:18px;display:none">
   <h2 style="margin:0 0 8px;font-size:20px">📦 تتبّع طلبك</h2>
   <p style="color:#666;font-size:13px;line-height:1.8">أدخل رقم الطلب ورقم الهاتف المستعمل عند الشراء لمعرفة آخر تحديث.</p>
   <form id="orderTrackingForm">
@@ -2683,5 +2693,34 @@ document.getElementById("orderTrackingForm")?.addEventListener("submit", async e
   }
 });
 </script>
+
+<script>
+(function(){
+ const $=id=>document.getElementById(id);
+ const msg=text=>{if($("customerAccountMessage"))$("customerAccountMessage").textContent=text||""};
+ function showLogin(){ $("customerLoginForm").style.display="block";$("customerRegisterForm").style.display="none"; }
+ function showRegister(){ $("customerLoginForm").style.display="none";$("customerRegisterForm").style.display="block"; }
+ $("showCustomerLogin")?.addEventListener("click",showLogin);
+ $("showCustomerRegister")?.addEventListener("click",showRegister);
+ async function refreshCustomer(){
+  try{const r=await fetch("/api/customer/session",{credentials:"same-origin"});const d=await r.json();
+   $("customerLoggedOut").style.display=d.authenticated?"none":"block";
+   $("customerLoggedIn").style.display=d.authenticated?"block":"none";
+   if(d.authenticated){$("customerWelcome").textContent="مرحباً "+d.customer.full_name+" · "+d.customer.phone;$("customerProfileName").value=d.customer.full_name;}
+  }catch{$("customerLoggedOut").style.display="block";$("customerLoggedIn").style.display="none";}
+ }
+ async function send(path,body,method="POST"){
+  const r=await fetch(path,{method,credentials:"same-origin",headers:{"Content-Type":"application/json"},body:body?JSON.stringify(body):undefined});
+  const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.error||"تعذر إتمام العملية.");return d;
+ }
+ $("customerLoginForm")?.addEventListener("submit",async e=>{e.preventDefault();msg("جار تسجيل الدخول...");try{const d=await send("/api/customer/login",{phone:$("customerLoginPhone").value,pin:$("customerLoginPin").value});msg("مرحباً بك.");await refreshCustomer();}catch(err){msg(err.message);}});
+ $("customerRegisterForm")?.addEventListener("submit",async e=>{e.preventDefault();msg("جار إرسال طلب الحساب...");try{const d=await send("/api/customer/register",{full_name:$("customerRegisterName").value,phone:$("customerRegisterPhone").value,pin:$("customerRegisterPin").value});msg(d.message+" يمكنك تسجيل الدخول بعد موافقة المتجر.");$("customerRegisterForm").reset();}catch(err){msg(err.message);}});
+ $("forgotCustomerPin")?.addEventListener("click",async()=>{const phone=$("customerLoginPhone").value.trim();if(!phone){msg("أدخل رقم الهاتف أولاً.");return;}try{const d=await send("/api/customer/forgot-pin",{phone});msg(d.message);}catch(err){msg(err.message);}});
+ $("customerProfileForm")?.addEventListener("submit",async e=>{e.preventDefault();try{const d=await send("/api/customer/profile",{full_name:$("customerProfileName").value});msg(d.message);}catch(err){msg(err.message);}});
+ $("customerLogout")?.addEventListener("click",async()=>{try{await send("/api/customer/logout",{});msg("تم تسجيل الخروج.");await refreshCustomer();}catch(err){msg(err.message);}});
+ refreshCustomer();
+})();
+</script>
+
 </body>
 </html>
