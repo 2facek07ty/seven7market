@@ -654,8 +654,8 @@ export default {
         }
         if (action !== "edit") return json({error:"إجراء غير معروف."},400);
         const name=typeof data.full_name==="string"?data.full_name.trim().slice(0,80):"";
-        const phone=typeof data.phone==="string"?data.phone.replace(/[\\s()-]/g,"").slice(0,20):"";
-        if(name.length<2 || !/^\\+?[0-9]{8,15}$/.test(phone)) return json({error:"الاسم أو الهاتف غير صالح."},400);
+        const phone=typeof data.phone==="string"?data.phone.replace(/[\s()-]/g,"").slice(0,20):"";
+        if(name.length<2 || !/^\+?[0-9]{8,15}$/.test(phone)) return json({error:"الاسم أو الهاتف غير صالح."},400);
         try {
           const current=await env.DB.prepare("SELECT phone FROM customers WHERE id=?").bind(accountId).first();
           if(!current) return json({error:"الحساب غير موجود."},404);
