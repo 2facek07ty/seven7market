@@ -600,7 +600,7 @@ export default {
         }
         return json({error:"طلب المراجعة غير موجود أو تمت معالجته مسبقاً."},404);
       }
-      const customerAccountMatch = path.match(/^\\/api\\/customer-accounts\\/(\\d+)$/);
+      const customerAccountMatch = path.match(/^\/api\/customer-accounts\/(\d+)$/);
       if (customerAccountMatch && method === "PUT") {
         if (!(await verifySession(request,env.ADMIN_PASSWORD))) return json({error:"هذه العملية متاحة للمدير فقط"},403);
         const accountId=Number(customerAccountMatch[1]);
