@@ -1097,6 +1097,40 @@ button,input,select,textarea{font:inherit}
 .tracking-cancelled{margin-top:14px;padding:12px;border-radius:10px;background:#fff1f2;color:#a9001e;font-size:13px;font-weight:800}
 @media(max-width:420px){.tracking-progress{padding:12px 8px}.tracking-steps{gap:3px}.tracking-step{font-size:9px}.tracking-step:before{width:22px;height:22px}.tracking-progress-note{font-size:11px}}
 
+
+/* Bottom navigation refresh — customer-first mobile navigation */
+@media(max-width:600px){
+  body{padding-bottom:calc(78px + env(safe-area-inset-bottom))}
+  .bottom-nav{
+    position:fixed;left:12px;right:12px;bottom:calc(8px + env(safe-area-inset-bottom));
+    z-index:120;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));
+    gap:5px;padding:7px;background:rgba(255,255,255,.97);
+    border:1px solid #eee;border-radius:20px;box-shadow:0 8px 28px rgba(20,20,25,.13);
+    backdrop-filter:blur(16px)
+  }
+  .bottom-nav .bottom-nav-item{
+    min-height:54px;display:flex;flex-direction:column;align-items:center;justify-content:center;
+    gap:4px;padding:6px 3px;border:0;border-radius:14px;background:transparent;
+    color:#777;text-decoration:none;font-size:11px;font-weight:800;line-height:1.2;
+    -webkit-tap-highlight-color:transparent
+  }
+  .bottom-nav .bottom-nav-item .nav-icon{font-size:21px;line-height:1}
+  .bottom-nav .bottom-nav-item.nav-primary,
+  .bottom-nav .bottom-nav-item[aria-current="page"]{
+    color:var(--red);background:#fff0f2
+  }
+  .bottom-nav .bottom-nav-item:focus-visible{outline:2px solid var(--red);outline-offset:2px}
+  .cart-drawer{padding-bottom:env(safe-area-inset-bottom)}
+  .drawer-body{overscroll-behavior:contain;padding-bottom:20px}
+  .drawer-footer{
+    position:sticky;bottom:0;z-index:2;flex-shrink:0;
+    padding:15px 17px calc(15px + env(safe-area-inset-bottom));
+    background:rgba(255,255,255,.98);box-shadow:0 -7px 20px #0000000a
+  }
+  .drawer-footer .total{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:12px;font-size:18px}
+  .checkout-button{min-height:49px;border-radius:13px;font-weight:800}
+}
+
 </style>
 </head>
 
@@ -1258,9 +1292,9 @@ button,input,select,textarea{font:inherit}
 </main>
 
 <nav class="bottom-nav" aria-label="التنقل الرئيسي">
-  <a class="nav-primary" href="#home"><span class="nav-icon">⌂</span><span>الرئيسية</span></a>
-  <a href="#shop" onclick="showCategories()"><span class="nav-icon">▦</span><span>الأقسام</span></a>
-  <button onclick="openCart()"><span class="nav-icon">🛒</span><span>السلة (<span id="mobileCartCount">0</span>)</span></button>
+  <a class="bottom-nav-item nav-primary" href="#home" data-bottom-nav="home" aria-current="page"><span class="nav-icon" aria-hidden="true">⌂</span><span>الرئيسية</span></a>
+  <a class="bottom-nav-item" href="#shop" data-bottom-nav="shop" onclick="showCategories()"><span class="nav-icon" aria-hidden="true">▦</span><span>بيع المنتجات</span></a>
+  <a class="bottom-nav-item" href="#customerAccount" data-bottom-nav="account"><span class="nav-icon" aria-hidden="true">👤</span><span>حساب الزبون</span></a>
 </nav>
 
 <div class="drawer-overlay" id="drawerOverlay" onclick="closeCart()"></div>
@@ -2752,6 +2786,42 @@ document.getElementById("orderTrackingForm")?.addEventListener("submit", async e
  }
  $("customerLogout")?.addEventListener("click",async()=>{try{await send("/api/customer/logout",{});msg("تم تسجيل الخروج.");const tracking=$("orderTracking");if(tracking){tracking.style.display="none";$("trackingOrderNumber").value="";$("trackingPhone").value="";}await refreshCustomer();}catch(err){msg(err.message);}});
  refreshCustomer();
+})();
+</script>
+
+
+<script>
+(function(){
+  const navItems=[...document.querySelectorAll("[data-bottom-nav]")];
+  function setActive(key){
+    navItems.forEach(item=>{
+      const active=item.dataset.bottomNav===key;
+      item.classList.toggle("nav-primary",active);
+      if(active)item.setAttribute("aria-current","page");
+      else item.removeAttribute("aria-current");
+    });
+  }
+  navItems.forEach(item=>item.addEventListener("click",()=>{
+    setActive(item.dataset.bottomNav);
+    if(item.dataset.bottomNav==="account"){
+      const account=document.getElementById("customerAccount");
+      if(account) account.scrollIntoView({behavior:"smooth",block:"start"});
+    }
+  }));
+  const account=document.getElementById("customerAccount");
+  if(account&&"IntersectionObserver" in window){
+    const observer=new IntersectionObserver(entries=>{
+      if(entries.some(entry=>entry.isIntersecting))setActive("account");
+    },{threshold:.18});
+    observer.observe(account);
+  }
+  const shop=document.getElementById("shop");
+  if(shop&&"IntersectionObserver" in window){
+    const observer=new IntersectionObserver(entries=>{
+      if(entries.some(entry=>entry.isIntersecting)&&!account?.getBoundingClientRect().top<window.innerHeight)setActive("shop");
+    },{threshold:.12});
+    observer.observe(shop);
+  }
 })();
 </script>
 
