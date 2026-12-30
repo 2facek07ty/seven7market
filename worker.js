@@ -1,3 +1,59 @@
+
+async function ensureCustomerAccountsSchema(db) {
+  await db.prepare(`CREATE TABLE IF NOT EXISTS customers (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    full_name TEXT NOT NULL,
+    phone TEXT NOT NULL UNIQUE,
+    pin_salt TEXT NOT NULL,
+    pin_hash TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'pending' CHECK(status IN ('pending','approved','rejected','suspended')),
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+  )`).run();
+  await db.prepare(`CREATE TABLE IF NOT EXISTS customer_sessions (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    customer_id INTEGER NOT NULL,
+    token_hash TEXT NOT NULL UNIQUE,
+    expires_at TEXT NOT NULL,
+    revoked_at TEXT,
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY(customer_id) REFERENCES customers(id)
+  )`).run();
+  await db.prepare(`CREATE TABLE IF NOT EXISTS customer_account_requests (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    customer_id INTEGER,
+    phone TEXT NOT NULL,
+    request_type TEXT NOT NULL CHECK(request_type IN ('profile','pin_reset')),
+    payload TEXT NOT NULL DEFAULT '{}',
+    status TEXT NOT NULL DEFAULT 'pending' CHECK(status IN ('pending','approved','rejected')),
+    reviewed_at TEXT,
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY(customer_id) REFERENCES customers(id)
+  )`).run();
+  await db.prepare("CREATE INDEX IF NOT EXISTS idx_customer_requests_status ON customer_account_requests(status, created_at)").run();
+  await db.prepare("CREATE INDEX IF NOT EXISTS idx_customer_sessions_customer ON customer_sessions(customer_id, expires_at)").run();
+}
+async function hashCustomerPin(pin, salt) {
+  const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(pin), "PBKDF2", false, ["deriveBits"]);
+  const bits = await crypto.subtle.deriveBits({name:"PBKDF2",salt:new TextEncoder().encode(salt),iterations:150000,hash:"SHA-256"},key,256);
+  return Array.from(new Uint8Array(bits), b => b.toString(16).padStart(2,"0")).join("");
+}
+async function getCustomerSession(request, db) {
+  const cookie = request.headers.get("Cookie") || "";
+  const match = cookie.match(/(?:^|;\\s*)seven_customer_session=([^;]+)/);
+  if (!match) return null;
+  try {
+    const token = decodeURIComponent(match[1]);
+    const tokenHash = await sha256Hex(token);
+    return await db.prepare(`SELECT s.id AS session_id, c.id, c.full_name, c.phone
+      FROM customer_sessions s JOIN customers c ON c.id=s.customer_id
+      WHERE s.token_hash=? AND s.revoked_at IS NULL AND s.expires_at > CURRENT_TIMESTAMP AND c.status='approved' LIMIT 1`).bind(tokenHash).first();
+  } catch { return null; }
+}
+function clearCustomerCookie() {
+  return "seven_customer_session=; HttpOnly; Secure; SameSite=Lax; Path=/api/customer; Max-Age=0";
+}
+
 async function ensureFeedbackSchema(db) {
   await db.prepare("CREATE TABLE IF NOT EXISTS app_feedback (id INTEGER PRIMARY KEY AUTOINCREMENT, rating INTEGER NOT NULL, category TEXT NOT NULL DEFAULT 'general', message TEXT NOT NULL, contact TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)").run();
 }
@@ -355,6 +411,74 @@ export default {
     const method = request.method;
 
 
+
+    if (path.startsWith("/api/customer/")) {
+      if (request.headers.get("Origin") !== url.origin) return json({error:"طلب غير مسموح"},403);
+      try {
+        await ensureCustomerAccountsSchema(env.DB);
+        if (path === "/api/customer/register" && method === "POST") {
+          const data = await request.json();
+          const fullName = typeof data.full_name === "string" ? data.full_name.trim().slice(0,80) : "";
+          const phone = typeof data.phone === "string" ? data.phone.replace(/[\\s()-]/g,"").slice(0,20) : "";
+          const pin = typeof data.pin === "string" ? data.pin : "";
+          if (fullName.length < 2 || !/^\\+?[0-9]{8,15}$/.test(phone) || !/^\\d{6,12}$/.test(pin)) return json({error:"أدخل اسماً صحيحاً ورقم هاتف صالحاً ورمزاً من 6 إلى 12 رقماً."},400);
+          const existing = await env.DB.prepare("SELECT id,status FROM customers WHERE phone=?").bind(phone).first();
+          if (existing) return json({error:existing.status==="pending"?"طلب حسابك ينتظر موافقة المتجر.":"هذا الرقم مسجل بالفعل. حاول تسجيل الدخول أو تواصل مع المتجر."},409);
+          const salt = toBase64Url(crypto.getRandomValues(new Uint8Array(16)));
+          const pinHash = await hashCustomerPin(pin,salt);
+          await env.DB.prepare("INSERT INTO customers(full_name,phone,pin_salt,pin_hash,status) VALUES(?,?,?,?,'pending')").bind(fullName,phone,salt,pinHash).run();
+          return json({success:true,status:"pending",message:"تم إرسال طلب إنشاء الحساب إلى المتجر للموافقة."},201);
+        }
+        if (path === "/api/customer/login" && method === "POST") {
+          const data = await request.json();
+          const phone = typeof data.phone === "string" ? data.phone.replace(/[\\s()-]/g,"").slice(0,20) : "";
+          const pin = typeof data.pin === "string" ? data.pin : "";
+          const customer = await env.DB.prepare("SELECT id,full_name,phone,pin_salt,pin_hash,status FROM customers WHERE phone=?").bind(phone).first();
+          if (!customer || !/^\\d{6,12}$/.test(pin)) return json({error:"رقم الهاتف أو الرمز السري غير صحيح."},401);
+          if (customer.status !== "approved") return json({error:customer.status==="pending"?"حسابك ينتظر موافقة المتجر.":"الحساب غير مفعل. تواصل مع المتجر."},403);
+          const candidate = await hashCustomerPin(pin,customer.pin_salt);
+          if (candidate !== customer.pin_hash) return json({error:"رقم الهاتف أو الرمز السري غير صحيح."},401);
+          const token = toBase64Url(crypto.getRandomValues(new Uint8Array(32)));
+          const tokenHash = await sha256Hex(token);
+          await env.DB.prepare("INSERT INTO customer_sessions(customer_id,token_hash,expires_at) VALUES(?,?,datetime('now','+30 days'))").bind(customer.id,tokenHash).run();
+          return json({success:true,customer:{id:customer.id,full_name:customer.full_name,phone:customer.phone}},200,{ "Set-Cookie":"seven_customer_session="+token+"; HttpOnly; Secure; SameSite=Lax; Path=/api/customer; Max-Age=2592000" });
+        }
+        if (path === "/api/customer/session" && method === "GET") {
+          const customer = await getCustomerSession(request,env.DB);
+          if (!customer) return json({authenticated:false},401);
+          return json({authenticated:true,customer:{id:customer.id,full_name:customer.full_name,phone:customer.phone}});
+        }
+        if (path === "/api/customer/logout" && method === "POST") {
+          const customer = await getCustomerSession(request,env.DB);
+          if (customer) await env.DB.prepare("UPDATE customer_sessions SET revoked_at=CURRENT_TIMESTAMP WHERE id=?").bind(customer.session_id).run();
+          return json({success:true},200,{"Set-Cookie":clearCustomerCookie()});
+        }
+        if (path === "/api/customer/profile" && method === "POST") {
+          const customer = await getCustomerSession(request,env.DB);
+          if (!customer) return json({error:"سجل الدخول أولاً."},401);
+          const data = await request.json();
+          const fullName = typeof data.full_name === "string" ? data.full_name.trim().slice(0,80) : "";
+          if (fullName.length < 2) return json({error:"الاسم غير صالح."},400);
+          const pending = await env.DB.prepare("SELECT id FROM customer_account_requests WHERE customer_id=? AND request_type='profile' AND status='pending' LIMIT 1").bind(customer.id).first();
+          if (pending) return json({error:"لديك طلب تعديل ينتظر مراجعة المتجر."},409);
+          await env.DB.prepare("INSERT INTO customer_account_requests(customer_id,phone,request_type,payload) VALUES(?,?,'profile',?)").bind(customer.id,customer.phone,JSON.stringify({full_name:fullName})).run();
+          return json({success:true,message:"تم إرسال تعديل الاسم إلى المتجر للمراجعة."},201);
+        }
+        if (path === "/api/customer/forgot-pin" && method === "POST") {
+          const data = await request.json();
+          const phone = typeof data.phone === "string" ? data.phone.replace(/[\\s()-]/g,"").slice(0,20) : "";
+          if (!/^\\+?[0-9]{8,15}$/.test(phone)) return json({error:"أدخل رقم هاتف صالحاً."},400);
+          const customer = await env.DB.prepare("SELECT id FROM customers WHERE phone=? AND status='approved'").bind(phone).first();
+          if (!customer) return json({success:true,message:"إذا كان الرقم مرتبطاً بحساب فعال فسيصل طلبك إلى المتجر."},202);
+          const pending = await env.DB.prepare("SELECT id FROM customer_account_requests WHERE customer_id=? AND request_type='pin_reset' AND status='pending' LIMIT 1").bind(customer.id).first();
+          if (!pending) await env.DB.prepare("INSERT INTO customer_account_requests(customer_id,phone,request_type,payload) VALUES(?,?,'pin_reset','{}')").bind(customer.id,phone).run();
+          return json({success:true,message:"تم إرسال طلب استرجاع الرمز إلى المتجر."},202);
+        }
+      } catch (error) {
+        return json({error:"تعذر تنفيذ العملية حالياً. حاول مرة أخرى."},500);
+      }
+    }
+
     if (path === "/api/ads/public" && method === "GET") {
       try {
         await ensureAdsSchema(env.DB);
@@ -423,6 +547,65 @@ export default {
       await ensureAdsSchema(env.DB);
       await ensureProductGroupingSchema(env.DB);
       await ensureCategorySchema(env.DB);
+
+
+      if (path === "/api/customer-accounts" && method === "GET") {
+        if (!(await verifySession(request,env.ADMIN_PASSWORD))) return json({error:"يجب تسجيل الدخول أولاً"},401);
+        const accounts = await env.DB.prepare("SELECT id,full_name,phone,status,created_at FROM customers ORDER BY id DESC LIMIT 300").all();
+        const requests = await env.DB.prepare("SELECT id,customer_id,phone,request_type,payload,status,created_at FROM customer_account_requests WHERE status='pending' ORDER BY id DESC LIMIT 300").all();
+        return json({accounts:accounts.results||[],requests:requests.results||[]});
+      }
+      const customerRequestMatch = path.match(/^\\/api\\/customer-accounts\\/(\\d+)$/);
+      if (customerRequestMatch && method === "PUT") {
+        if (!(await verifySession(request,env.ADMIN_PASSWORD))) return json({error:"هذه العملية متاحة للمدير فقط"},403);
+        const requestId = Number(customerRequestMatch[1]);
+        const data = await request.json();
+        const action = String(data.action||"");
+        const item = await env.DB.prepare("SELECT * FROM customer_account_requests WHERE id=? AND status='pending'").bind(requestId).first();
+        if (item) {
+          if (action === "reject") {
+            await env.DB.prepare("UPDATE customer_account_requests SET status='rejected',reviewed_at=CURRENT_TIMESTAMP WHERE id=? AND status='pending'").bind(requestId).run();
+            return json({success:true});
+          }
+          if (action === "approve" && item.request_type === "profile") {
+            let payload={}; try { payload=JSON.parse(item.payload||"{}"); } catch {}
+            const name=typeof payload.full_name==="string"?payload.full_name.trim().slice(0,80):"";
+            if(name.length<2) return json({error:"بيانات التعديل غير صالحة."},400);
+            await env.DB.batch([
+              env.DB.prepare("UPDATE customers SET full_name=?,updated_at=CURRENT_TIMESTAMP WHERE id=?").bind(name,item.customer_id),
+              env.DB.prepare("UPDATE customer_account_requests SET status='approved',reviewed_at=CURRENT_TIMESTAMP WHERE id=? AND status='pending'").bind(requestId)
+            ]);
+            return json({success:true});
+          }
+          if (action === "approve" && item.request_type === "pin_reset") {
+            const pin=typeof data.new_pin==="string"?data.new_pin:"";
+            if(!/^\\d{6,12}$/.test(pin)) return json({error:"أدخل رمزاً جديداً من 6 إلى 12 رقماً."},400);
+            const salt=toBase64Url(crypto.getRandomValues(new Uint8Array(16)));
+            const hash=await hashCustomerPin(pin,salt);
+            await env.DB.batch([
+              env.DB.prepare("UPDATE customers SET pin_salt=?,pin_hash=?,updated_at=CURRENT_TIMESTAMP WHERE id=?").bind(salt,hash,item.customer_id),
+              env.DB.prepare("UPDATE customer_sessions SET revoked_at=CURRENT_TIMESTAMP WHERE customer_id=? AND revoked_at IS NULL").bind(item.customer_id),
+              env.DB.prepare("UPDATE customer_account_requests SET status='approved',reviewed_at=CURRENT_TIMESTAMP WHERE id=? AND status='pending'").bind(requestId)
+            ]);
+            return json({success:true,message:"تم تعيين الرمز الجديد وإنهاء الجلسات السابقة."});
+          }
+          return json({error:"الإجراء لا يطابق نوع الطلب."},400);
+        }
+        const account=await env.DB.prepare("SELECT id FROM customers WHERE id=?").bind(requestId).first();
+        if (!account) return json({error:"الطلب أو الحساب غير موجود."},404);
+        if (action === "approve" || action === "reject") {
+          await env.DB.prepare("UPDATE customers SET status=?,updated_at=CURRENT_TIMESTAMP WHERE id=? AND status='pending'").bind(action==="approve"?"approved":"rejected",requestId).run();
+          return json({success:true});
+        }
+        if (action === "edit") {
+          const name=typeof data.full_name==="string"?data.full_name.trim().slice(0,80):"";
+          const phone=typeof data.phone==="string"?data.phone.replace(/[\\s()-]/g,"").slice(0,20):"";
+          if(name.length<2 || !/^\\+?[0-9]{8,15}$/.test(phone)) return json({error:"الاسم أو الهاتف غير صالح."},400);
+          await env.DB.prepare("UPDATE customers SET full_name=?,phone=?,updated_at=CURRENT_TIMESTAMP WHERE id=?").bind(name,phone,requestId).run();
+          return json({success:true});
+        }
+        return json({error:"إجراء غير معروف."},400);
+      }
 
       if (path === "/api/session" && method === "GET") {
         if (!(await verifySession(request, env.ADMIN_PASSWORD))) {
