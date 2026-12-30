@@ -436,10 +436,20 @@ export default {
           const phone = typeof data.phone === "string" ? data.phone.replace(/[\s()-]/g,"").slice(0,20) : "";
           const pin = typeof data.pin === "string" ? data.pin : "";
           const phoneHash = await sha256Hex(phone);
+          await env.DB.prepare("DELETE FROM customer_login_attempts WHERE attempted_at < datetime('now','-1 day')").run();
           const attempts = await env.DB.prepare("SELECT COUNT(*) AS count FROM customer_login_attempts WHERE phone_hash=? AND succeeded=0 AND attempted_at >= datetime('now','-15 minutes')").bind(phoneHash).first();
           if (Number(attempts?.count || 0) >= 8) return json({error:"محاولات كثيرة. حاول بعد 15 دقيقة."},429);
+          const validPhone = /^\+?[0-9]{8,15}$/.test(phone);
+          const validPin = /^\d{6,12}$/.test(pin);
+          if (!validPhone || !validPin) {
+            if (validPhone) await env.DB.prepare("INSERT INTO customer_login_attempts(phone_hash,succeeded) VALUES(?,0)").bind(phoneHash).run();
+            return json({error:"رقم الهاتف أو الرمز السري غير صحيح."},401);
+          }
           const customer = await env.DB.prepare("SELECT id,full_name,phone,pin_salt,pin_hash,status FROM customers WHERE phone=?").bind(phone).first();
-          if (!customer || !/^\d{6,12}$/.test(pin)) return json({error:"رقم الهاتف أو الرمز السري غير صحيح."},401);
+          if (!customer) {
+            await env.DB.prepare("INSERT INTO customer_login_attempts(phone_hash,succeeded) VALUES(?,0)").bind(phoneHash).run();
+            return json({error:"رقم الهاتف أو الرمز السري غير صحيح."},401);
+          }
           if (customer.status !== "approved") return json({error:customer.status==="pending"?"حسابك ينتظر موافقة المتجر.":"الحساب غير مفعل. تواصل مع المتجر."},403);
           const candidate = await hashCustomerPin(pin,customer.pin_salt);
           if (candidate !== customer.pin_hash) { await env.DB.prepare("INSERT INTO customer_login_attempts(phone_hash,succeeded) VALUES(?,0)").bind(phoneHash).run(); return json({error:"رقم الهاتف أو الرمز السري غير صحيح."},401); }
