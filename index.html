@@ -2722,7 +2722,7 @@ document.getElementById("orderTrackingForm")?.addEventListener("submit", async e
   try{const r=await fetch("/api/customer/session",{credentials:"same-origin"});const d=await r.json();
    $("customerLoggedOut").style.display=d.authenticated?"none":"block";
    $("customerLoggedIn").style.display=d.authenticated?"block":"none";
-   if(d.authenticated){$("customerWelcome").textContent="مرحباً "+d.customer.full_name+" · "+d.customer.phone;$("customerProfileName").value=d.customer.full_name;await loadCustomerOrders();}
+   if(d.authenticated){$("customerWelcome").textContent="مرحباً "+d.customer.full_name+" · "+d.customer.phone;$("customerWelcome").dataset.phone=d.customer.phone;$("customerProfileName").value=d.customer.full_name;await loadCustomerOrders();}
   }catch{$("customerLoggedOut").style.display="block";$("customerLoggedIn").style.display="none";}
  }
  async function send(path,body,method="POST"){
@@ -2742,7 +2742,7 @@ document.getElementById("orderTrackingForm")?.addEventListener("submit", async e
     const title=document.createElement("strong");title.textContent=order.order_number+" · "+Number(order.total||0).toFixed(2)+" درهم";
     const info=document.createElement("p");info.className="status";info.textContent=(order.status||"")+" · "+order.created_at;
     const track=document.createElement("button");track.type="button";track.textContent="تتبع هذا الطلب";track.style.cssText="padding:8px 12px;border:0;border-radius:8px;background:#c90024;color:white";
-    track.addEventListener("click",()=>{const sec=$("orderTracking");sec.style.display="block";$("trackingOrderNumber").value=order.order_number;$("trackingPhone").value=$("customerLoginPhone").value||"";if(!$("trackingPhone").value){const welcome=$("customerWelcome").textContent;const phoneMatch=welcome.match(/\\+?[0-9]{8,15}/);$("trackingPhone").value=phoneMatch?phoneMatch[0]:"";}sec.scrollIntoView({behavior:"smooth"});});
+    track.addEventListener("click",()=>{const sec=$("orderTracking");sec.style.display="block";$("trackingOrderNumber").value=order.order_number;$("trackingPhone").value=$("customerWelcome").dataset.phone||"";sec.scrollIntoView({behavior:"smooth"});});
     row.append(title,info,track);box.append(row);
    });
   }catch(e){box.textContent=e.message;}
