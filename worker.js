@@ -42,7 +42,7 @@ async function hashCustomerPin(pin, salt) {
 }
 async function getCustomerSession(request, db) {
   const cookie = request.headers.get("Cookie") || "";
-  const match = cookie.match(/(?:^|;\\s*)seven_customer_session=([^;]+)/);
+  const match = cookie.match(/(?:^|;\s*)seven_customer_session=([^;]+)/);
   if (!match) return null;
   try {
     const token = decodeURIComponent(match[1]);
