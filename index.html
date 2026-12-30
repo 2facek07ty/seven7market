@@ -2430,6 +2430,14 @@ function checkoutMessage() {
         " درهم\nالمجموع النهائي: " + Number(result.total || 0).toFixed(2) + " درهم"
       );
 
+      const trackingSection = document.getElementById("orderTracking");
+      if (trackingSection) {
+        trackingSection.style.display = "block";
+        document.getElementById("trackingOrderNumber").value = result.order_number || "";
+        document.getElementById("trackingPhone").value = order.phone;
+        trackingSection.scrollIntoView({ behavior: "smooth", block: "start" });
+      }
+
       await loadProducts();
 
     } catch (error) {
