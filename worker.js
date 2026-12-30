@@ -598,10 +598,9 @@ export default {
     }
 
     if (path.startsWith("/api/")) {
-      if (!env.ADMIN_PASSWORD) {
-        return json({ error: "إعداد كلمة مرور الإدارة غير موجود" }, 500);
-      }
-
+      // Public storefront APIs must remain available even if an admin secret
+      // is absent from a preview deployment. Admin endpoints still require
+      // a valid signed session, and the login route checks configuration.
       await ensureAdsSchema(env.DB);
       await ensureProductGroupingSchema(env.DB);
       await ensureCategorySchema(env.DB);
@@ -694,6 +693,9 @@ export default {
       }
 
       if (path === "/api/login" && method === "POST") {
+        if (!env.ADMIN_PASSWORD) {
+          return json({ error: "إعداد كلمة مرور الإدارة غير موجود" }, 500);
+        }
         if (request.headers.get("Origin") !== url.origin) {
           return json({ error: "طلب غير مسموح" }, 403);
         }
