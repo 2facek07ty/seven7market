@@ -1292,10 +1292,15 @@ async function loadCustomerAccounts() {
    const card=document.createElement("article");card.style.cssText="padding:14px;margin:10px 0;border:1px solid #eee;border-radius:12px;line-height:1.8";
    const title=document.createElement("strong");title.textContent=account.full_name+" · "+account.phone;
    const status=document.createElement("p");status.className="status";status.textContent="الحالة: "+({pending:"ينتظر الموافقة",approved:"مفعل",rejected:"مرفوض",suspended:"موقوف"}[account.status]||account.status);card.append(title,status);
-   if(account.status==="pending"){const yes=document.createElement("button");yes.type="button";yes.textContent="موافقة على الحساب";yes.addEventListener("click",()=>reviewCustomerRequest(account.id,"approve"));const no=document.createElement("button");no.type="button";no.className="secondary";no.textContent="رفض الحساب";no.addEventListener("click",()=>reviewCustomerRequest(account.id,"reject"));card.append(yes,no);}
+   if(account.status==="pending"){const yes=document.createElement("button");yes.type="button";yes.textContent="موافقة على الحساب";yes.addEventListener("click",()=>reviewCustomerAccount(account.id,"approve"));const no=document.createElement("button");no.type="button";no.className="secondary";no.textContent="رفض الحساب";no.addEventListener("click",()=>reviewCustomerAccount(account.id,"reject"));card.append(yes,no);}
    const edit=document.createElement("button");edit.type="button";edit.className="secondary";edit.textContent="تعديل الاسم والهاتف";edit.addEventListener("click",async()=>{const name=prompt("اسم الزبون:",account.full_name);if(name===null)return;const phone=prompt("رقم الهاتف:",account.phone);if(phone===null)return;try{await api("/api/customer-accounts/"+account.id,{method:"PUT",body:JSON.stringify({action:"edit",full_name:name,phone})});await loadCustomerAccounts();}catch(e){alert(e.message);}});card.append(edit);ab.append(card);
   });
  }catch(error){rb.textContent=error.message||"تعذر تحميل حسابات الزبائن.";ab.textContent="";}
+}
+async function reviewCustomerAccount(id,action) {
+ if(action==="reject"&&!confirm("هل تريد رفض إنشاء هذا الحساب؟"))return;
+ try{await api("/api/customer-accounts/"+id,{method:"PUT",body:JSON.stringify({action})});await loadCustomerAccounts();}
+ catch(error){alert(error.message||"تعذر تنفيذ العملية.");}
 }
 async function reviewCustomerRequest(id,action,newPin) {
  if(action==="reject"&&!confirm("هل تريد رفض هذا الطلب؟"))return;
