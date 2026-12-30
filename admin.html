@@ -1299,7 +1299,7 @@ async function loadCustomerAccounts() {
 }
 async function reviewCustomerRequest(id,action,newPin) {
  if(action==="reject"&&!confirm("هل تريد رفض هذا الطلب؟"))return;
- try{await api("/api/customer-accounts/"+id,{method:"PUT",body:JSON.stringify({action,new_pin:newPin||undefined})});await loadCustomerAccounts();}
+ try{await api("/api/customer-account-requests/"+id,{method:"PUT",body:JSON.stringify({action,new_pin:newPin||undefined})});await loadCustomerAccounts();}
  catch(error){alert(error.message||"تعذر تنفيذ العملية.");}
 }
 
