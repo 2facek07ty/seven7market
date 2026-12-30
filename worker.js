@@ -499,7 +499,7 @@ export default {
           const currentPin = typeof data.current_pin==="string"?data.current_pin:"";
           const newPin = typeof data.new_pin==="string"?data.new_pin:"";
           const record = await env.DB.prepare("SELECT pin_salt,pin_hash FROM customers WHERE id=?").bind(customer.id).first();
-          if (!record || !/^\\d{6,12}$/.test(currentPin) || !/^\\d{6,12}$/.test(newPin)) return json({error:"أدخل الرمز الحالي والجديد، من 6 إلى 12 رقماً."},400);
+          if (!record || !/^\d{6,12}$/.test(currentPin) || !/^\d{6,12}$/.test(newPin)) return json({error:"أدخل الرمز الحالي والجديد، من 6 إلى 12 رقماً."},400);
           const currentHash = await hashCustomerPin(currentPin,record.pin_salt);
           if (currentHash !== record.pin_hash) return json({error:"الرمز السري الحالي غير صحيح."},403);
           const salt=toBase64Url(crypto.getRandomValues(new Uint8Array(16)));
@@ -644,7 +644,7 @@ export default {
         const data=await request.json();
         const name=typeof data.full_name==="string"?data.full_name.trim().slice(0,80):"";
         const phone=typeof data.phone==="string"?data.phone.replace(/[\\s()-]/g,"").slice(0,20):"";
-        if(name.length<2 || !/^\\+?[0-9]{8,15}$/.test(phone)) return json({error:"الاسم أو الهاتف غير صالح."},400);
+        if(name.length<2 || !/^\+?[0-9]{8,15}$/.test(phone)) return json({error:"الاسم أو الهاتف غير صالح."},400);
         try {
           await env.DB.prepare("UPDATE customers SET full_name=?,phone=?,updated_at=CURRENT_TIMESTAMP WHERE id=?").bind(name,phone,accountId).run();
           return json({success:true});
