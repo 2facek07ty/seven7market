@@ -444,6 +444,37 @@ export default {
         }
 
         try {
+          // Rate-limit failed admin logins per client IP without storing raw IP addresses.
+          await env.DB.prepare(`
+            CREATE TABLE IF NOT EXISTS admin_login_attempts (
+              id INTEGER PRIMARY KEY AUTOINCREMENT,
+              ip_hash TEXT NOT NULL,
+              succeeded INTEGER NOT NULL DEFAULT 0,
+              attempted_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+            )
+          `).run();
+          await env.DB.prepare(
+            "DELETE FROM admin_login_attempts WHERE attempted_at < datetime('now', '-1 day')"
+          ).run();
+
+          const clientIp = request.headers.get("CF-Connecting-IP") || "";
+          const ipHash = await sha256Hex(clientIp || "unknown-client");
+          const recentFailures = await env.DB.prepare(`
+            SELECT COUNT(*) AS total
+            FROM admin_login_attempts
+            WHERE ip_hash = ?
+              AND succeeded = 0
+              AND attempted_at > datetime('now', '-15 minutes')
+          `).bind(ipHash).first();
+
+          if (Number(recentFailures?.total || 0) >= 8) {
+            return json(
+              { error: "محاولات كثيرة. انتظر 15 دقيقة ثم حاول مجدداً." },
+              429,
+              { "Retry-After": "900" }
+            );
+          }
+
           const body = await request.json();
           const supplied = new TextEncoder().encode(
             typeof body.password === "string" ? body.password : ""
@@ -463,7 +494,12 @@ export default {
             difference |= x[i] ^ y[i];
           }
 
-          if (difference !== 0) {
+          const succeeded = difference === 0 ? 1 : 0;
+          await env.DB.prepare(
+            "INSERT INTO admin_login_attempts (ip_hash, succeeded) VALUES (?, ?)"
+          ).bind(ipHash, succeeded).run();
+
+          if (!succeeded) {
             return json({ error: "كلمة المرور غير صحيحة" }, 401);
           }
 
