@@ -426,8 +426,15 @@ export default {
           const phone = typeof data.phone === "string" ? data.phone.replace(/[\s()-]/g,"").slice(0,20) : "";
           const pin = typeof data.pin === "string" ? data.pin : "";
           if (fullName.length < 2 || !/^\+?[0-9]{8,15}$/.test(phone) || !/^\d{6,12}$/.test(pin)) return json({error:"أدخل اسماً صحيحاً ورقم هاتف صالحاً ورمزاً من 6 إلى 12 رقماً."},400);
+          const phoneHash = await sha256Hex(phone);
+          await env.DB.prepare("DELETE FROM customer_login_attempts WHERE attempted_at < datetime('now','-1 day')").run();
+          const attempts = await env.DB.prepare("SELECT COUNT(*) AS count FROM customer_login_attempts WHERE phone_hash=? AND attempted_at >= datetime('now','-15 minutes')").bind(phoneHash).first();
+          if (Number(attempts?.count || 0) >= 5) return json({error:"طلبات كثيرة لهذا الرقم. حاول بعد 15 دقيقة."},429);
           const existing = await env.DB.prepare("SELECT id,status FROM customers WHERE phone=?").bind(phone).first();
-          if (existing) return json({error:existing.status==="pending"?"طلب حسابك ينتظر موافقة المتجر.":"هذا الرقم مسجل بالفعل. حاول تسجيل الدخول أو تواصل مع المتجر."},409);
+          if (existing) {
+            await env.DB.prepare("INSERT INTO customer_login_attempts(phone_hash,succeeded) VALUES(?,0)").bind(phoneHash).run();
+            return json({error:existing.status==="pending"?"طلب حسابك ينتظر موافقة المتجر.":"هذا الرقم مسجل بالفعل. حاول تسجيل الدخول أو تواصل مع المتجر."},409);
+          }
           const salt = toBase64Url(crypto.getRandomValues(new Uint8Array(16)));
           const pinHash = await hashCustomerPin(pin,salt);
           await env.DB.prepare("INSERT INTO customers(full_name,phone,pin_salt,pin_hash,status) VALUES(?,?,?,?,'pending')").bind(fullName,phone,salt,pinHash).run();
@@ -514,6 +521,11 @@ export default {
           const data = await request.json();
           const phone = typeof data.phone === "string" ? data.phone.replace(/[\s()-]/g,"").slice(0,20) : "";
           if (!/^\+?[0-9]{8,15}$/.test(phone)) return json({error:"أدخل رقم هاتف صالحاً."},400);
+          const phoneHash = await sha256Hex(phone);
+          await env.DB.prepare("DELETE FROM customer_login_attempts WHERE attempted_at < datetime('now','-1 day')").run();
+          const attempts = await env.DB.prepare("SELECT COUNT(*) AS count FROM customer_login_attempts WHERE phone_hash=? AND attempted_at >= datetime('now','-15 minutes')").bind(phoneHash).first();
+          if (Number(attempts?.count || 0) >= 5) return json({error:"طلبات كثيرة لهذا الرقم. حاول بعد 15 دقيقة."},429);
+          await env.DB.prepare("INSERT INTO customer_login_attempts(phone_hash,succeeded) VALUES(?,0)").bind(phoneHash).run();
           const customer = await env.DB.prepare("SELECT id FROM customers WHERE phone=? AND status='approved'").bind(phone).first();
           if (!customer) return json({success:true,message:"إذا كان الرقم مرتبطاً بحساب فعال فسيصل طلبك إلى المتجر."},202);
           const pending = await env.DB.prepare("SELECT id FROM customer_account_requests WHERE customer_id=? AND request_type='pin_reset' AND status='pending' LIMIT 1").bind(customer.id).first();
