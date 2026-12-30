@@ -2815,13 +2815,7 @@ document.getElementById("orderTrackingForm")?.addEventListener("submit", async e
     },{threshold:.18});
     observer.observe(account);
   }
-  const shop=document.getElementById("shop");
-  if(shop&&"IntersectionObserver" in window){
-    const observer=new IntersectionObserver(entries=>{
-      if(entries.some(entry=>entry.isIntersecting)&&!account?.getBoundingClientRect().top<window.innerHeight)setActive("shop");
-    },{threshold:.12});
-    observer.observe(shop);
-  }
+  // The shop tab becomes active when selected; account activation follows its visibility.
 })();
 </script>
 
