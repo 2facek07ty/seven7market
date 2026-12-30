@@ -642,6 +642,7 @@ export default {
       }
       const customerAccountMatch = path.match(/^\/api\/customer-accounts\/(\d+)$/);
       if (customerAccountMatch && method === "PUT") {
+        await ensureCustomerAccountsSchema(env.DB);
         if (!(await verifySession(request,env.ADMIN_PASSWORD))) return json({error:"هذه العملية متاحة للمدير فقط"},403);
         const accountId=Number(customerAccountMatch[1]);
         const data=await request.json();
@@ -653,11 +654,15 @@ export default {
         }
         if (action !== "edit") return json({error:"إجراء غير معروف."},400);
         const name=typeof data.full_name==="string"?data.full_name.trim().slice(0,80):"";
-        const phone=typeof data.phone==="string"?data.phone.replace(/[\s()-]/g,"").slice(0,20):"";
-        if(name.length<2 || !/^\+?[0-9]{8,15}$/.test(phone)) return json({error:"الاسم أو الهاتف غير صالح."},400);
+        const phone=typeof data.phone==="string"?data.phone.replace(/[\\s()-]/g,"").slice(0,20):"";
+        if(name.length<2 || !/^\\+?[0-9]{8,15}$/.test(phone)) return json({error:"الاسم أو الهاتف غير صالح."},400);
         try {
-          const result=await env.DB.prepare("UPDATE customers SET full_name=?,phone=?,updated_at=CURRENT_TIMESTAMP WHERE id=?").bind(name,phone,accountId).run();
-          if (!result.meta?.changes) return json({error:"الحساب غير موجود."},404);
+          const current=await env.DB.prepare("SELECT phone FROM customers WHERE id=?").bind(accountId).first();
+          if(!current) return json({error:"الحساب غير موجود."},404);
+          await env.DB.batch([
+            env.DB.prepare("UPDATE customers SET full_name=?,phone=?,updated_at=CURRENT_TIMESTAMP WHERE id=?").bind(name,phone,accountId),
+            env.DB.prepare("UPDATE orders SET customer_id=? WHERE customer_id IS NULL AND phone=?").bind(accountId,current.phone)
+          ]);
           return json({success:true});
         } catch { return json({error:"تعذر تعديل الحساب. قد يكون رقم الهاتف مستخدماً."},409); }
       }
