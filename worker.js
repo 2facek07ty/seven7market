@@ -32,6 +32,8 @@ async function ensureCustomerAccountsSchema(db) {
   )`).run();
   await db.prepare("CREATE INDEX IF NOT EXISTS idx_customer_requests_status ON customer_account_requests(status, created_at)").run();
   await db.prepare("CREATE INDEX IF NOT EXISTS idx_customer_sessions_customer ON customer_sessions(customer_id, expires_at)").run();
+  await db.prepare("CREATE TABLE IF NOT EXISTS customer_login_attempts (id INTEGER PRIMARY KEY AUTOINCREMENT, phone_hash TEXT NOT NULL, succeeded INTEGER NOT NULL DEFAULT 0, attempted_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)").run();
+  await db.prepare("CREATE INDEX IF NOT EXISTS idx_customer_login_attempts_phone_time ON customer_login_attempts(phone_hash, attempted_at)").run();
 }
 async function hashCustomerPin(pin, salt) {
   const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(pin), "PBKDF2", false, ["deriveBits"]);
@@ -413,7 +415,7 @@ export default {
 
 
     if (path.startsWith("/api/customer/")) {
-      if (request.headers.get("Origin") !== url.origin) return json({error:"طلب غير مسموح"},403);
+      if (method !== "GET" && request.headers.get("Origin") !== url.origin) return json({error:"طلب غير مسموح"},403);
       try {
         await ensureCustomerAccountsSchema(env.DB);
         if (path === "/api/customer/register" && method === "POST") {
@@ -433,11 +435,15 @@ export default {
           const data = await request.json();
           const phone = typeof data.phone === "string" ? data.phone.replace(/[\s()-]/g,"").slice(0,20) : "";
           const pin = typeof data.pin === "string" ? data.pin : "";
+          const phoneHash = await sha256Hex(phone);
+          const attempts = await env.DB.prepare("SELECT COUNT(*) AS count FROM customer_login_attempts WHERE phone_hash=? AND succeeded=0 AND attempted_at >= datetime('now','-15 minutes')").bind(phoneHash).first();
+          if (Number(attempts?.count || 0) >= 8) return json({error:"محاولات كثيرة. حاول بعد 15 دقيقة."},429);
           const customer = await env.DB.prepare("SELECT id,full_name,phone,pin_salt,pin_hash,status FROM customers WHERE phone=?").bind(phone).first();
           if (!customer || !/^\d{6,12}$/.test(pin)) return json({error:"رقم الهاتف أو الرمز السري غير صحيح."},401);
           if (customer.status !== "approved") return json({error:customer.status==="pending"?"حسابك ينتظر موافقة المتجر.":"الحساب غير مفعل. تواصل مع المتجر."},403);
           const candidate = await hashCustomerPin(pin,customer.pin_salt);
-          if (candidate !== customer.pin_hash) return json({error:"رقم الهاتف أو الرمز السري غير صحيح."},401);
+          if (candidate !== customer.pin_hash) { await env.DB.prepare("INSERT INTO customer_login_attempts(phone_hash,succeeded) VALUES(?,0)").bind(phoneHash).run(); return json({error:"رقم الهاتف أو الرمز السري غير صحيح."},401); }
+          await env.DB.prepare("DELETE FROM customer_login_attempts WHERE phone_hash=?").bind(phoneHash).run();
           const token = toBase64Url(crypto.getRandomValues(new Uint8Array(32)));
           const tokenHash = await sha256Hex(token);
           await env.DB.prepare("INSERT INTO customer_sessions(customer_id,token_hash,expires_at) VALUES(?,?,datetime('now','+30 days'))").bind(customer.id,tokenHash).run();
