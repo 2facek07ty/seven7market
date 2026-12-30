@@ -2238,13 +2238,13 @@ function checkoutMessage() {
           </div>
           <div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:7px">
             <span>رسوم التوصيل</span>
-            <strong>تُؤكد عند مراجعة الطلب</strong>
+            <strong id="checkoutDeliveryFee">15.00 درهم</strong>
           </div>
           <div style="display:flex;justify-content:space-between;gap:8px;border-top:1px solid #ddd;padding-top:10px;color:#c90024">
-            <strong>مجموع المنتجات</strong>
-            <strong>${cart.reduce((sum, item) => sum + getProductPrice(item) * item.quantity, 0).toFixed(2)} درهم</strong>
+            <strong>المجموع الإجمالي</strong>
+            <strong id="checkoutGrandTotal">${(cart.reduce((sum, item) => sum + getProductPrice(item) * item.quantity, 0) + 15).toFixed(2)} درهم</strong>
           </div>
-          <div style="font-size:12px;color:#777;margin-top:8px">المبلغ النهائي وأي رسوم توصيل إضافية سيتم تأكيدهما قبل تجهيز الطلب.</div>
+          <div style="font-size:12px;color:#777;margin-top:8px">التوصيل: 15 درهماً حتى 2 كم، و20 درهماً لأكثر من 2 حتى 5 كم. الاستلام من المتجر مجاني.</div>
         </div>
 
         <div style="background:#fff8f8;border:1px solid #f1d5d9;padding:11px;border-radius:9px;margin-bottom:15px;font-size:13px">
@@ -2283,6 +2283,15 @@ function checkoutMessage() {
     return 6371 * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
   }
 
+  const checkoutSubtotal = cart.reduce((sum, item) => sum + getProductPrice(item) * item.quantity, 0);
+  function updateCheckoutTotals() {
+    const fee = method.value === "pickup" ? 0 :
+      checkoutLocation ? (distanceInKm(STORE_LAT, STORE_LNG, checkoutLocation.latitude, checkoutLocation.longitude) <= 2 ? 15 : 20) : 15;
+    document.getElementById("checkoutDeliveryFee").textContent = fee.toFixed(2) + " درهم" + (method.value === "delivery" && !checkoutLocation ? " (تقديري)" : "");
+    document.getElementById("checkoutGrandTotal").textContent = (checkoutSubtotal + fee).toFixed(2) + " درهم";
+  }
+  updateCheckoutTotals();
+
   function checkDeliveryLocation() {
     checkoutLocation = null;
     locationStatus.style.color = "#666";
@@ -2301,6 +2310,7 @@ function checkoutMessage() {
       const lng = Number(position.coords.longitude);
       const distance = distanceInKm(STORE_LAT, STORE_LNG, lat, lng);
       checkoutLocation = distance <= DELIVERY_RADIUS_KM ? { latitude: lat, longitude: lng } : null;
+      updateCheckoutTotals();
       if (distance <= DELIVERY_RADIUS_KM) {
         locationStatus.textContent = "✅ موقعك داخل نطاق التوصيل (5 كم). المسافة التقريبية: " + distance.toFixed(2) + " كم.";
         locationStatus.style.color = "#287a3c";
@@ -2312,6 +2322,7 @@ function checkoutMessage() {
       locationButton.textContent = "إعادة التحقق من الموقع";
     }, error => {
       checkoutLocation = null;
+      updateCheckoutTotals();
       const message = error.code === 1
         ? "لم تسمح بالوصول إلى الموقع. فعّل إذن الموقع أو اختر الاستلام من المتجر."
         : "تعذر تحديد موقعك. تأكد من تشغيل GPS وحاول مجدداً.";
@@ -2334,6 +2345,7 @@ function checkoutMessage() {
     addressField.style.display = isDelivery ? "block" : "none";
     address.required = isDelivery;
     checkoutLocation = null;
+    updateCheckoutTotals();
     if (isDelivery) {
       locationStatus.style.color = "#666";
       locationStatus.textContent = "اضغط على زر «تحقق من منطقة التوصيل» عندما تكون مستعداً لتحديد موقعك.";
