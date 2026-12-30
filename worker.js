@@ -32,6 +32,8 @@ async function ensureCustomerAccountsSchema(db) {
   )`).run();
   await db.prepare("CREATE INDEX IF NOT EXISTS idx_customer_requests_status ON customer_account_requests(status, created_at)").run();
   await db.prepare("CREATE INDEX IF NOT EXISTS idx_customer_sessions_customer ON customer_sessions(customer_id, expires_at)").run();
+  try { await db.prepare("ALTER TABLE orders ADD COLUMN customer_id INTEGER").run(); } catch {}
+  await db.prepare("CREATE INDEX IF NOT EXISTS idx_orders_customer_id ON orders(customer_id)").run();
   await db.prepare("CREATE TABLE IF NOT EXISTS customer_login_attempts (id INTEGER PRIMARY KEY AUTOINCREMENT, phone_hash TEXT NOT NULL, succeeded INTEGER NOT NULL DEFAULT 0, attempted_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)").run();
   await db.prepare("CREATE INDEX IF NOT EXISTS idx_customer_login_attempts_phone_time ON customer_login_attempts(phone_hash, attempted_at)").run();
 }
@@ -53,7 +55,7 @@ async function getCustomerSession(request, db) {
   } catch { return null; }
 }
 function clearCustomerCookie() {
-  return "seven_customer_session=; HttpOnly; Secure; SameSite=Lax; Path=/api/customer; Max-Age=0";
+  return "seven_customer_session=; HttpOnly; Secure; SameSite=Lax; Path=/api; Max-Age=0";
 }
 
 async function ensureFeedbackSchema(db) {
@@ -457,7 +459,7 @@ export default {
           const token = toBase64Url(crypto.getRandomValues(new Uint8Array(32)));
           const tokenHash = await sha256Hex(token);
           await env.DB.prepare("INSERT INTO customer_sessions(customer_id,token_hash,expires_at) VALUES(?,?,datetime('now','+30 days'))").bind(customer.id,tokenHash).run();
-          return json({success:true,customer:{id:customer.id,full_name:customer.full_name,phone:customer.phone}},200,{ "Set-Cookie":"seven_customer_session="+token+"; HttpOnly; Secure; SameSite=Lax; Path=/api/customer; Max-Age=2592000" });
+          return json({success:true,customer:{id:customer.id,full_name:customer.full_name,phone:customer.phone}},200,{ "Set-Cookie":"seven_customer_session="+token+"; HttpOnly; Secure; SameSite=Lax; Path=/api; Max-Age=2592000" });
         }
         if (path === "/api/customer/session" && method === "GET") {
           const customer = await getCustomerSession(request,env.DB);
@@ -484,7 +486,7 @@ export default {
         if (path === "/api/customer/orders" && method === "GET") {
           const customer = await getCustomerSession(request,env.DB);
           if (!customer) return json({error:"سجل الدخول أولاً."},401);
-          const rows = await env.DB.prepare("SELECT id,order_number,delivery_method,status,subtotal,delivery_fee,total,created_at FROM orders WHERE phone=? ORDER BY id DESC LIMIT 50").bind(customer.phone).all();
+          const rows = await env.DB.prepare("SELECT id,order_number,delivery_method,status,subtotal,delivery_fee,total,created_at FROM orders WHERE customer_id=? OR (customer_id IS NULL AND phone=?) ORDER BY id DESC LIMIT 50").bind(customer.id,customer.phone).all();
           const orders = rows.results || [];
           for (const order of orders) {
             const items = await env.DB.prepare("SELECT product_name,quantity,line_total FROM order_items WHERE order_id=?").bind(order.id).all();
@@ -1598,6 +1600,8 @@ export default {
         let createdOrderId = null;
 
         try {
+          await ensureCustomerAccountsSchema(env.DB);
+          const customerSession = await getCustomerSession(request,env.DB);
           const data = await request.json();
 
           const customerName = typeof data.customer_name === "string"
@@ -1779,30 +1783,15 @@ export default {
 
           const orderResult = await env.DB.prepare(`
             INSERT INTO orders (
-              order_number,
-              branch_id,
-              customer_name,
-              phone,
-              address,
-              delivery_method,
-              notes,
-              subtotal,
-              delivery_fee,
-              total
+              order_number, branch_id, customer_name, phone, address, delivery_method, notes,
+              subtotal, delivery_fee, total, customer_id
             )
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
           `).bind(
-            orderNumber,
-            branch.id,
-            customerName,
-            phone,
+            orderNumber, branch.id, customerName, phone,
             deliveryMethod === "delivery" ? address : "",
-            deliveryMethod,
-            notes,
-            subtotal,
-            deliveryFee,
-            total
-          ).run();
+            deliveryMethod, notes, subtotal, deliveryFee, total,
+            customerSession?.id || null          ).run();
 
           createdOrderId = orderResult.meta.last_row_id;
 
