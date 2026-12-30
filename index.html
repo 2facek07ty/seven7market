@@ -1430,7 +1430,7 @@ function renderCategoryCards() {
   const availableCategories = [...categoryNamesByKey.values()]
     .filter(category => categoryProductCount(category) > 0)
     // Hide temporary test categories from the customer-facing storefront.
-    .filter(category => !/^test(?:\\s|$)/i.test(String(category || "").trim()))
+    .filter(category => !/^test(?:\s|$)/i.test(String(category || "").trim()))
     .sort((a,b) => String(a).localeCompare(String(b), "ar"));
 
   const featured = featuredCategoryIds.filter(category => availableCategories.includes(category));
