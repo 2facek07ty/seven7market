@@ -419,9 +419,9 @@ export default {
         if (path === "/api/customer/register" && method === "POST") {
           const data = await request.json();
           const fullName = typeof data.full_name === "string" ? data.full_name.trim().slice(0,80) : "";
-          const phone = typeof data.phone === "string" ? data.phone.replace(/[\\s()-]/g,"").slice(0,20) : "";
+          const phone = typeof data.phone === "string" ? data.phone.replace(/[\s()-]/g,"").slice(0,20) : "";
           const pin = typeof data.pin === "string" ? data.pin : "";
-          if (fullName.length < 2 || !/^\\+?[0-9]{8,15}$/.test(phone) || !/^\\d{6,12}$/.test(pin)) return json({error:"أدخل اسماً صحيحاً ورقم هاتف صالحاً ورمزاً من 6 إلى 12 رقماً."},400);
+          if (fullName.length < 2 || !/^\+?[0-9]{8,15}$/.test(phone) || !/^\d{6,12}$/.test(pin)) return json({error:"أدخل اسماً صحيحاً ورقم هاتف صالحاً ورمزاً من 6 إلى 12 رقماً."},400);
           const existing = await env.DB.prepare("SELECT id,status FROM customers WHERE phone=?").bind(phone).first();
           if (existing) return json({error:existing.status==="pending"?"طلب حسابك ينتظر موافقة المتجر.":"هذا الرقم مسجل بالفعل. حاول تسجيل الدخول أو تواصل مع المتجر."},409);
           const salt = toBase64Url(crypto.getRandomValues(new Uint8Array(16)));
@@ -431,10 +431,10 @@ export default {
         }
         if (path === "/api/customer/login" && method === "POST") {
           const data = await request.json();
-          const phone = typeof data.phone === "string" ? data.phone.replace(/[\\s()-]/g,"").slice(0,20) : "";
+          const phone = typeof data.phone === "string" ? data.phone.replace(/[\s()-]/g,"").slice(0,20) : "";
           const pin = typeof data.pin === "string" ? data.pin : "";
           const customer = await env.DB.prepare("SELECT id,full_name,phone,pin_salt,pin_hash,status FROM customers WHERE phone=?").bind(phone).first();
-          if (!customer || !/^\\d{6,12}$/.test(pin)) return json({error:"رقم الهاتف أو الرمز السري غير صحيح."},401);
+          if (!customer || !/^\d{6,12}$/.test(pin)) return json({error:"رقم الهاتف أو الرمز السري غير صحيح."},401);
           if (customer.status !== "approved") return json({error:customer.status==="pending"?"حسابك ينتظر موافقة المتجر.":"الحساب غير مفعل. تواصل مع المتجر."},403);
           const candidate = await hashCustomerPin(pin,customer.pin_salt);
           if (candidate !== customer.pin_hash) return json({error:"رقم الهاتف أو الرمز السري غير صحيح."},401);
@@ -466,8 +466,8 @@ export default {
         }
         if (path === "/api/customer/forgot-pin" && method === "POST") {
           const data = await request.json();
-          const phone = typeof data.phone === "string" ? data.phone.replace(/[\\s()-]/g,"").slice(0,20) : "";
-          if (!/^\\+?[0-9]{8,15}$/.test(phone)) return json({error:"أدخل رقم هاتف صالحاً."},400);
+          const phone = typeof data.phone === "string" ? data.phone.replace(/[\s()-]/g,"").slice(0,20) : "";
+          if (!/^\+?[0-9]{8,15}$/.test(phone)) return json({error:"أدخل رقم هاتف صالحاً."},400);
           const customer = await env.DB.prepare("SELECT id FROM customers WHERE phone=? AND status='approved'").bind(phone).first();
           if (!customer) return json({success:true,message:"إذا كان الرقم مرتبطاً بحساب فعال فسيصل طلبك إلى المتجر."},202);
           const pending = await env.DB.prepare("SELECT id FROM customer_account_requests WHERE customer_id=? AND request_type='pin_reset' AND status='pending' LIMIT 1").bind(customer.id).first();
@@ -555,7 +555,7 @@ export default {
         const requests = await env.DB.prepare("SELECT id,customer_id,phone,request_type,payload,status,created_at FROM customer_account_requests WHERE status='pending' ORDER BY id DESC LIMIT 300").all();
         return json({accounts:accounts.results||[],requests:requests.results||[]});
       }
-      const customerRequestMatch = path.match(/^\\/api\\/customer-accounts\\/(\\d+)$/);
+      const customerRequestMatch = path.match(/^\/api\/customer-accounts\/(\d+)$/);
       if (customerRequestMatch && method === "PUT") {
         if (!(await verifySession(request,env.ADMIN_PASSWORD))) return json({error:"هذه العملية متاحة للمدير فقط"},403);
         const requestId = Number(customerRequestMatch[1]);
@@ -579,7 +579,7 @@ export default {
           }
           if (action === "approve" && item.request_type === "pin_reset") {
             const pin=typeof data.new_pin==="string"?data.new_pin:"";
-            if(!/^\\d{6,12}$/.test(pin)) return json({error:"أدخل رمزاً جديداً من 6 إلى 12 رقماً."},400);
+            if(!/^\d{6,12}$/.test(pin)) return json({error:"أدخل رمزاً جديداً من 6 إلى 12 رقماً."},400);
             const salt=toBase64Url(crypto.getRandomValues(new Uint8Array(16)));
             const hash=await hashCustomerPin(pin,salt);
             await env.DB.batch([
@@ -599,8 +599,8 @@ export default {
         }
         if (action === "edit") {
           const name=typeof data.full_name==="string"?data.full_name.trim().slice(0,80):"";
-          const phone=typeof data.phone==="string"?data.phone.replace(/[\\s()-]/g,"").slice(0,20):"";
-          if(name.length<2 || !/^\\+?[0-9]{8,15}$/.test(phone)) return json({error:"الاسم أو الهاتف غير صالح."},400);
+          const phone=typeof data.phone==="string"?data.phone.replace(/[\s()-]/g,"").slice(0,20):"";
+          if(name.length<2 || !/^\+?[0-9]{8,15}$/.test(phone)) return json({error:"الاسم أو الهاتف غير صالح."},400);
           await env.DB.prepare("UPDATE customers SET full_name=?,phone=?,updated_at=CURRENT_TIMESTAMP WHERE id=?").bind(name,phone,requestId).run();
           return json({success:true});
         }
