@@ -643,7 +643,7 @@ export default {
         const accountId=Number(customerAccountMatch[1]);
         const data=await request.json();
         const name=typeof data.full_name==="string"?data.full_name.trim().slice(0,80):"";
-        const phone=typeof data.phone==="string"?data.phone.replace(/[\\s()-]/g,"").slice(0,20):"";
+        const phone=typeof data.phone==="string"?data.phone.replace(/[\s()-]/g,"").slice(0,20):"";
         if(name.length<2 || !/^\+?[0-9]{8,15}$/.test(phone)) return json({error:"الاسم أو الهاتف غير صالح."},400);
         try {
           await env.DB.prepare("UPDATE customers SET full_name=?,phone=?,updated_at=CURRENT_TIMESTAMP WHERE id=?").bind(name,phone,accountId).run();
