@@ -470,6 +470,33 @@ export default {
           await env.DB.prepare("INSERT INTO customer_account_requests(customer_id,phone,request_type,payload) VALUES(?,?,'profile',?)").bind(customer.id,customer.phone,JSON.stringify({full_name:fullName})).run();
           return json({success:true,message:"تم إرسال تعديل الاسم إلى المتجر للمراجعة."},201);
         }
+
+        if (path === "/api/customer/orders" && method === "GET") {
+          const customer = await getCustomerSession(request,env.DB);
+          if (!customer) return json({error:"سجل الدخول أولاً."},401);
+          const rows = await env.DB.prepare("SELECT id,order_number,delivery_method,status,subtotal,delivery_fee,total,created_at FROM orders WHERE phone=? ORDER BY id DESC LIMIT 50").bind(customer.phone).all();
+          const orders = rows.results || [];
+          for (const order of orders) {
+            const items = await env.DB.prepare("SELECT product_name,quantity,line_total FROM order_items WHERE order_id=?").bind(order.id).all();
+            order.items = items.results || [];
+          }
+          return json({orders});
+        }
+        if (path === "/api/customer/change-pin" && method === "POST") {
+          const customer = await getCustomerSession(request,env.DB);
+          if (!customer) return json({error:"سجل الدخول أولاً."},401);
+          const data = await request.json();
+          const currentPin = typeof data.current_pin==="string"?data.current_pin:"";
+          const newPin = typeof data.new_pin==="string"?data.new_pin:"";
+          const record = await env.DB.prepare("SELECT pin_salt,pin_hash FROM customers WHERE id=?").bind(customer.id).first();
+          if (!record || !/^\\d{6,12}$/.test(currentPin) || !/^\\d{6,12}$/.test(newPin)) return json({error:"أدخل الرمز الحالي والجديد، من 6 إلى 12 رقماً."},400);
+          const currentHash = await hashCustomerPin(currentPin,record.pin_salt);
+          if (currentHash !== record.pin_hash) return json({error:"الرمز السري الحالي غير صحيح."},403);
+          const salt=toBase64Url(crypto.getRandomValues(new Uint8Array(16)));
+          const hash=await hashCustomerPin(newPin,salt);
+          await env.DB.prepare("UPDATE customers SET pin_salt=?,pin_hash=?,updated_at=CURRENT_TIMESTAMP WHERE id=?").bind(salt,hash,customer.id).run();
+          return json({success:true,message:"تم تغيير الرمز السري بنجاح."});
+        }
         if (path === "/api/customer/forgot-pin" && method === "POST") {
           const data = await request.json();
           const phone = typeof data.phone === "string" ? data.phone.replace(/[\s()-]/g,"").slice(0,20) : "";
