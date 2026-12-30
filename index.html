@@ -2406,10 +2406,10 @@ function checkoutMessage() {
       modal.remove();
 
       alert(
-        "تم إرسال طلبك بنجاح ❤️\\nرقم الطلب: " +
+        "تم إرسال طلبك بنجاح ❤️\nرقم الطلب: " +
         result.order_number +
-        "\\nرسوم التوصيل: " + Number(result.delivery_fee || 0).toFixed(2) +
-        " درهم\\nالمجموع النهائي: " + Number(result.total || 0).toFixed(2) + " درهم"
+        "\nرسوم التوصيل: " + Number(result.delivery_fee || 0).toFixed(2) +
+        " درهم\nالمجموع النهائي: " + Number(result.total || 0).toFixed(2) + " درهم"
       );
 
       await loadProducts();
