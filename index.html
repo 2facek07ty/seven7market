@@ -2270,6 +2270,14 @@ function checkoutMessage() {
 
   document.body.appendChild(modal);
 
+  fetch("/api/customer/session", { credentials: "same-origin" }).then(response => response.ok ? response.json() : null).then(data => {
+    if (!data?.authenticated) return;
+    const nameField = modal.querySelector('[name="customer_name"]');
+    const phoneField = modal.querySelector('[name="phone"]');
+    if (nameField && !nameField.value) nameField.value = data.customer.full_name || "";
+    if (phoneField && !phoneField.value) phoneField.value = data.customer.phone || "";
+  }).catch(() => {});
+
   const form = document.getElementById("checkoutForm");
   const method = document.getElementById("deliveryMethod");
   const address = document.getElementById("deliveryAddress");
