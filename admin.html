@@ -606,6 +606,7 @@ input:focus,select:focus,textarea:focus{
 <button type="button" data-section="inventory" onclick="showSection('inventory')">المخزون</button>
 <button type="button" data-section="ads" onclick="showSection(&quot;ads&quot;)">إدارة الإعلانات</button>
 <button type="button" data-section="feedback" onclick="showSection(&quot;feedback&quot;)">ملاحظات التجربة</button>
+<button type="button" data-section="customerAccounts" onclick="showSection(&quot;customerAccounts&quot;)">حسابات الزبائن</button>
 <button type="button" data-section="categories" onclick="showSection('categories')">إدارة الأقسام</button>
 <button type="button" data-section="club" onclick="showSection('club')">SEVEN CLUB</button>
 <button type="button" data-section="staff" onclick="showSection('staff')">الموظفون والأجهزة</button>
@@ -655,6 +656,13 @@ input:focus,select:focus,textarea:focus{
 </div>
 
 
+<div class="card hidden" data-view="customerAccounts" id="customerAccountsCard">
+<h2>إدارة حسابات الزبائن</h2>
+<p class="status">راجع طلبات إنشاء الحساب وتعديلات البيانات وطلبات استرجاع الرمز السري.</p>
+<button type="button" class="secondary" onclick="loadCustomerAccounts()">تحديث القائمة</button>
+<h3>طلبات تحتاج إلى مراجعة</h3><div id="customerAccountRequests" class="status">جار تحميل الطلبات...</div>
+<h3>الحسابات المسجلة</h3><div id="customerAccountsList" class="status">جار تحميل الحسابات...</div>
+</div>
 <div class="card hidden" data-view="feedback" id="feedbackCard">
 <h2>ملاحظات وتقييمات تجربة التطبيق</h2>
 <p class="status">ملاحظات الزبائن خلال الفترة التجريبية. هذه الرسائل خاصة بالإدارة.</p>
@@ -1261,6 +1269,40 @@ async function deleteAd(id) {
 }
 
 
+
+async function loadCustomerAccounts() {
+ const rb=document.getElementById("customerAccountRequests"), ab=document.getElementById("customerAccountsList");
+ if(!rb||!ab)return; rb.textContent="جار تحميل طلبات المراجعة..."; ab.textContent="جار تحميل الحسابات...";
+ try {
+  const data=await api("/api/customer-accounts"); rb.replaceChildren();
+  const requests=Array.isArray(data.requests)?data.requests:[];
+  if(!requests.length)rb.textContent="لا توجد طلبات تنتظر المراجعة.";
+  requests.forEach(item=>{
+   const card=document.createElement("article");card.style.cssText="padding:14px;margin:10px 0;border:1px solid #eee;border-radius:12px;line-height:1.8";
+   const title=document.createElement("strong");title.textContent=(item.request_type==="profile"?"طلب تعديل بيانات":"طلب نسيان الرمز السري")+" · "+item.phone;
+   const meta=document.createElement("p");meta.className="status";meta.textContent="رقم الطلب: "+item.id+" · "+item.created_at;card.append(title,meta);
+   if(item.request_type==="profile"){let p={};try{p=JSON.parse(item.payload||"{}")}catch{}const n=document.createElement("p");n.textContent="الاسم المطلوب: "+String(p.full_name||"");card.append(n);}
+   let pin=null;if(item.request_type==="pin_reset"){pin=document.createElement("input");pin.type="password";pin.inputMode="numeric";pin.maxLength=12;pin.placeholder="رمز جديد من 6 إلى 12 رقماً";pin.style.cssText="width:100%;padding:10px;margin:6px 0";card.append(pin);}
+   const approve=document.createElement("button");approve.type="button";approve.textContent=item.request_type==="pin_reset"?"تعيين الرمز والموافقة":"موافقة على التعديل";approve.addEventListener("click",()=>reviewCustomerRequest(item.id,"approve",pin?pin.value:""));card.append(approve);
+   const reject=document.createElement("button");reject.type="button";reject.className="secondary";reject.textContent="رفض";reject.addEventListener("click",()=>reviewCustomerRequest(item.id,"reject"));card.append(reject);rb.append(card);
+  });
+  ab.replaceChildren();const accounts=Array.isArray(data.accounts)?data.accounts:[];
+  if(!accounts.length)ab.textContent="لا توجد حسابات مسجلة بعد.";
+  accounts.forEach(account=>{
+   const card=document.createElement("article");card.style.cssText="padding:14px;margin:10px 0;border:1px solid #eee;border-radius:12px;line-height:1.8";
+   const title=document.createElement("strong");title.textContent=account.full_name+" · "+account.phone;
+   const status=document.createElement("p");status.className="status";status.textContent="الحالة: "+({pending:"ينتظر الموافقة",approved:"مفعل",rejected:"مرفوض",suspended:"موقوف"}[account.status]||account.status);card.append(title,status);
+   if(account.status==="pending"){const yes=document.createElement("button");yes.type="button";yes.textContent="موافقة على الحساب";yes.addEventListener("click",()=>reviewCustomerRequest(account.id,"approve"));const no=document.createElement("button");no.type="button";no.className="secondary";no.textContent="رفض الحساب";no.addEventListener("click",()=>reviewCustomerRequest(account.id,"reject"));card.append(yes,no);}
+   const edit=document.createElement("button");edit.type="button";edit.className="secondary";edit.textContent="تعديل الاسم والهاتف";edit.addEventListener("click",async()=>{const name=prompt("اسم الزبون:",account.full_name);if(name===null)return;const phone=prompt("رقم الهاتف:",account.phone);if(phone===null)return;try{await api("/api/customer-accounts/"+account.id,{method:"PUT",body:JSON.stringify({action:"edit",full_name:name,phone})});await loadCustomerAccounts();}catch(e){alert(e.message);}});card.append(edit);ab.append(card);
+  });
+ }catch(error){rb.textContent=error.message||"تعذر تحميل حسابات الزبائن.";ab.textContent="";}
+}
+async function reviewCustomerRequest(id,action,newPin) {
+ if(action==="reject"&&!confirm("هل تريد رفض هذا الطلب؟"))return;
+ try{await api("/api/customer-accounts/"+id,{method:"PUT",body:JSON.stringify({action,new_pin:newPin||undefined})});await loadCustomerAccounts();}
+ catch(error){alert(error.message||"تعذر تنفيذ العملية.");}
+}
+
 async function login() {
   const password = document.getElementById("password").value;
   const message = document.getElementById("loginMessage");
@@ -1401,6 +1443,7 @@ function showSection(section) {
   if (section === "add") loadAddProductCategoryOptions();
   if (section === "orders") loadOrders(true);
   if (section === "feedback") loadFeedback();
+  if (section === "customerAccounts") loadCustomerAccounts();
   if (section === "inventory") loadProducts();
   if (section === "categories") loadCategories();
   if (section === "ads") loadAds();
