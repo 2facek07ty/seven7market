@@ -507,7 +507,8 @@ export default {
           const salt=toBase64Url(crypto.getRandomValues(new Uint8Array(16)));
           const hash=await hashCustomerPin(newPin,salt);
           await env.DB.prepare("UPDATE customers SET pin_salt=?,pin_hash=?,updated_at=CURRENT_TIMESTAMP WHERE id=?").bind(salt,hash,customer.id).run();
-          return json({success:true,message:"تم تغيير الرمز السري بنجاح."});
+          await env.DB.prepare("UPDATE customer_sessions SET revoked_at=CURRENT_TIMESTAMP WHERE customer_id=? AND id<>? AND revoked_at IS NULL").bind(customer.id,customer.session_id).run();
+          return json({success:true,message:"تم تغيير الرمز السري بنجاح. تم إنهاء الجلسات الأخرى."});
         }
         if (path === "/api/customer/forgot-pin" && method === "POST") {
           const data = await request.json();
