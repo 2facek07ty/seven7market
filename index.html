@@ -2743,7 +2743,10 @@ document.getElementById("orderTrackingForm")?.addEventListener("submit", async e
     const info=document.createElement("p");info.className="status";info.textContent=(order.status||"")+" · "+order.created_at;
     const track=document.createElement("button");track.type="button";track.textContent="تتبع هذا الطلب";track.style.cssText="padding:8px 12px;border:0;border-radius:8px;background:#c90024;color:white";
     track.addEventListener("click",()=>{const sec=$("orderTracking");sec.style.display="block";$("trackingOrderNumber").value=order.order_number;$("trackingPhone").value=$("customerWelcome").dataset.phone||"";sec.scrollIntoView({behavior:"smooth"});});
-    row.append(title,info,track);box.append(row);
+    const items=document.createElement("p");items.className="status";items.textContent=(order.items||[]).map(item=>String(item.product_name||"")+" × "+item.quantity).join("، ");
+    const statusNames={new:"تم استلام الطلب",preparing:"قيد التحضير",ready_for_pickup:"جاهز للاستلام",out_for_delivery:"خرج للتوصيل",completed:"مكتمل",cancelled:"ملغى",pending_store_approval:"بانتظار موافقة المتجر"};
+    info.textContent=(statusNames[order.status]||order.status)+" · "+order.created_at;
+    row.append(title,info,items,track);box.append(row);
    });
   }catch(e){box.textContent=e.message;}
  }
