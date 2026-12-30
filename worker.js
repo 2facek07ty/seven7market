@@ -1791,7 +1791,8 @@ export default {
             orderNumber, branch.id, customerName, phone,
             deliveryMethod === "delivery" ? address : "",
             deliveryMethod, notes, subtotal, deliveryFee, total,
-            customerSession?.id || null          ).run();
+            customerSession?.id || null
+          ).run();
 
           createdOrderId = orderResult.meta.last_row_id;
 
