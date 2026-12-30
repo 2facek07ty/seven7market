@@ -1097,6 +1097,40 @@ button,input,select,textarea{font:inherit}
 .tracking-cancelled{margin-top:14px;padding:12px;border-radius:10px;background:#fff1f2;color:#a9001e;font-size:13px;font-weight:800}
 @media(max-width:420px){.tracking-progress{padding:12px 8px}.tracking-steps{gap:3px}.tracking-step{font-size:9px}.tracking-step:before{width:22px;height:22px}.tracking-progress-note{font-size:11px}}
 
+
+/* Bottom navigation refresh — customer-first mobile navigation */
+@media(max-width:600px){
+  body{padding-bottom:calc(78px + env(safe-area-inset-bottom))}
+  .bottom-nav{
+    position:fixed;left:12px;right:12px;bottom:calc(8px + env(safe-area-inset-bottom));
+    z-index:120;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));
+    gap:5px;padding:7px;background:rgba(255,255,255,.97);
+    border:1px solid #eee;border-radius:20px;box-shadow:0 8px 28px rgba(20,20,25,.13);
+    backdrop-filter:blur(16px)
+  }
+  .bottom-nav .bottom-nav-item{
+    min-height:54px;display:flex;flex-direction:column;align-items:center;justify-content:center;
+    gap:4px;padding:6px 3px;border:0;border-radius:14px;background:transparent;
+    color:#777;text-decoration:none;font-size:11px;font-weight:800;line-height:1.2;
+    -webkit-tap-highlight-color:transparent
+  }
+  .bottom-nav .bottom-nav-item .nav-icon{font-size:21px;line-height:1}
+  .bottom-nav .bottom-nav-item.nav-primary,
+  .bottom-nav .bottom-nav-item[aria-current="page"]{
+    color:var(--red);background:#fff0f2
+  }
+  .bottom-nav .bottom-nav-item:focus-visible{outline:2px solid var(--red);outline-offset:2px}
+  .cart-drawer{padding-bottom:env(safe-area-inset-bottom)}
+  .drawer-body{overscroll-behavior:contain;padding-bottom:20px}
+  .drawer-footer{
+    position:sticky;bottom:0;z-index:2;flex-shrink:0;
+    padding:15px 17px calc(15px + env(safe-area-inset-bottom));
+    background:rgba(255,255,255,.98);box-shadow:0 -7px 20px #0000000a
+  }
+  .drawer-footer .total{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:12px;font-size:18px}
+  .checkout-button{min-height:49px;border-radius:13px;font-weight:800}
+}
+
 </style>
 </head>
 
@@ -1258,9 +1292,9 @@ button,input,select,textarea{font:inherit}
 </main>
 
 <nav class="bottom-nav" aria-label="التنقل الرئيسي">
-  <a class="nav-primary" href="#home"><span class="nav-icon">⌂</span><span>الرئيسية</span></a>
-  <a href="#shop" onclick="showCategories()"><span class="nav-icon">▦</span><span>الأقسام</span></a>
-  <button onclick="openCart()"><span class="nav-icon">🛒</span><span>السلة (<span id="mobileCartCount">0</span>)</span></button>
+  <a class="bottom-nav-item nav-primary" href="#home" data-bottom-nav="home" aria-current="page"><span class="nav-icon" aria-hidden="true">⌂</span><span>الرئيسية</span></a>
+  <a class="bottom-nav-item" href="#shop" data-bottom-nav="shop" onclick="showCategories()"><span class="nav-icon" aria-hidden="true">▦</span><span>بيع المنتجات</span></a>
+  <a class="bottom-nav-item" href="#customerAccount" data-bottom-nav="account"><span class="nav-icon" aria-hidden="true">👤</span><span>حساب الزبون</span></a>
 </nav>
 
 <div class="drawer-overlay" id="drawerOverlay" onclick="closeCart()"></div>
@@ -1291,7 +1325,17 @@ button,input,select,textarea{font:inherit}
 </div>
 
 
-<section class="container" id="orderTracking" style="margin:28px auto;padding:20px;background:#fff;border:1px solid #eee;border-radius:18px">
+<section class="container" id="customerAccount" style="margin:28px auto;padding:20px;background:#fff;border:1px solid #eee;border-radius:18px">
+<h2 style="margin:0 0 8px;font-size:20px">👤 حسابي ومشترياتي</h2>
+<div id="customerLoggedOut"><p style="color:#666;font-size:13px;line-height:1.8">أنشئ حسابك أو سجّل الدخول لمتابعة مشترياتك والاحتفاظ بحسابك على هذا الجهاز.</p>
+<div style="display:flex;gap:8px;flex-wrap:wrap;margin:10px 0"><button type="button" id="showCustomerLogin" style="padding:10px 16px;background:#c90024;color:white;border:0;border-radius:9px">دخول</button><button type="button" id="showCustomerRegister" style="padding:10px 16px;background:#eee;border:0;border-radius:9px">إنشاء حساب</button></div>
+<form id="customerLoginForm"><label>رقم الهاتف</label><input id="customerLoginPhone" type="tel" required autocomplete="tel" style="width:100%;box-sizing:border-box;padding:12px;margin:6px 0 10px;border:1px solid #ddd;border-radius:9px"><label>الرمز السري</label><input id="customerLoginPin" type="password" inputmode="numeric" minlength="6" maxlength="12" required autocomplete="current-password" style="width:100%;box-sizing:border-box;padding:12px;margin:6px 0 10px;border:1px solid #ddd;border-radius:9px"><button type="submit" style="width:100%;padding:12px;background:#c90024;color:white;border:0;border-radius:9px">تسجيل الدخول</button><button type="button" id="forgotCustomerPin" style="margin-top:10px;background:none;border:0;color:#a00;text-decoration:underline">نسيت الرمز السري؟</button></form>
+<form id="customerRegisterForm" style="display:none"><label>الاسم الكامل</label><input id="customerRegisterName" required minlength="2" maxlength="80" style="width:100%;box-sizing:border-box;padding:12px;margin:6px 0 10px;border:1px solid #ddd;border-radius:9px"><label>رقم الهاتف</label><input id="customerRegisterPhone" type="tel" required autocomplete="tel" style="width:100%;box-sizing:border-box;padding:12px;margin:6px 0 10px;border:1px solid #ddd;border-radius:9px"><label>اختر رمزاً سرياً (6 إلى 12 رقماً)</label><input id="customerRegisterPin" type="password" inputmode="numeric" minlength="6" maxlength="12" pattern="[0-9]{6,12}" required autocomplete="new-password" style="width:100%;box-sizing:border-box;padding:12px;margin:6px 0 10px;border:1px solid #ddd;border-radius:9px"><button type="submit" style="width:100%;padding:12px;background:#c90024;color:white;border:0;border-radius:9px">إرسال طلب إنشاء الحساب</button></form>
+<div id="customerAccountMessage" role="status" aria-live="polite" style="margin-top:10px;color:#555"></div></div>
+<div id="customerLoggedIn" style="display:none"><p id="customerWelcome" style="font-weight:bold"></p><form id="customerProfileForm"><label>تعديل الاسم (يرسل للمتجر للموافقة)</label><input id="customerProfileName" required minlength="2" maxlength="80" style="width:100%;box-sizing:border-box;padding:12px;margin:6px 0 10px;border:1px solid #ddd;border-radius:9px"><button type="submit" style="padding:11px 16px;background:#c90024;color:white;border:0;border-radius:9px">إرسال طلب تعديل الاسم</button></form><h3>تغيير الرمز السري</h3><form id="customerChangePinForm"><input id="customerCurrentPin" type="password" inputmode="numeric" minlength="6" maxlength="12" required placeholder="الرمز الحالي" style="width:100%;box-sizing:border-box;padding:12px;margin:6px 0;border:1px solid #ddd;border-radius:9px"><input id="customerNewPin" type="password" inputmode="numeric" minlength="6" maxlength="12" required placeholder="الرمز الجديد (6 إلى 12 رقماً)" style="width:100%;box-sizing:border-box;padding:12px;margin:6px 0;border:1px solid #ddd;border-radius:9px"><button type="submit" style="padding:11px 16px;background:#c90024;color:white;border:0;border-radius:9px">تغيير الرمز</button></form><h3>مشترياتي وطلباتي</h3><div id="customerOrdersList" class="status">جار تحميل المشتريات...</div><button type="button" id="customerLogout" style="margin-top:12px;padding:10px 16px;background:#eee;border:0;border-radius:9px">تسجيل الخروج</button></div>
+</section>
+
+<section class="container" id="orderTracking" style="margin:28px auto;padding:20px;background:#fff;border:1px solid #eee;border-radius:18px;display:none">
   <h2 style="margin:0 0 8px;font-size:20px">📦 تتبّع طلبك</h2>
   <p style="color:#666;font-size:13px;line-height:1.8">أدخل رقم الطلب ورقم الهاتف المستعمل عند الشراء لمعرفة آخر تحديث.</p>
   <form id="orderTrackingForm">
@@ -2260,6 +2304,14 @@ function checkoutMessage() {
 
   document.body.appendChild(modal);
 
+  fetch("/api/customer/session", { credentials: "same-origin" }).then(response => response.ok ? response.json() : null).then(data => {
+    if (!data?.authenticated) return;
+    const nameField = modal.querySelector('[name="customer_name"]');
+    const phoneField = modal.querySelector('[name="phone"]');
+    if (nameField && !nameField.value) nameField.value = data.customer.full_name || "";
+    if (phoneField && !phoneField.value) phoneField.value = data.customer.phone || "";
+  }).catch(() => {});
+
   const form = document.getElementById("checkoutForm");
   const method = document.getElementById("deliveryMethod");
   const address = document.getElementById("deliveryAddress");
@@ -2411,6 +2463,14 @@ function checkoutMessage() {
         "\nرسوم التوصيل: " + Number(result.delivery_fee || 0).toFixed(2) +
         " درهم\nالمجموع النهائي: " + Number(result.total || 0).toFixed(2) + " درهم"
       );
+
+      const trackingSection = document.getElementById("orderTracking");
+      if (trackingSection) {
+        trackingSection.style.display = "block";
+        document.getElementById("trackingOrderNumber").value = result.order_number || "";
+        document.getElementById("trackingPhone").value = order.phone;
+        trackingSection.scrollIntoView({ behavior: "smooth", block: "start" });
+      }
 
       await loadProducts();
 
@@ -2683,5 +2743,81 @@ document.getElementById("orderTrackingForm")?.addEventListener("submit", async e
   }
 });
 </script>
+
+<script>
+(function(){
+ const $=id=>document.getElementById(id);
+ const msg=text=>{if($("customerAccountMessage"))$("customerAccountMessage").textContent=text||""};
+ function showLogin(){ $("customerLoginForm").style.display="block";$("customerRegisterForm").style.display="none"; }
+ function showRegister(){ $("customerLoginForm").style.display="none";$("customerRegisterForm").style.display="block"; }
+ $("showCustomerLogin")?.addEventListener("click",showLogin);
+ $("showCustomerRegister")?.addEventListener("click",showRegister);
+ async function refreshCustomer(){
+  try{const r=await fetch("/api/customer/session",{credentials:"same-origin"});const d=await r.json();
+   $("customerLoggedOut").style.display=d.authenticated?"none":"block";
+   $("customerLoggedIn").style.display=d.authenticated?"block":"none";
+   if(d.authenticated){$("customerWelcome").textContent="مرحباً "+d.customer.full_name+" · "+d.customer.phone;$("customerWelcome").dataset.phone=d.customer.phone;$("customerProfileName").value=d.customer.full_name;await loadCustomerOrders();}
+  }catch{$("customerLoggedOut").style.display="block";$("customerLoggedIn").style.display="none";}
+ }
+ async function send(path,body,method="POST"){
+  const r=await fetch(path,{method,credentials:"same-origin",headers:{"Content-Type":"application/json"},body:body?JSON.stringify(body):undefined});
+  const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.error||"تعذر إتمام العملية.");return d;
+ }
+ $("customerLoginForm")?.addEventListener("submit",async e=>{e.preventDefault();msg("جار تسجيل الدخول...");try{const d=await send("/api/customer/login",{phone:$("customerLoginPhone").value,pin:$("customerLoginPin").value});msg("مرحباً بك.");await refreshCustomer();}catch(err){msg(err.message);}});
+ $("customerRegisterForm")?.addEventListener("submit",async e=>{e.preventDefault();msg("جار إرسال طلب الحساب...");try{const d=await send("/api/customer/register",{full_name:$("customerRegisterName").value,phone:$("customerRegisterPhone").value,pin:$("customerRegisterPin").value});msg(d.message+" يمكنك تسجيل الدخول بعد موافقة المتجر.");$("customerRegisterForm").reset();}catch(err){msg(err.message);}});
+ $("forgotCustomerPin")?.addEventListener("click",async()=>{const phone=$("customerLoginPhone").value.trim();if(!phone){msg("أدخل رقم الهاتف أولاً.");return;}try{const d=await send("/api/customer/forgot-pin",{phone});msg(d.message);}catch(err){msg(err.message);}});
+ $("customerProfileForm")?.addEventListener("submit",async e=>{e.preventDefault();try{const d=await send("/api/customer/profile",{full_name:$("customerProfileName").value});msg(d.message);}catch(err){msg(err.message);}});
+ $("customerChangePinForm")?.addEventListener("submit",async e=>{e.preventDefault();try{const d=await send("/api/customer/change-pin",{current_pin:$("customerCurrentPin").value,new_pin:$("customerNewPin").value});msg(d.message);$("customerChangePinForm").reset();}catch(err){msg(err.message);}});
+ async function loadCustomerOrders(){
+  const box=$("customerOrdersList");if(!box)return;box.textContent="جار تحميل المشتريات...";
+  try{const r=await fetch("/api/customer/orders",{credentials:"same-origin"});const d=await r.json();if(!r.ok)throw new Error(d.error||"تعذر تحميل المشتريات.");box.replaceChildren();
+   if(!d.orders||!d.orders.length){box.textContent="لا توجد مشتريات مسجلة بعد.";return;}
+   d.orders.forEach(order=>{const row=document.createElement("div");row.style.cssText="padding:12px 0;border-bottom:1px solid #eee";
+    const title=document.createElement("strong");title.textContent=order.order_number+" · "+Number(order.total||0).toFixed(2)+" درهم";
+    const info=document.createElement("p");info.className="status";info.textContent=(order.status||"")+" · "+order.created_at;
+    const track=document.createElement("button");track.type="button";track.textContent="تتبع هذا الطلب";track.style.cssText="padding:8px 12px;border:0;border-radius:8px;background:#c90024;color:white";
+    track.addEventListener("click",()=>{const sec=$("orderTracking");sec.style.display="block";$("trackingOrderNumber").value=order.order_number;$("trackingPhone").value=$("customerWelcome").dataset.phone||"";sec.scrollIntoView({behavior:"smooth"});});
+    const items=document.createElement("p");items.className="status";items.textContent=(order.items||[]).map(item=>String(item.product_name||"")+" × "+item.quantity).join("، ");
+    const statusNames={new:"تم استلام الطلب",preparing:"قيد التحضير",ready_for_pickup:"جاهز للاستلام",out_for_delivery:"خرج للتوصيل",completed:"مكتمل",cancelled:"ملغى",pending_store_approval:"بانتظار موافقة المتجر"};
+    info.textContent=(statusNames[order.status]||order.status)+" · "+order.created_at;
+    row.append(title,info,items,track);box.append(row);
+   });
+  }catch(e){box.textContent=e.message;}
+ }
+ $("customerLogout")?.addEventListener("click",async()=>{try{await send("/api/customer/logout",{});msg("تم تسجيل الخروج.");const tracking=$("orderTracking");if(tracking){tracking.style.display="none";$("trackingOrderNumber").value="";$("trackingPhone").value="";}await refreshCustomer();}catch(err){msg(err.message);}});
+ refreshCustomer();
+})();
+</script>
+
+
+<script>
+(function(){
+  const navItems=[...document.querySelectorAll("[data-bottom-nav]")];
+  function setActive(key){
+    navItems.forEach(item=>{
+      const active=item.dataset.bottomNav===key;
+      item.classList.toggle("nav-primary",active);
+      if(active)item.setAttribute("aria-current","page");
+      else item.removeAttribute("aria-current");
+    });
+  }
+  navItems.forEach(item=>item.addEventListener("click",()=>{
+    setActive(item.dataset.bottomNav);
+    if(item.dataset.bottomNav==="account"){
+      const account=document.getElementById("customerAccount");
+      if(account) account.scrollIntoView({behavior:"smooth",block:"start"});
+    }
+  }));
+  const account=document.getElementById("customerAccount");
+  if(account&&"IntersectionObserver" in window){
+    const observer=new IntersectionObserver(entries=>{
+      if(entries.some(entry=>entry.isIntersecting))setActive("account");
+    },{threshold:.18});
+    observer.observe(account);
+  }
+  // The shop tab becomes active when selected; account activation follows its visibility.
+})();
+</script>
+
 </body>
 </html>
