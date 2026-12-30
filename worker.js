@@ -1405,6 +1405,7 @@ export default {
             return json({ error: "يرجى التحقق من معلومات الطلب" }, 400);
           }
 
+          let calculatedDeliveryFee = 0;
           if (deliveryMethod === "delivery") {
             const storeLatitude = 35.7398702;
             const storeLongitude = -5.8047499;
@@ -1418,6 +1419,7 @@ export default {
             if (distanceKm > 5) {
               return json({ error: "عنوان التوصيل خارج نطاق التوصيل (5 كم). يمكنك اختيار الاستلام من المتجر." }, 400);
             }
+            calculatedDeliveryFee = distanceKm <= 2 ? 15 : 20;
           }
 
           const branch = await getDefaultBranch(env.DB);
@@ -1535,7 +1537,7 @@ export default {
             "-" +
             crypto.randomUUID().slice(0, 6).toUpperCase();
 
-          const deliveryFee = 0;
+          const deliveryFee = calculatedDeliveryFee;
           const total = Math.round(
             (subtotal + deliveryFee) * 100
           ) / 100;
@@ -1651,6 +1653,7 @@ export default {
             success: true,
             message: "تم إرسال طلبك بنجاح",
             order_number: orderNumber,
+            delivery_fee: deliveryFee,
             total,
             status: "new"
           }, 201);
