@@ -550,6 +550,7 @@ export default {
 
 
       if (path === "/api/customer-accounts" && method === "GET") {
+        await ensureCustomerAccountsSchema(env.DB);
         if (!(await verifySession(request,env.ADMIN_PASSWORD))) return json({error:"يجب تسجيل الدخول أولاً"},401);
         const accounts = await env.DB.prepare("SELECT id,full_name,phone,status,created_at FROM customers ORDER BY id DESC LIMIT 300").all();
         const requests = await env.DB.prepare("SELECT id,customer_id,phone,request_type,payload,status,created_at FROM customer_account_requests WHERE status='pending' ORDER BY id DESC LIMIT 300").all();
