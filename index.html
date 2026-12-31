@@ -1334,6 +1334,8 @@ let totalProducts = 0;
 let currentPage = 1;
 let hasMoreProducts = false;
 let isLoadingProducts = false;
+let productsRequestId = 0;
+let productsRequestController = null;
 let searchRequestTimer = null;
 const PRODUCTS_PER_PAGE = 24;
 
@@ -1636,9 +1638,9 @@ function getProductPrice(product) {
 }
 
 function getImage(product) {
-  return product.image
-    ? `<img src="${escapeHTML(product.image)}" alt="${escapeHTML(product.name)}" loading="lazy" decoding="async">`
-    : (icons[product.category] || "🛍️");
+  const image = typeof product.image === "string" ? product.image.trim() : "";
+  if (!image) return icons[product.category] || "🛍️";
+  return `<img src="${escapeHTML(image)}" alt="${escapeHTML(product.name)}" loading="lazy" decoding="async" onerror="this.onerror=null;this.remove();this.parentElement.classList.add('image-fallback');this.parentElement.insertAdjacentText('afterbegin','🛍️');">`;
 }
 
 function getSellableProduct(id) {
@@ -1705,7 +1707,10 @@ function productCard(product) {
 }
 
 async function loadProducts(reset = true) {
-  if (isLoadingProducts) return;
+  const requestId = ++productsRequestId;
+  if (productsRequestController) productsRequestController.abort();
+  const controller = new AbortController();
+  productsRequestController = controller;
   const container = document.getElementById("products");
   const loadMoreButton = document.getElementById("loadMoreProducts");
   const search = document.getElementById("searchInput").value.trim();
@@ -1725,9 +1730,13 @@ async function loadProducts(reset = true) {
     if (selectedCategory !== "all") params.set("category", selectedCategory);
     if (selectedSubcategory) params.set("subcategory", selectedSubcategory);
     if (search) params.set("search", search);
-    const response = await fetch("/api/products?" + params.toString(), {cache:"no-store"});
+    const response = await fetch("/api/products?" + params.toString(), {
+      cache:"no-store",
+      signal:controller.signal
+    });
     if (!response.ok) throw new Error("API error");
     const data = await response.json();
+    if (requestId !== productsRequestId) return;
     if (!data || !Array.isArray(data.items)) throw new Error("Invalid data");
     products = reset ? data.items : [...products, ...data.items];
     currentPage = Number(data.page || 1);
@@ -1751,13 +1760,17 @@ async function loadProducts(reset = true) {
       loadMoreButton.textContent = "عرض المزيد من المنتجات";
     }
   } catch (error) {
+    if (requestId !== productsRequestId || error.name === "AbortError") return;
     if (reset && container) container.innerHTML = '<div class="empty">تعذر تحميل المنتجات. حاول تحديث الصفحة.</div>';
     else if (loadMoreButton) {
       loadMoreButton.disabled = false;
       loadMoreButton.textContent = "حاول تحميل المزيد";
     }
   } finally {
-    isLoadingProducts = false;
+    if (requestId === productsRequestId) {
+      isLoadingProducts = false;
+      productsRequestController = null;
+    }
   }
 }
 
@@ -2238,8 +2251,9 @@ function checkoutMessage() {
           </div>
           <div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:7px">
             <span>رسوم التوصيل</span>
-            <strong>ابتداءً من 15 درهماً؛ يحدد المتجر السعر النهائي</strong>
+            <strong id="checkoutDeliveryFeeText">ابتداءً من 15 درهماً؛ يحدد المتجر السعر النهائي</strong>
           </div>
+          <div id="checkoutFeeNote" style="font-size:12px;color:#777;margin-top:8px">المبلغ النهائي وأي رسوم إضافية سيتم تأكيدهما من المتجر قبل تجهيز الطلب.</div>
           <div style="display:flex;justify-content:space-between;gap:8px;border-top:1px solid #ddd;padding-top:10px;color:#c90024">
             <strong>مجموع المنتجات</strong>
             <strong>${cart.reduce((sum, item) => sum + getProductPrice(item) * item.quantity, 0).toFixed(2)} درهم</strong>
@@ -2269,6 +2283,19 @@ function checkoutMessage() {
   const locationButton = document.getElementById("checkDeliveryLocation");
   const locationStatus = document.getElementById("deliveryLocationStatus");
   let checkoutLocation = null;
+  function updateDeliveryFeeSummary() {
+    const feeText = document.getElementById("checkoutDeliveryFeeText");
+    const feeNote = document.getElementById("checkoutFeeNote");
+    if (!feeText || !feeNote) return;
+    if (method.value === "pickup") {
+      feeText.textContent = "مجانية (0 درهم)";
+      feeNote.textContent = "الاستلام من المتجر مجاني ولا تُضاف رسوم توصيل.";
+    } else {
+      feeText.textContent = "ابتداءً من 15 درهماً؛ يحدد المتجر السعر النهائي";
+      feeNote.textContent = "قد تختلف الرسوم حسب المسافة والوقت وصعوبة الوصول. يؤكد المتجر المبلغ النهائي قبل تجهيز الطلب.";
+    }
+  }
+  updateDeliveryFeeSummary();
   const STORE_LAT = 35.7398702;
   const STORE_LNG = -5.8047499;
   const DELIVERY_RADIUS_KM = 5;
@@ -2334,6 +2361,7 @@ function checkoutMessage() {
     addressField.style.display = isDelivery ? "block" : "none";
     address.required = isDelivery;
     checkoutLocation = null;
+    updateDeliveryFeeSummary();
     if (isDelivery) {
       locationStatus.style.color = "#666";
       locationStatus.textContent = "اضغط على زر «تحقق من منطقة التوصيل» عندما تكون مستعداً لتحديد موقعك.";
