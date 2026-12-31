@@ -3047,6 +3047,39 @@ function renderOrders(orders, containerId = "ordersList", archived = false) {
     total.textContent =
       "الإجمالي النهائي: " + Number(order.total || 0) + " درهم";
 
+    const feeEditor = document.createElement("div");
+    feeEditor.className = "order-fee-editor";
+    const feeInput = document.createElement("input");
+    feeInput.type = "number";
+    feeInput.min = "15";
+    feeInput.max = "500";
+    feeInput.step = "0.5";
+    feeInput.value = String(Math.max(15, Number(order.delivery_fee || 15)));
+    feeInput.setAttribute("aria-label", "رسوم التوصيل بالدرهم");
+    const feeLabel = document.createElement("label");
+    feeLabel.textContent = "رسوم التوصيل (ابتداءً من 15 درهماً)";
+    feeLabel.appendChild(feeInput);
+    const feeButton = document.createElement("button");
+    feeButton.type = "button";
+    feeButton.textContent = "حفظ رسوم التوصيل";
+    feeButton.addEventListener("click", async () => {
+      feeButton.disabled = true;
+      try {
+        const result = await api("/api/orders/" + encodeURIComponent(order.id) + "/delivery-fee", {
+          method: "PUT",
+          body: JSON.stringify({ delivery_fee: Number(feeInput.value) })
+        });
+        alert("تم تحديث رسوم التوصيل. الإجمالي الجديد: " + result.total + " درهم.");
+        await loadOrders(true);
+      } catch (error) {
+        alert("تعذر تحديث الرسوم: " + error.message);
+      } finally {
+        feeButton.disabled = false;
+      }
+    });
+    feeEditor.append(feeLabel, feeButton);
+    feeEditor.hidden = archived || order.delivery_method !== "delivery";
+
     const status = document.createElement("p");
     status.textContent =
       "الحالة الحالية: " + orderStatusName(order.status);
@@ -3136,6 +3169,7 @@ function renderOrders(orders, containerId = "ordersList", archived = false) {
       subtotal,
       deliveryFee,
       total,
+      feeEditor,
       status,
       ...(archived ? [] : [select, updateButton]),
       archiveButton
