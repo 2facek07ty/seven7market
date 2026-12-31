@@ -1127,6 +1127,7 @@ export default {
               category_counts: Object.fromEntries(categoryResult.results.map(row => [row.category, Number(row.total || 0)])),
               subcategory_counts: Object.fromEntries(subcategoryResult.results.map(row => [row.subcategory, Number(row.total || 0)])),
               category_images: Object.fromEntries((await env.DB.prepare("SELECT name, image_url FROM product_categories WHERE parent_name = '' AND image_url <> ''").all()).results.map(row => [row.name, row.image_url])),
+              storefront_categories: (await env.DB.prepare("SELECT name, parent_name, image_url FROM product_categories WHERE parent_name = '' AND lower(name) NOT LIKE 'test%' ORDER BY name").all()).results,
               total, page, limit, has_more: offset + pageResult.results.length < total
             });
           }

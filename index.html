@@ -1328,6 +1328,7 @@ let selectedSubcategory = "";
 let subcategoryCounts = {};
 let cart = [];
 let categoryCounts = {};
+let storefrontCategories = [];
 let recentProducts = [];
 let offerProducts = [];
 let totalProducts = 0;
@@ -1420,7 +1421,7 @@ function renderCategoryCards() {
 
   // اجمع الأسماء المتطابقة بعد إزالة المسافات الزائدة وتوحيد حالة الأحرف.
   const categoryNamesByKey = new Map();
-  [...Object.keys(categoryCounts || {}), ...products.map(product => product.category)]
+  [...storefrontCategories.map(category => category.name), ...Object.keys(categoryCounts || {}), ...products.map(product => product.category)]
     .forEach(value => {
       const label = String(value || "").trim().replace(/\s+/g, " ");
       const key = normalizeCategoryKey(label);
@@ -1428,8 +1429,7 @@ function renderCategoryCards() {
     });
 
   const availableCategories = [...categoryNamesByKey.values()]
-    .filter(category => categoryProductCount(category) > 0)
-    // Hide temporary test categories from the customer-facing storefront.
+    // Keep configured categories visible even when no products are assigned yet.
     .filter(category => !/^test(?:\s|$)/i.test(String(category || "").trim()))
     .sort((a,b) => String(a).localeCompare(String(b), "ar"));
 
@@ -1525,9 +1525,8 @@ function renderSubcategoryFilters() {
       count: Number(existing?.count || 0) + Number(count)
     });
   });
-  // لا نعرض الأصناف التي لا تحتوي حالياً على منتجات حتى لا تبدو الواجهة فارغة.
+  // Keep configured subcategories visible, including empty shelves ready for products.
   const entries = [...uniqueEntries.values()]
-    .filter(entry => entry.count > 0)
     .sort((a,b) => a.name.localeCompare(b.name, "ar"));
 
   if (selectedCategory === "all" || !entries.length) {
@@ -1734,6 +1733,7 @@ async function loadProducts(reset = true) {
     hasMoreProducts = Boolean(data.has_more);
     totalProducts = Number(data.total || 0);
     categoryCounts = data.category_counts || {};
+    storefrontCategories = Array.isArray(data.storefront_categories) ? data.storefront_categories : storefrontCategories;
     categoryImages = data.category_images || {};
     subcategoryCounts = data.subcategory_counts || {};
     renderSubcategoryFilters();
