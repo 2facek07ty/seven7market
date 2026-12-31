@@ -3010,6 +3010,51 @@ function renderOrders(orders, containerId = "ordersList", archived = false) {
     method.textContent =
       "طريقة الاستلام: " + (order.delivery_method === "pickup" ? "استلام من المتجر" : "التوصيل إلى العنوان");
 
+    const deliveryReviewBox = document.createElement("div");
+    deliveryReviewBox.className = "order-delivery-review";
+    if (Number(order.delivery_review_required) === 1) {
+      const distance = Number(order.delivery_distance_km || 0);
+      const reviewText = document.createElement("strong");
+      reviewText.textContent = "⚠️ خارج نطاق 5 كم — يتطلب موافقة المدير" +
+        (distance ? " (المسافة التقريبية: " + distance.toFixed(2) + " كم)" : "");
+      deliveryReviewBox.appendChild(reviewText);
+      const approveButton = document.createElement("button");
+      approveButton.type = "button";
+      approveButton.textContent = "الموافقة على التوصيل";
+      approveButton.addEventListener("click", async () => {
+        if (!confirm("هل توافق على قبول هذا الطلب خارج نطاق 5 كم؟")) return;
+        approveButton.disabled = true;
+        try {
+          await api("/api/orders/" + encodeURIComponent(order.id) + "/delivery-approval", { method: "PUT" });
+          alert("تمت الموافقة على التوصيل. يمكنك الآن تحديث حالة الطلب.");
+          await loadOrders(true);
+        } catch (error) {
+          alert("تعذرت الموافقة: " + error.message);
+          approveButton.disabled = false;
+        }
+      });
+      const rejectButton = document.createElement("button");
+      rejectButton.type = "button";
+      rejectButton.textContent = "رفض الطلب";
+      rejectButton.addEventListener("click", async () => {
+        if (!confirm("هل تريد رفض الطلب وإرجاع المنتجات إلى المخزون؟")) return;
+        rejectButton.disabled = true;
+        try {
+          await api("/api/orders/" + encodeURIComponent(order.id) + "/status", {
+            method: "PUT",
+            body: JSON.stringify({ status: "cancelled" })
+          });
+          alert("تم رفض الطلب وإرجاع الكميات إلى المخزون.");
+          await loadOrders(true);
+        } catch (error) {
+          alert("تعذر رفض الطلب: " + error.message);
+          rejectButton.disabled = false;
+        }
+      });
+      deliveryReviewBox.append(approveButton, rejectButton);
+    }
+    deliveryReviewBox.hidden = Number(order.delivery_review_required) !== 1;
+
     const date = document.createElement("p");
     date.textContent =
       "التاريخ: " + orderDate(order.created_at);
@@ -3162,6 +3207,7 @@ function renderOrders(orders, containerId = "ordersList", archived = false) {
       phone,
       address,
       method,
+      ...(Number(order.delivery_review_required) === 1 ? [deliveryReviewBox] : []),
       date,
       notes,
       itemsTitle,
