@@ -1771,7 +1771,7 @@ export default {
           }
 
           // موافقة المدير على طلب توصيل خارج نطاق 5 كم.
-          const deliveryApprovalMatch = path.match(/^\\/api\\/orders\\/(\\d+)\\/delivery-approval$/);
+          const deliveryApprovalMatch = path.match(/^\/api\/orders\/(\d+)\/delivery-approval$/);
           if (deliveryApprovalMatch && method === "PUT") {
             if (!(await verifySession(request, env.ADMIN_PASSWORD))) {
               return json({ error: "يجب تسجيل الدخول بصلاحية المدير للموافقة على الطلب" }, 403);
