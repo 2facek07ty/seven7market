@@ -1328,6 +1328,7 @@ let selectedSubcategory = "";
 let subcategoryCounts = {};
 let cart = [];
 let categoryCounts = {};
+let storefrontCategories = [];
 let recentProducts = [];
 let offerProducts = [];
 let totalProducts = 0;
@@ -1422,7 +1423,7 @@ function renderCategoryCards() {
 
   // اجمع الأسماء المتطابقة بعد إزالة المسافات الزائدة وتوحيد حالة الأحرف.
   const categoryNamesByKey = new Map();
-  [...Object.keys(categoryCounts || {}), ...products.map(product => product.category)]
+  [...storefrontCategories.map(category => category.name), ...Object.keys(categoryCounts || {}), ...products.map(product => product.category)]
     .forEach(value => {
       const label = String(value || "").trim().replace(/\s+/g, " ");
       const key = normalizeCategoryKey(label);
@@ -1430,7 +1431,7 @@ function renderCategoryCards() {
     });
 
   const availableCategories = [...categoryNamesByKey.values()]
-    .filter(category => categoryProductCount(category) > 0)
+    // Keep configured categories visible even when no products are assigned yet.
     // Hide temporary test categories from the customer-facing storefront.
     .filter(category => !/^test(?:\s|$)/i.test(String(category || "").trim()))
     .sort((a,b) => String(a).localeCompare(String(b), "ar"));
@@ -1529,7 +1530,7 @@ function renderSubcategoryFilters() {
   });
   // لا نعرض الأصناف التي لا تحتوي حالياً على منتجات حتى لا تبدو الواجهة فارغة.
   const entries = [...uniqueEntries.values()]
-    .filter(entry => entry.count > 0)
+    
     .sort((a,b) => a.name.localeCompare(b.name, "ar"));
 
   if (selectedCategory === "all" || !entries.length) {
@@ -1743,6 +1744,7 @@ async function loadProducts(reset = true) {
     hasMoreProducts = Boolean(data.has_more);
     totalProducts = Number(data.total || 0);
     categoryCounts = data.category_counts || {};
+    storefrontCategories = Array.isArray(data.storefront_categories) ? data.storefront_categories : storefrontCategories;
     categoryImages = data.category_images || {};
     subcategoryCounts = data.subcategory_counts || {};
     renderSubcategoryFilters();
@@ -2327,13 +2329,13 @@ function checkoutMessage() {
       const lat = Number(position.coords.latitude);
       const lng = Number(position.coords.longitude);
       const distance = distanceInKm(STORE_LAT, STORE_LNG, lat, lng);
-      checkoutLocation = distance <= DELIVERY_RADIUS_KM ? { latitude: lat, longitude: lng } : null;
+      checkoutLocation = { latitude: lat, longitude: lng, distanceKm: distance, needsApproval: distance > DELIVERY_RADIUS_KM };
       if (distance <= DELIVERY_RADIUS_KM) {
         locationStatus.textContent = "✅ موقعك داخل نطاق التوصيل (5 كم). المسافة التقريبية: " + distance.toFixed(2) + " كم.";
         locationStatus.style.color = "#287a3c";
       } else {
-        locationStatus.textContent = "❌ موقعك خارج نطاق التوصيل (5 كم). المسافة: " + distance.toFixed(2) + " كم. يمكنك اختيار الاستلام من المتجر.";
-        locationStatus.style.color = "#c90024";
+        locationStatus.textContent = "⚠️ موقعك خارج نطاق 5 كم (" + distance.toFixed(2) + " كم). يمكنك إرسال الطلب، وسيصل إلى المتجر لمراجعته والموافقة عليه قبل تأكيد التوصيل.";
+        locationStatus.style.color = "#a15c00";
       }
       locationButton.disabled = false;
       locationButton.textContent = "إعادة التحقق من الموقع";
@@ -2377,7 +2379,7 @@ function checkoutMessage() {
 
     if (!form.reportValidity()) return;
     if (method.value === "delivery" && !checkoutLocation) {
-      errorBox.textContent = "تحقق من موقعك أولاً. التوصيل متاح داخل دائرة 5 كم فقط من المتجر.";
+      errorBox.textContent = "حدد موقع التوصيل أولاً حتى يتمكن المتجر من مراجعة الطلب.";
       return;
     }
 
@@ -2422,8 +2424,10 @@ function checkoutMessage() {
       modal.remove();
 
       alert(
-        "تم إرسال طلبك بنجاح ❤️\nرقم الطلب: " +
-        result.order_number
+        (result.delivery_review_required
+          ? "تم إرسال طلبك إلى المتجر للمراجعة والموافقة على التوصيل خارج نطاق 5 كم. ❤️\n"
+          : "تم إرسال طلبك بنجاح ❤️\n") +
+        "رقم الطلب: " + result.order_number
       );
 
       // إظهار التتبع فقط بعد نجاح إرسال طلب فعلي.
@@ -2621,7 +2625,9 @@ function renderTrackingProgress(resultBox, data) {
   };
   const current = statusIndex[data.status];
   const noteLabels = {
-    new: "توصلنا بطلبك، وسيتم مراجعته ثم البدء في تحضيره.",
+    new: data.delivery_review_required
+      ? "توصلنا بطلبك، لكنه خارج نطاق 5 كم وينتظر موافقة المتجر قبل تأكيد التوصيل."
+      : "توصلنا بطلبك، وسيتم مراجعته ثم البدء في تحضيره.",
     preparing: "يتم الآن تجهيز منتجاتك بعناية.",
     ready_for_pickup: "طلبك جاهز. يمكنك التوجه إلى المتجر لاستلامه.",
     out_for_delivery: "طلبك مع فريق التوصيل وفي طريقه إليك.",
