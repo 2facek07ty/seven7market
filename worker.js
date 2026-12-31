@@ -1538,7 +1538,7 @@ export default {
             "-" +
             crypto.randomUUID().slice(0, 6).toUpperCase();
 
-          const deliveryFee = 0;
+          const deliveryFee = deliveryMethod === "delivery" ? 15 : 0;
           const total = Math.round(
             (subtotal + deliveryFee) * 100
           ) / 100;
@@ -1724,6 +1724,28 @@ export default {
               ]);
               return json({ success:true, points_earned:points, amount:amount, message:"تم تسجيل الشراء وإضافة النقاط" }, 201);
             } catch { return json({ error: "رقم الفاتورة مستخدم من قبل أو تعذر تسجيل العملية" }, 409); }
+          }
+
+          // تعديل رسوم التوصيل من لوحة الإدارة — الحد الأدنى 15 درهماً.
+          const orderFeeMatch = path.match(/^\\/api\\/orders\\/(\\d+)\\/delivery-fee$/);
+          if (orderFeeMatch && method === "PUT") {
+            const data = await request.json();
+            const fee = Number(data.delivery_fee);
+            if (!Number.isFinite(fee) || fee < 15 || fee > 500 || Math.round(fee * 100) !== fee * 100) {
+              return json({ error: "رسوم التوصيل يجب أن تكون 15 درهماً على الأقل ولا تتجاوز 500 درهم." }, 400);
+            }
+            const branch = await getDefaultBranch(env.DB);
+            if (!branch) return json({ error: "لا يوجد فرع نشط" }, 404);
+            const orderId = Number(orderFeeMatch[1]);
+            const order = await env.DB.prepare(
+              "SELECT id, subtotal, delivery_method, status FROM orders WHERE id = ? AND branch_id = ? LIMIT 1"
+            ).bind(orderId, branch.id).first();
+            if (!order) return json({ error: "الطلب غير موجود" }, 404);
+            if (order.delivery_method !== "delivery") return json({ error: "لا يمكن إضافة رسوم توصيل لطلب الاستلام من المتجر." }, 400);
+            if (["completed", "cancelled"].includes(order.status)) return json({ error: "لا يمكن تعديل رسوم طلب مكتمل أو ملغى." }, 409);
+            const total = Math.round((Number(order.subtotal || 0) + fee) * 100) / 100;
+            await env.DB.prepare("UPDATE orders SET delivery_fee = ?, total = ? WHERE id = ? AND branch_id = ?").bind(fee, total, orderId, branch.id).run();
+            return json({ success: true, delivery_fee: fee, total });
           }
 
           // تحديث حالة الطلب
