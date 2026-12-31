@@ -2422,8 +2422,10 @@ function checkoutMessage() {
       modal.remove();
 
       alert(
-        "تم إرسال طلبك بنجاح ❤️\nرقم الطلب: " +
-        result.order_number
+        (result.delivery_review_required
+          ? "تم إرسال طلبك إلى المتجر للمراجعة والموافقة على التوصيل خارج نطاق 5 كم. ❤️\n"
+          : "تم إرسال طلبك بنجاح ❤️\n") +
+        "رقم الطلب: " + result.order_number
       );
 
       // إظهار التتبع فقط بعد نجاح إرسال طلب فعلي.
