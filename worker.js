@@ -1727,7 +1727,7 @@ export default {
           }
 
           // تعديل رسوم التوصيل من لوحة الإدارة — الحد الأدنى 15 درهماً.
-          const orderFeeMatch = path.match(/^\\/api\\/orders\\/(\\d+)\\/delivery-fee$/);
+          const orderFeeMatch = path.match(/^\/api\/orders\/(\d+)\/delivery-fee$/);
           if (orderFeeMatch && method === "PUT") {
             const data = await request.json();
             const fee = Number(data.delivery_fee);
