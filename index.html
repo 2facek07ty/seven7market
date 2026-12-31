@@ -2327,13 +2327,13 @@ function checkoutMessage() {
       const lat = Number(position.coords.latitude);
       const lng = Number(position.coords.longitude);
       const distance = distanceInKm(STORE_LAT, STORE_LNG, lat, lng);
-      checkoutLocation = distance <= DELIVERY_RADIUS_KM ? { latitude: lat, longitude: lng } : null;
+      checkoutLocation = { latitude: lat, longitude: lng, distanceKm: distance, needsApproval: distance > DELIVERY_RADIUS_KM };
       if (distance <= DELIVERY_RADIUS_KM) {
         locationStatus.textContent = "✅ موقعك داخل نطاق التوصيل (5 كم). المسافة التقريبية: " + distance.toFixed(2) + " كم.";
         locationStatus.style.color = "#287a3c";
       } else {
-        locationStatus.textContent = "❌ موقعك خارج نطاق التوصيل (5 كم). المسافة: " + distance.toFixed(2) + " كم. يمكنك اختيار الاستلام من المتجر.";
-        locationStatus.style.color = "#c90024";
+        locationStatus.textContent = "⚠️ موقعك خارج نطاق 5 كم (" + distance.toFixed(2) + " كم). يمكنك إرسال الطلب، وسيصل إلى المتجر لمراجعته والموافقة عليه قبل تأكيد التوصيل.";
+        locationStatus.style.color = "#a15c00";
       }
       locationButton.disabled = false;
       locationButton.textContent = "إعادة التحقق من الموقع";
@@ -2377,7 +2377,7 @@ function checkoutMessage() {
 
     if (!form.reportValidity()) return;
     if (method.value === "delivery" && !checkoutLocation) {
-      errorBox.textContent = "تحقق من موقعك أولاً. التوصيل متاح داخل دائرة 5 كم فقط من المتجر.";
+      errorBox.textContent = "حدد موقع التوصيل أولاً حتى يتمكن المتجر من مراجعة الطلب.";
       return;
     }
 
@@ -2621,7 +2621,9 @@ function renderTrackingProgress(resultBox, data) {
   };
   const current = statusIndex[data.status];
   const noteLabels = {
-    new: "توصلنا بطلبك، وسيتم مراجعته ثم البدء في تحضيره.",
+    new: data.delivery_review_required
+      ? "توصلنا بطلبك، لكنه خارج نطاق 5 كم وينتظر موافقة المتجر قبل تأكيد التوصيل."
+      : "توصلنا بطلبك، وسيتم مراجعته ثم البدء في تحضيره.",
     preparing: "يتم الآن تجهيز منتجاتك بعناية.",
     ready_for_pickup: "طلبك جاهز. يمكنك التوجه إلى المتجر لاستلامه.",
     out_for_delivery: "طلبك مع فريق التوصيل وفي طريقه إليك.",
