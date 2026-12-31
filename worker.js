@@ -273,6 +273,15 @@ async function ensureOrderArchiveSchema(db) {
   } catch {}
 }
 
+async function ensureOrderDeliveryReviewSchema(db) {
+  try {
+    await db.prepare("ALTER TABLE orders ADD COLUMN delivery_review_required INTEGER NOT NULL DEFAULT 0").run();
+  } catch {}
+  try {
+    await db.prepare("ALTER TABLE orders ADD COLUMN delivery_distance_km REAL").run();
+  } catch {}
+}
+
 async function getDefaultBranch(db) {
   return db.prepare(
     "SELECT id, name FROM branches WHERE is_active = 1 ORDER BY id LIMIT 1"
@@ -394,8 +403,10 @@ export default {
         if (!/^SM-[A-Z0-9-]{8,75}$/.test(orderNumber) || phone.length < 6 || phone.length > 30) {
           return json({ error: "تحقق من رقم الطلب ورقم الهاتف." }, 400);
         }
+        await ensureOrderDeliveryReviewSchema(env.DB);
         const order = await env.DB.prepare(`
-          SELECT order_number, status, delivery_method, created_at
+          SELECT order_number, status, delivery_method, created_at,
+            delivery_review_required, delivery_distance_km
           FROM orders
           WHERE order_number = ? AND phone = ?
           LIMIT 1
@@ -408,7 +419,9 @@ export default {
           order_number: order.order_number,
           status: order.status,
           delivery_method: order.delivery_method,
-          created_at: order.created_at
+          created_at: order.created_at,
+          delivery_review_required: Number(order.delivery_review_required || 0),
+          delivery_distance_km: order.delivery_distance_km === null ? null : Number(order.delivery_distance_km)
         });
       } catch {
         return json({ error: "تعذر التحقق من الطلب حالياً. حاول مرة أخرى." }, 500);
@@ -1270,6 +1283,7 @@ export default {
 
         try {
           await ensureOrderArchiveSchema(env.DB);
+          await ensureOrderDeliveryReviewSchema(env.DB);
           const branch = await getDefaultBranch(env.DB);
 
           if (!branch) {
@@ -1311,6 +1325,7 @@ export default {
 
         try {
           await ensureOrderArchiveSchema(env.DB);
+          await ensureOrderDeliveryReviewSchema(env.DB);
           const branch = await getDefaultBranch(env.DB);
           if (!branch) return json({ error: "لا يوجد فرع نشط" }, 404);
 
@@ -1366,6 +1381,7 @@ export default {
         let createdOrderId = null;
 
         try {
+          await ensureOrderDeliveryReviewSchema(env.DB);
           const data = await request.json();
 
           const customerName = typeof data.customer_name === "string"
@@ -1387,6 +1403,8 @@ export default {
           const deliveryMethod = data.delivery_method;
           const deliveryLatitude = Number(data.delivery_latitude);
           const deliveryLongitude = Number(data.delivery_longitude);
+          let deliveryDistanceKm = null;
+          let deliveryReviewRequired = 0;
 
           if (
             customerName.length < 2 ||
@@ -1417,10 +1435,8 @@ export default {
             const a = Math.sin(dLat / 2) ** 2 +
               Math.cos(radians(storeLatitude)) * Math.cos(radians(deliveryLatitude)) *
               Math.sin(dLon / 2) ** 2;
-            const distanceKm = 6371 * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
-            if (distanceKm > 5) {
-              return json({ error: "عنوان التوصيل خارج نطاق التوصيل (5 كم). يمكنك اختيار الاستلام من المتجر." }, 400);
-            }
+            deliveryDistanceKm = 6371 * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+            deliveryReviewRequired = deliveryDistanceKm > 5 ? 1 : 0;
           }
 
           const branch = await getDefaultBranch(env.DB);
@@ -1554,9 +1570,11 @@ export default {
               notes,
               subtotal,
               delivery_fee,
-              total
+              total,
+              delivery_review_required,
+              delivery_distance_km
             )
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
           `).bind(
             orderNumber,
             branch.id,
@@ -1567,7 +1585,9 @@ export default {
             notes,
             subtotal,
             deliveryFee,
-            total
+            total,
+            deliveryReviewRequired,
+            deliveryDistanceKm
           ).run();
 
           createdOrderId = orderResult.meta.last_row_id;
@@ -1655,7 +1675,9 @@ export default {
             message: "تم إرسال طلبك بنجاح",
             order_number: orderNumber,
             total,
-            status: "new"
+            status: "new",
+            delivery_review_required: deliveryReviewRequired === 1,
+            delivery_distance_km: deliveryDistanceKm
           }, 201);
 
         } catch {
@@ -1748,6 +1770,31 @@ export default {
             return json({ success: true, delivery_fee: fee, total });
           }
 
+          // موافقة المدير على طلب توصيل خارج نطاق 5 كم.
+          const deliveryApprovalMatch = path.match(/^\\/api\\/orders\\/(\\d+)\\/delivery-approval$/);
+          if (deliveryApprovalMatch && method === "PUT") {
+            if (!(await verifySession(request, env.ADMIN_PASSWORD))) {
+              return json({ error: "يجب تسجيل الدخول بصلاحية المدير للموافقة على الطلب" }, 403);
+            }
+            const branch = await getDefaultBranch(env.DB);
+            if (!branch) return json({ error: "لا يوجد فرع نشط" }, 404);
+            const orderId = Number(deliveryApprovalMatch[1]);
+            const order = await env.DB.prepare(
+              "SELECT id, status, delivery_method, delivery_review_required FROM orders WHERE id = ? AND branch_id = ? LIMIT 1"
+            ).bind(orderId, branch.id).first();
+            if (!order) return json({ error: "الطلب غير موجود" }, 404);
+            if (order.delivery_method !== "delivery" || Number(order.delivery_review_required) !== 1) {
+              return json({ error: "هذا الطلب لا ينتظر موافقة خاصة" }, 409);
+            }
+            if (["completed", "cancelled"].includes(order.status)) {
+              return json({ error: "لا يمكن الموافقة على طلب مكتمل أو ملغى" }, 409);
+            }
+            await env.DB.prepare(
+              "UPDATE orders SET delivery_review_required = 0 WHERE id = ? AND branch_id = ?"
+            ).bind(orderId, branch.id).run();
+            return json({ success: true, approved: true });
+          }
+
           // تحديث حالة الطلب
           const orderStatusMatch = path.match(
             /^\/api\/orders\/(\d+)\/status$/
@@ -1777,7 +1824,7 @@ export default {
 
             const orderId = Number(orderStatusMatch[1]);
             const order = await env.DB.prepare(`
-              SELECT id, status
+              SELECT id, status, delivery_review_required
               FROM orders
               WHERE id = ? AND branch_id = ?
               LIMIT 1
@@ -1790,6 +1837,12 @@ export default {
             if (order.status === "cancelled" || order.status === "completed") {
               return json({
                 error: "لا يمكن تغيير حالة طلب مكتمل أو ملغى"
+              }, 409);
+            }
+            if (Number(order.delivery_review_required) === 1 &&
+                !["new", "cancelled"].includes(data.status)) {
+              return json({
+                error: "يجب أن يوافق المدير أولاً على التوصيل خارج نطاق 5 كم."
               }, 409);
             }
 
