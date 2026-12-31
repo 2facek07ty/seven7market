@@ -416,7 +416,10 @@ export default {
     }
 
     if (path.startsWith("/api/")) {
-      if (!env.ADMIN_PASSWORD) {
+      // واجهة المنتجات العامة للزبائن لا تعتمد على كلمة مرور الإدارة.
+      // تبقى كل عمليات الإضافة والتعديل والحذف وباقي مسارات الإدارة محمية.
+      const isPublicProductsRead = path === "/api/products" && method === "GET";
+      if (!env.ADMIN_PASSWORD && !isPublicProductsRead) {
         return json({ error: "إعداد كلمة مرور الإدارة غير موجود" }, 500);
       }
 
