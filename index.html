@@ -1291,7 +1291,7 @@ button,input,select,textarea{font:inherit}
 </div>
 
 
-<section class="container" id="orderTracking" style="margin:28px auto;padding:20px;background:#fff;border:1px solid #eee;border-radius:18px">
+<section class="container" id="orderTracking" hidden style="margin:28px auto;padding:20px;background:#fff;border:1px solid #eee;border-radius:18px">
   <h2 style="margin:0 0 8px;font-size:20px">📦 تتبّع طلبك</h2>
   <p style="color:#666;font-size:13px;line-height:1.8">أدخل رقم الطلب ورقم الهاتف المستعمل عند الشراء لمعرفة آخر تحديث.</p>
   <form id="orderTrackingForm">
@@ -2397,6 +2397,19 @@ function checkoutMessage() {
         "تم إرسال طلبك بنجاح ❤️\nرقم الطلب: " +
         result.order_number
       );
+
+      // إظهار التتبع فقط بعد نجاح إرسال طلب فعلي.
+      const trackingSection = document.getElementById("orderTracking");
+      const trackingNumber = document.getElementById("trackingOrderNumber");
+      const trackingPhone = document.getElementById("trackingPhone");
+      const trackingForm = document.getElementById("orderTrackingForm");
+      if (trackingSection && trackingNumber && trackingPhone && trackingForm) {
+        trackingSection.hidden = false;
+        trackingNumber.value = result.order_number;
+        trackingPhone.value = order.phone;
+        trackingSection.scrollIntoView({ behavior: "smooth", block: "start" });
+        trackingForm.requestSubmit();
+      }
 
       await loadProducts();
 
