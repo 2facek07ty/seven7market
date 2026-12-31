@@ -1082,6 +1082,39 @@ button,input,select,textarea{font:inherit}
 }
 
 
+/* تحسين كثافة النماذج والمساحات على الهاتف دون تغيير بنية المتجر */
+#checkoutModal{padding:10px!important}
+#checkoutModal>div{
+  padding:16px!important;
+  border-radius:15px!important;
+  max-height:92dvh!important;
+}
+#checkoutForm>label{display:block;font-size:13px;font-weight:700;color:#414149}
+#checkoutForm input,
+#checkoutForm select,
+#checkoutForm textarea{
+  padding:11px!important;
+  margin:5px 0 10px!important;
+  border-radius:10px!important;
+  font-size:14px!important;
+  line-height:1.5;
+}
+#checkoutForm textarea{min-height:68px!important}
+#checkoutForm #deliveryAddress{min-height:76px!important}
+#checkoutForm button[type="submit"]{min-height:46px;padding:11px!important}
+#orderTracking{padding:15px!important;margin-top:20px!important;border-radius:15px!important}
+#betaFeedback{padding:15px!important;margin-top:20px!important;border-radius:15px!important}
+@media(max-width:600px){
+  #checkoutModal>div{padding:13px!important}
+  #checkoutModal h2{font-size:18px}
+  #checkoutForm input,#checkoutForm select,#checkoutForm textarea{font-size:16px!important}
+  #checkoutForm>div[style*="background:#f7f8fa"]{padding:10px!important;margin-bottom:11px!important}
+  #orderTracking h2,#betaFeedback h2{font-size:18px!important}
+}
+@media(min-width:601px){
+  #checkoutModal>div{padding:18px!important}
+}
+
 /* مراحل تتبّع الطلب */
 .tracking-progress{margin-top:16px;padding:16px;background:#fff;border:1px solid #eee;border-radius:13px}
 .tracking-progress-title{font-size:14px;font-weight:900;margin:0 0 14px;color:#25252a}
