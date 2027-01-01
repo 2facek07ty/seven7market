@@ -1473,7 +1473,9 @@ function renderCategoryCards() {
   const remaining = availableCategories.filter(category => !featured.includes(category));
   const visible = [...featured, ...remaining];
 
-  grid.innerHTML = visible.map(category => {
+  if (!visible.length) {
+    grid.innerHTML = '<p class="empty">لا توجد أقسام متاحة حالياً. يرجى العودة لاحقاً.</p>';
+  } else grid.innerHTML = visible.map(category => {
     const count = categoryProductCount(category);
     const active = selectedCategory === category ? " active" : "";
     const imageProduct = products.find(product =>
