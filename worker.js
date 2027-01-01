@@ -60,7 +60,7 @@ function clearCustomerSessionCookie() {
 
 async function getCustomerSession(request, db) {
   const cookie = request.headers.get("Cookie") || "";
-  const match = cookie.match(/(?:^|;\\s*)seven_customer_session=([^;]+)/);
+  const match = cookie.match(/(?:^|;\s*)seven_customer_session=([^;]+)/);
   if (!match) return null;
   try {
     const token = decodeURIComponent(match[1]);
@@ -516,9 +516,9 @@ export default {
         if (path === "/api/customer/register" && method === "POST") {
           const body = await request.json();
           const name = typeof body.customer_name === "string" ? body.customer_name.trim() : "";
-          const phone = typeof body.phone === "string" ? body.phone.replace(/[\\s()-]/g, "") : "";
+          const phone = typeof body.phone === "string" ? body.phone.replace(/[\s()-]/g, "") : "";
           const secret = typeof body.secret_code === "string" ? body.secret_code : "";
-          if (name.length < 2 || name.length > 100 || !/^\\+?[0-9]{8,15}$/.test(phone) || secret.length < 8 || secret.length > 128) {
+          if (name.length < 2 || name.length > 100 || !/^\+?[0-9]{8,15}$/.test(phone) || secret.length < 8 || secret.length > 128) {
             return json({ error: "أدخل اسماً صحيحاً ورقم هاتف صالحاً ورمزاً سرياً من 8 أحرف أو أرقام على الأقل." }, 400);
           }
           const existing = await env.DB.prepare("SELECT id FROM customer_accounts WHERE phone = ?").bind(phone).first();
@@ -530,9 +530,9 @@ export default {
         }
         if (path === "/api/customer/login" && method === "POST") {
           const body = await request.json();
-          const phone = typeof body.phone === "string" ? body.phone.replace(/[\\s()-]/g, "") : "";
+          const phone = typeof body.phone === "string" ? body.phone.replace(/[\s()-]/g, "") : "";
           const secret = typeof body.secret_code === "string" ? body.secret_code : "";
-          if (!/^\\+?[0-9]{8,15}$/.test(phone) || secret.length < 1 || secret.length > 128) return json({ error: "تحقق من رقم الهاتف والرمز السري." }, 400);
+          if (!/^\+?[0-9]{8,15}$/.test(phone) || secret.length < 1 || secret.length > 128) return json({ error: "تحقق من رقم الهاتف والرمز السري." }, 400);
           const account = await env.DB.prepare("SELECT id, customer_name, phone, secret_salt, secret_hash, status FROM customer_accounts WHERE phone = ? LIMIT 1").bind(phone).first();
           if (!account) return json({ error: "بيانات الدخول غير صحيحة." }, 401);
           const hashed = await hashCustomerSecret(secret, account.secret_salt);
@@ -548,7 +548,7 @@ export default {
         }
         if (path === "/api/customer/logout" && method === "POST") {
           const cookie = request.headers.get("Cookie") || "";
-          const match = cookie.match(/(?:^|;\\s*)seven_customer_session=([^;]+)/);
+          const match = cookie.match(/(?:^|;\s*)seven_customer_session=([^;]+)/);
           if (match) {
             const tokenHash = await sha256Hex(decodeURIComponent(match[1]));
             await env.DB.prepare("UPDATE customer_sessions SET revoked_at = CURRENT_TIMESTAMP WHERE token_hash = ? AND revoked_at IS NULL").bind(tokenHash).run();
@@ -567,9 +567,9 @@ export default {
         }
         if (path === "/api/customer/request-reset" && method === "POST") {
           const body = await request.json();
-          const phone = typeof body.phone === "string" ? body.phone.replace(/[\\s()-]/g, "") : "";
+          const phone = typeof body.phone === "string" ? body.phone.replace(/[\s()-]/g, "") : "";
           const details = typeof body.details === "string" ? body.details.trim().slice(0, 300) : "";
-          if (!/^\\+?[0-9]{8,15}$/.test(phone)) return json({ error: "أدخل رقم الهاتف المسجل بالحساب." }, 400);
+          if (!/^\+?[0-9]{8,15}$/.test(phone)) return json({ error: "أدخل رقم الهاتف المسجل بالحساب." }, 400);
           const account = await env.DB.prepare("SELECT id FROM customer_accounts WHERE phone = ?").bind(phone).first();
           if (!account) return json({ success: true, message: "إذا كان الرقم مسجلاً، فسيصل طلبك إلى الإدارة." });
           await env.DB.prepare("INSERT INTO customer_account_requests (customer_id, request_type, details) VALUES (?, 'secret_reset', ?)").bind(account.id, details).run();
@@ -821,7 +821,7 @@ export default {
           const session = await verifyPosSession(request, env.DB);
           if (session) {
             const cookie = request.headers.get("Cookie") || "";
-            const match = cookie.match(/(?:^|;\\s*)seven_pos_session=([^;]+)/);
+            const match = cookie.match(/(?:^|;\s*)seven_pos_session=([^;]+)/);
             if (match) {
               const tokenHash = await sha256Hex(decodeURIComponent(match[1]));
               await env.DB.prepare("UPDATE pos_employee_sessions SET revoked_at = CURRENT_TIMESTAMP WHERE token_hash = ? AND revoked_at IS NULL").bind(tokenHash).run();
