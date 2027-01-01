@@ -609,8 +609,17 @@ input:focus,select:focus,textarea:focus{
 <button type="button" data-section="categories" onclick="showSection('categories')">إدارة الأقسام</button>
 <button type="button" data-section="club" onclick="showSection('club')">SEVEN CLUB</button>
 <button type="button" data-section="staff" onclick="showSection('staff')">الموظفون والأجهزة</button>
+<button type="button" data-section="customerAccounts" onclick="showSection('customerAccounts')">حسابات الزبائن</button>
 </nav>
 
+<div class="card hidden" data-view="customerAccounts" id="customerAccountsCard">
+<h2>حسابات الزبائن وطلبات المراجعة</h2>
+<p class="status">تفعيل الحسابات أو إيقافها ومراجعة طلبات الحساب الإضافي وتغيير الرمز السري.</p>
+<button type="button" class="secondary" onclick="loadCustomerAccounts()">تحديث القائمة</button>
+<div id="customerAccountsMessage" class="status" role="status" aria-live="polite"></div>
+<h3>الحسابات</h3><div id="customerAccountsList">اضغط تحديث القائمة.</div>
+<h3>طلبات الزبائن</h3><div id="customerAccountRequestsList">اضغط تحديث القائمة.</div>
+</div>
 <div class="card hidden" data-view="ads" id="adsManagementCard">
 <h2>إدارة إعلانات واجهة المتجر</h2>
 <p class="status">أضف إعلاناً بصورة وعنوان ورابط. يمكنك تعديله أو إيقافه أو حذفه، وسيظهر الإعلان النشط تلقائياً في واجهة الزبون.</p>
@@ -1389,6 +1398,45 @@ async function loadBranches() {
   }
 }
  
+
+async function loadCustomerAccounts() {
+ const a=document.getElementById("customerAccountsList"), q=document.getElementById("customerAccountRequestsList"), m=document.getElementById("customerAccountsMessage");
+ if(!a||!q)return; a.textContent="جار تحميل الحسابات..."; q.textContent="جار تحميل الطلبات...";
+ try {
+  const d=await api("/api/admin/customer-accounts"); a.replaceChildren(); q.replaceChildren();
+  const accounts=Array.isArray(d.accounts)?d.accounts:[];
+  if(!accounts.length)a.textContent="لا توجد حسابات مسجلة حالياً.";
+  accounts.forEach(x=>{
+   const row=document.createElement("div");row.className="order-card";
+   const title=document.createElement("strong");title.textContent=x.customer_name+" — "+x.phone;
+   const status=document.createElement("p");status.textContent="الحالة: "+({pending:"ينتظر الموافقة",active:"نشط",suspended:"موقوف"}[x.status]||x.status);
+   const yes=document.createElement("button");yes.type="button";yes.textContent="تفعيل الحساب";yes.disabled=x.status==="active";yes.onclick=()=>reviewCustomerAccount(x.id,"approve");
+   const no=document.createElement("button");no.type="button";no.className="secondary";no.textContent="إيقاف الحساب";no.disabled=x.status==="suspended";no.onclick=()=>reviewCustomerAccount(x.id,"suspend");
+   row.append(title,status,yes,no);a.appendChild(row);
+  });
+  const requests=Array.isArray(d.requests)?d.requests:[];
+  if(!requests.length)q.textContent="لا توجد طلبات حالياً.";
+  requests.forEach(x=>{
+   const row=document.createElement("div");row.className="order-card";
+   const title=document.createElement("strong");title.textContent=(x.request_type==="secret_reset"?"طلب تغيير الرمز السري":"طلب حساب إضافي")+" — "+x.customer_name+" ("+x.phone+")";
+   const details=document.createElement("p");details.textContent=x.details||"بدون تفاصيل إضافية";
+   const state=document.createElement("p");state.textContent="الحالة: "+x.status;row.append(title,details,state);
+   if(x.status==="pending"){
+    const yes=document.createElement("button");yes.type="button";yes.textContent="قبول الطلب";yes.onclick=()=>reviewCustomerRequest(x.id,"approve");
+    const no=document.createElement("button");no.type="button";no.className="secondary";no.textContent="رفض الطلب";no.onclick=()=>reviewCustomerRequest(x.id,"reject");row.append(yes,no);
+   } q.appendChild(row);
+  });m.textContent="تم تحديث القائمة.";
+ } catch(e){m.textContent="تعذر تحميل الحسابات: "+e.message;a.textContent="";q.textContent="";}
+}
+async function reviewCustomerAccount(id,action){
+ try{await api("/api/admin/customer-accounts/review",{method:"POST",body:JSON.stringify({id,action})});await loadCustomerAccounts();}
+ catch(e){alert("تعذرت مراجعة الحساب: "+e.message);}
+}
+async function reviewCustomerRequest(id,action){
+ try{const d=await api("/api/admin/customer-accounts/request-review",{method:"POST",body:JSON.stringify({id,action})});if(d.request_type==="secret_reset"&&action==="approve")alert("سُجلت الموافقة فقط. تحقق من هوية الزبون قبل تغيير الرمز السري.");await loadCustomerAccounts();}
+ catch(e){alert("تعذرت مراجعة الطلب: "+e.message);}
+}
+
 function showSection(section) {
   document.querySelectorAll("[data-view]").forEach(card => {
     card.classList.toggle("hidden", card.dataset.view !== section);
@@ -1406,6 +1454,7 @@ function showSection(section) {
   if (section === "ads") loadAds();
   if (section === "club") loadClub();
   if (section === "staff") loadStoreStaff();
+  if (section === "customerAccounts") loadCustomerAccounts();
 }
 
 async function loadAddProductCategoryOptions() {

@@ -8,6 +8,90 @@ async function ensureClubTables(db) {
   await db.prepare("CREATE TABLE IF NOT EXISTS club_transactions (id INTEGER PRIMARY KEY AUTOINCREMENT, member_id INTEGER NOT NULL, branch_id INTEGER NOT NULL, invoice_ref TEXT NOT NULL, amount_cents INTEGER NOT NULL DEFAULT 0, points_earned INTEGER NOT NULL DEFAULT 0, points_redeemed INTEGER NOT NULL DEFAULT 0, transaction_type TEXT NOT NULL DEFAULT 'purchase', staff_name TEXT NOT NULL DEFAULT '', note TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, FOREIGN KEY(member_id) REFERENCES club_members(id), FOREIGN KEY(branch_id) REFERENCES branches(id), UNIQUE(branch_id, invoice_ref))").run();
   await db.prepare("CREATE INDEX IF NOT EXISTS idx_club_transactions_member_date ON club_transactions(member_id, created_at)").run();
 }
+
+async function ensureCustomerAccountSchema(db) {
+  await db.prepare(`CREATE TABLE IF NOT EXISTS customer_accounts (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    phone TEXT NOT NULL UNIQUE,
+    customer_name TEXT NOT NULL,
+    secret_salt TEXT NOT NULL,
+    secret_hash TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'pending' CHECK(status IN ('pending','active','suspended')),
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+  )`).run();
+  await db.prepare(`CREATE TABLE IF NOT EXISTS customer_sessions (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    customer_id INTEGER NOT NULL,
+    token_hash TEXT NOT NULL UNIQUE,
+    expires_at TEXT NOT NULL,
+    revoked_at TEXT,
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY(customer_id) REFERENCES customer_accounts(id)
+  )`).run();
+  await db.prepare(`CREATE TABLE IF NOT EXISTS customer_account_requests (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    customer_id INTEGER NOT NULL,
+    request_type TEXT NOT NULL CHECK(request_type IN ('additional_account','secret_reset')),
+    details TEXT NOT NULL DEFAULT '',
+    status TEXT NOT NULL DEFAULT 'pending' CHECK(status IN ('pending','approved','rejected')),
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    reviewed_at TEXT,
+    FOREIGN KEY(customer_id) REFERENCES customer_accounts(id)
+  )`).run();
+}
+
+async function ensureCustomerOrderSchema(db) {
+  const columns = await db.prepare("PRAGMA table_info(orders)").all();
+  const names = new Set((columns.results || []).map(column => column.name));
+  if (!names.has("customer_account_id")) await db.prepare("ALTER TABLE orders ADD COLUMN customer_account_id INTEGER").run();
+  await db.prepare("CREATE INDEX IF NOT EXISTS idx_orders_customer_account ON orders(customer_account_id, id DESC)").run();
+}
+
+async function hashCustomerSecret(secret, saltHex) {
+  const salt = saltHex
+    ? Uint8Array.from(saltHex.match(/.{1,2}/g).map(byte => parseInt(byte, 16)))
+    : crypto.getRandomValues(new Uint8Array(16));
+  const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(secret), "PBKDF2", false, ["deriveBits"]);
+  const bits = await crypto.subtle.deriveBits({ name: "PBKDF2", salt, iterations: 210000, hash: "SHA-256" }, key, 256);
+  const hex = value => Array.from(new Uint8Array(value), byte => byte.toString(16).padStart(2, "0")).join("");
+  return { salt: hex(salt), hash: hex(bits) };
+}
+
+const CUSTOMER_SESSION_COOKIE = "seven_customer_session";
+const CUSTOMER_SESSION_SECONDS = 60 * 60 * 24 * 30;
+
+function clearCustomerSessionCookie() {
+  return CUSTOMER_SESSION_COOKIE + "=; HttpOnly; Secure; SameSite=Lax; Path=/api; Max-Age=0";
+}
+
+async function getCustomerSession(request, db) {
+  const cookie = request.headers.get("Cookie") || "";
+  const match = cookie.match(/(?:^|;\s*)seven_customer_session=([^;]+)/);
+  if (!match) return null;
+  try {
+    const token = decodeURIComponent(match[1]);
+    if (!/^[A-Za-z0-9_-]{40,80}$/.test(token)) return null;
+    const tokenHash = await sha256Hex(token);
+    return await db.prepare(`
+      SELECT a.id, a.phone, a.customer_name, a.status
+      FROM customer_sessions s JOIN customer_accounts a ON a.id = s.customer_id
+      WHERE s.token_hash = ? AND s.revoked_at IS NULL
+        AND s.expires_at > datetime('now') AND a.status = 'active'
+      LIMIT 1
+    `).bind(tokenHash).first();
+  } catch { return null; }
+}
+
+async function issueCustomerSession(customerId, db) {
+  const token = toBase64Url(crypto.getRandomValues(new Uint8Array(32)));
+  const tokenHash = await sha256Hex(token);
+  const expiresAt = new Date(Date.now() + CUSTOMER_SESSION_SECONDS * 1000).toISOString();
+  await db.prepare("INSERT INTO customer_sessions (customer_id, token_hash, expires_at) VALUES (?, ?, ?)")
+    .bind(customerId, tokenHash, expiresAt).run();
+  return CUSTOMER_SESSION_COOKIE + "=" + token + "; HttpOnly; Secure; SameSite=Lax; Path=/api; Max-Age=" + CUSTOMER_SESSION_SECONDS;
+}
+
 const SESSION_COOKIE = "seven_admin_session";
 const SESSION_DURATION = 10 * 60;
 
@@ -428,6 +512,130 @@ export default {
       }
     }
 
+
+    // Customer account endpoints are independent of the admin session.
+    if (path.startsWith("/api/customer/")) {
+      if (["POST","PUT","PATCH","DELETE"].includes(method) && request.headers.get("Origin") !== url.origin) {
+        return json({ error: "طلب غير مسموح" }, 403);
+      }
+      try {
+        await ensureCustomerAccountSchema(env.DB);
+        if (path === "/api/customer/register" && method === "POST") {
+          const body = await request.json();
+          const name = typeof body.customer_name === "string" ? body.customer_name.trim() : "";
+          const phone = typeof body.phone === "string" ? body.phone.replace(/[\s()-]/g, "") : "";
+          const secret = typeof body.secret_code === "string" ? body.secret_code : "";
+          if (name.length < 2 || name.length > 100 || !/^\+?[0-9]{8,15}$/.test(phone) || secret.length < 8 || secret.length > 128) {
+            return json({ error: "أدخل اسماً صحيحاً ورقم هاتف صالحاً ورمزاً سرياً من 8 أحرف أو أرقام على الأقل." }, 400);
+          }
+          const existing = await env.DB.prepare("SELECT id FROM customer_accounts WHERE phone = ?").bind(phone).first();
+          if (existing) return json({ error: "يوجد حساب بهذا الرقم أو طلب تسجيل سابق. تواصل مع المتجر للمساعدة." }, 409);
+          const hashed = await hashCustomerSecret(secret);
+          await env.DB.prepare("INSERT INTO customer_accounts (phone, customer_name, secret_salt, secret_hash, status) VALUES (?, ?, ?, ?, 'pending')")
+            .bind(phone, name, hashed.salt, hashed.hash).run();
+          return json({ success: true, status: "pending", message: "تم إرسال طلب إنشاء الحساب إلى إدارة المتجر للموافقة." }, 201);
+        }
+        if (path === "/api/customer/login" && method === "POST") {
+          const body = await request.json();
+          const phone = typeof body.phone === "string" ? body.phone.replace(/[\s()-]/g, "") : "";
+          const secret = typeof body.secret_code === "string" ? body.secret_code : "";
+          if (!/^\+?[0-9]{8,15}$/.test(phone) || secret.length < 1 || secret.length > 128) return json({ error: "تحقق من رقم الهاتف والرمز السري." }, 400);
+          const account = await env.DB.prepare("SELECT id, customer_name, phone, secret_salt, secret_hash, status FROM customer_accounts WHERE phone = ? LIMIT 1").bind(phone).first();
+          if (!account) return json({ error: "بيانات الدخول غير صحيحة." }, 401);
+          const hashed = await hashCustomerSecret(secret, account.secret_salt);
+          if (hashed.hash !== account.secret_hash) return json({ error: "بيانات الدخول غير صحيحة." }, 401);
+          if (account.status !== "active") return json({ error: account.status === "pending" ? "حسابك ينتظر موافقة إدارة المتجر." : "الحساب موقوف. تواصل مع إدارة المتجر." }, 403);
+          const cookie = await issueCustomerSession(account.id, env.DB);
+          return json({ success: true, customer: { id: account.id, customer_name: account.customer_name, phone: account.phone } }, 200, { "Set-Cookie": cookie });
+        }
+        if (path === "/api/customer/session" && method === "GET") {
+          const customer = await getCustomerSession(request, env.DB);
+          if (!customer) return json({ authenticated: false }, 401);
+          return json({ authenticated: true, customer: { id: customer.id, customer_name: customer.customer_name, phone: customer.phone } });
+        }
+        if (path === "/api/customer/orders" && method === "GET") {
+          const customer = await getCustomerSession(request, env.DB);
+          if (!customer) return json({ error: "سجل الدخول أولاً." }, 401);
+          await ensureCustomerOrderSchema(env.DB);
+          const orders = await env.DB.prepare("SELECT id, order_number, status, delivery_method, subtotal, delivery_fee, total, created_at FROM orders WHERE customer_account_id = ? ORDER BY id DESC LIMIT 50").bind(customer.id).all();
+          const result = [];
+          for (const order of (orders.results || [])) {
+            const items = await env.DB.prepare("SELECT product_name, quantity, unit_price, line_total FROM order_items WHERE order_id = ? ORDER BY id").bind(order.id).all();
+            result.push({ ...order, items: items.results || [] });
+          }
+          return json({ orders: result });
+        }
+        if (path === "/api/customer/logout" && method === "POST") {
+          const cookie = request.headers.get("Cookie") || "";
+          const match = cookie.match(/(?:^|;\s*)seven_customer_session=([^;]+)/);
+          if (match) {
+            const tokenHash = await sha256Hex(decodeURIComponent(match[1]));
+            await env.DB.prepare("UPDATE customer_sessions SET revoked_at = CURRENT_TIMESTAMP WHERE token_hash = ? AND revoked_at IS NULL").bind(tokenHash).run();
+          }
+          return json({ success: true }, 200, { "Set-Cookie": clearCustomerSessionCookie() });
+        }
+        if (path === "/api/customer/request-additional-account" && method === "POST") {
+          const customer = await getCustomerSession(request, env.DB);
+          if (!customer) return json({ error: "سجل الدخول أولاً." }, 401);
+          const body = await request.json();
+          const details = typeof body.details === "string" ? body.details.trim().slice(0, 300) : "";
+          const pending = await env.DB.prepare("SELECT id FROM customer_account_requests WHERE customer_id = ? AND request_type = 'additional_account' AND status = 'pending'").bind(customer.id).first();
+          if (pending) return json({ error: "لديك طلب إضافي ينتظر المراجعة." }, 409);
+          await env.DB.prepare("INSERT INTO customer_account_requests (customer_id, request_type, details) VALUES (?, 'additional_account', ?)").bind(customer.id, details).run();
+          return json({ success: true, message: "تم إرسال طلب الحساب الإضافي إلى الإدارة." }, 201);
+        }
+        if (path === "/api/customer/request-reset" && method === "POST") {
+          const body = await request.json();
+          const phone = typeof body.phone === "string" ? body.phone.replace(/[\s()-]/g, "") : "";
+          const details = typeof body.details === "string" ? body.details.trim().slice(0, 300) : "";
+          if (!/^\+?[0-9]{8,15}$/.test(phone)) return json({ error: "أدخل رقم الهاتف المسجل بالحساب." }, 400);
+          const account = await env.DB.prepare("SELECT id FROM customer_accounts WHERE phone = ?").bind(phone).first();
+          if (!account) return json({ success: true, message: "إذا كان الرقم مسجلاً، فسيصل طلبك إلى الإدارة." });
+          await env.DB.prepare("INSERT INTO customer_account_requests (customer_id, request_type, details) VALUES (?, 'secret_reset', ?)").bind(account.id, details).run();
+          return json({ success: true, message: "تم إرسال طلب تغيير الرمز السري إلى إدارة المتجر." });
+        }
+        return json({ error: "المسار غير موجود." }, 404);
+      } catch (error) {
+        return json({ error: "تعذر تنفيذ طلب الحساب حالياً. حاول مرة أخرى." }, 500);
+      }
+    }
+
+    if (path.startsWith("/api/admin/customer-accounts")) {
+      if (!env.ADMIN_PASSWORD || !(await verifySession(request, env.ADMIN_PASSWORD))) return json({ error: "يلزم تسجيل دخول الإدارة." }, 401);
+      try {
+        await ensureCustomerAccountSchema(env.DB);
+        if (path === "/api/admin/customer-accounts" && method === "GET") {
+          const accounts = await env.DB.prepare("SELECT id, phone, customer_name, status, created_at FROM customer_accounts ORDER BY created_at DESC LIMIT 500").all();
+          const requests = await env.DB.prepare("SELECT r.id, r.customer_id, r.request_type, r.details, r.status, r.created_at, a.customer_name, a.phone FROM customer_account_requests r JOIN customer_accounts a ON a.id = r.customer_id ORDER BY CASE WHEN r.status = 'pending' THEN 0 ELSE 1 END, r.created_at DESC LIMIT 500").all();
+          return json({ accounts: accounts.results || [], requests: requests.results || [] });
+        }
+        if (path === "/api/admin/customer-accounts/review" && method === "POST") {
+          const body = await request.json();
+          const id = Number(body.id);
+          const action = String(body.action || "");
+          if (!Number.isInteger(id) || id < 1 || !["approve","reject","suspend","activate"].includes(action)) return json({ error: "بيانات المراجعة غير صحيحة." }, 400);
+          const status = ({ approve: "active", reject: "suspended", suspend: "suspended", activate: "active" })[action];
+          const result = await env.DB.prepare("UPDATE customer_accounts SET status = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?").bind(status, id).run();
+          if (!result.meta?.changes) return json({ error: "الحساب غير موجود." }, 404);
+          return json({ success: true, status });
+        }
+        if (path === "/api/admin/customer-accounts/request-review" && method === "POST") {
+          const body = await request.json();
+          const id = Number(body.id);
+          const action = String(body.action || "");
+          if (!Number.isInteger(id) || id < 1 || !["approve","reject"].includes(action)) return json({ error: "بيانات المراجعة غير صحيحة." }, 400);
+          const requestRow = await env.DB.prepare("SELECT id, request_type, status FROM customer_account_requests WHERE id = ?").bind(id).first();
+          if (!requestRow) return json({ error: "الطلب غير موجود." }, 404);
+          if (requestRow.status !== "pending") return json({ error: "تمت مراجعة هذا الطلب سابقاً." }, 409);
+          await env.DB.prepare("UPDATE customer_account_requests SET status = ?, reviewed_at = CURRENT_TIMESTAMP WHERE id = ? AND status = 'pending'").bind(action === "approve" ? "approved" : "rejected", id).run();
+          return json({ success: true, request_type: requestRow.request_type, status: action === "approve" ? "approved" : "rejected", note: requestRow.request_type === "secret_reset" ? "تم تسجيل المراجعة فقط؛ يجب التواصل مع الزبون والتحقق من هويته قبل تغيير الرمز السري." : "تم تسجيل نتيجة الطلب." });
+        }
+        return json({ error: "المسار غير موجود." }, 404);
+      } catch (error) {
+        return json({ error: "تعذر تحميل أو تحديث حسابات الزبائن." }, 500);
+      }
+    }
+
     if (path.startsWith("/api/")) {
       // واجهة المنتجات العامة للزبائن لا تعتمد على كلمة مرور الإدارة.
       // تبقى كل عمليات الإضافة والتعديل والحذف وباقي مسارات الإدارة محمية.
@@ -632,7 +840,7 @@ export default {
           const session = await verifyPosSession(request, env.DB);
           if (session) {
             const cookie = request.headers.get("Cookie") || "";
-            const match = cookie.match(/(?:^|;\\s*)seven_pos_session=([^;]+)/);
+            const match = cookie.match(/(?:^|;\s*)seven_pos_session=([^;]+)/);
             if (match) {
               const tokenHash = await sha256Hex(decodeURIComponent(match[1]));
               await env.DB.prepare("UPDATE pos_employee_sessions SET revoked_at = CURRENT_TIMESTAMP WHERE token_hash = ? AND revoked_at IS NULL").bind(tokenHash).run();
@@ -1383,6 +1591,9 @@ export default {
 
         try {
           await ensureOrderDeliveryReviewSchema(env.DB);
+          await ensureCustomerAccountSchema(env.DB);
+          await ensureCustomerOrderSchema(env.DB);
+          const customerSession = await getCustomerSession(request, env.DB);
           const data = await request.json();
 
           const customerName = typeof data.customer_name === "string"
@@ -1573,9 +1784,10 @@ export default {
               delivery_fee,
               total,
               delivery_review_required,
-              delivery_distance_km
+              delivery_distance_km,
+              customer_account_id
             )
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
           `).bind(
             orderNumber,
             branch.id,
@@ -1588,7 +1800,8 @@ export default {
             deliveryFee,
             total,
             deliveryReviewRequired,
-            deliveryDistanceKm
+            deliveryDistanceKm,
+            customerSession ? customerSession.id : null
           ).run();
 
           createdOrderId = orderResult.meta.last_row_id;

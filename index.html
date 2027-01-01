@@ -1097,6 +1097,28 @@ button,input,select,textarea{font:inherit}
 .tracking-cancelled{margin-top:14px;padding:12px;border-radius:10px;background:#fff1f2;color:#a9001e;font-size:13px;font-weight:800}
 @media(max-width:420px){.tracking-progress{padding:12px 8px}.tracking-steps{gap:3px}.tracking-step{font-size:9px}.tracking-step:before{width:22px;height:22px}.tracking-progress-note{font-size:11px}}
 
+
+/* SEVEN MARKET — category sidebar beside products */
+#shop.layout{display:grid!important;grid-template-columns:112px minmax(0,1fr)!important;gap:12px!important;direction:ltr;align-items:start}
+#shop>#productArea{direction:rtl;min-width:0}
+#shop .shop-category-sidebar{direction:rtl;position:sticky;top:76px;max-height:calc(100vh - 90px);overflow-y:auto;padding:8px 5px;border-radius:14px}
+#shop .shop-category-sidebar h3{font-size:13px;text-align:center;margin:4px 0 9px}
+#shop .shop-category-sidebar .categories{display:flex;flex-direction:column!important;gap:5px;overflow-x:hidden;overflow-y:visible;width:100%}
+#shop .shop-category-sidebar .shop-category{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;width:100%;padding:7px 3px;border:1px solid transparent;border-radius:12px;background:transparent;color:#555;text-align:center;font-size:11px;line-height:1.35;cursor:pointer}
+#shop .shop-category-sidebar .shop-category.active{background:#fff0f3;border-color:#efc5ce;color:#b00020;font-weight:900}
+#shop .shop-category-art{display:grid;place-items:center;width:48px;height:48px;border-radius:50%;overflow:hidden;background:#f7f2f3;font-size:23px}
+#shop .shop-category-art img{width:100%;height:100%;object-fit:cover}
+#shop .shop-category-name{display:block;max-width:100%;overflow-wrap:anywhere}
+@media(max-width:760px){
+ #shop.layout{grid-template-columns:88px minmax(0,1fr)!important;gap:8px!important;margin-top:12px!important}
+ #shop .shop-category-sidebar{top:66px;padding:6px 3px;max-height:calc(100vh - 76px)}
+ #shop .shop-category-sidebar h3{font-size:11px;margin:3px 0 7px}
+ #shop .shop-category-art{width:42px;height:42px;font-size:20px}
+ #shop .shop-category-sidebar .shop-category{font-size:10px;padding:6px 2px;border-radius:10px}
+ #shop #productArea .products{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+}
+@media(max-width:360px){#shop.layout{grid-template-columns:76px minmax(0,1fr)!important;gap:6px!important}#shop .shop-category-art{width:36px;height:36px}}
+
 </style>
 </head>
 
@@ -1112,9 +1134,40 @@ button,input,select,textarea{font:inherit}
   </div>
   <div class="header-actions">
     <span class="header-note">مرحبا بكم في متجرنا</span>
+    <button type="button" class="secondary" onclick="toggleCustomerAccount()">حسابي</button>
     <button class="cart-button" onclick="openCart()">🛒 السلة (<span id="cartCount">0</span>)</button>
   </div>
 </header>
+
+<section id="customerAccountPanel" hidden style="max-width:720px;margin:14px auto;padding:16px;background:#fff;border:1px solid #eee;border-radius:16px;box-shadow:0 8px 24px #0000000d">
+  <div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><h2 style="margin:0">حساب الزبون</h2><button type="button" class="secondary" onclick="toggleCustomerAccount(false)">إغلاق</button></div>
+  <p id="customerAccountStatus" role="status" aria-live="polite">سجل الدخول أو أنشئ حساباً جديداً.</p>
+  <div id="customerAccountForms">
+    <div style="display:grid;gap:8px">
+      <h3>تسجيل الدخول</h3>
+      <input id="customerLoginPhone" type="tel" autocomplete="tel" placeholder="رقم الهاتف">
+      <input id="customerLoginSecret" type="password" autocomplete="current-password" placeholder="الرمز السري">
+      <button type="button" onclick="customerLogin()">دخول</button>
+      <h3>إنشاء حساب جديد</h3>
+      <input id="customerRegisterName" autocomplete="name" placeholder="الاسم الكامل">
+      <input id="customerRegisterPhone" type="tel" autocomplete="tel" placeholder="رقم الهاتف">
+      <input id="customerRegisterSecret" type="password" autocomplete="new-password" minlength="8" placeholder="اختر رمزاً سرياً (8 أحرف على الأقل)">
+      <button type="button" onclick="customerRegister()">إرسال طلب إنشاء الحساب</button>
+      <h3>نسيت الرمز السري؟</h3>
+      <input id="customerResetPhone" type="tel" placeholder="رقم الهاتف المسجل">
+      <textarea id="customerResetDetails" rows="2" placeholder="ملاحظة للإدارة (اختياري)"></textarea>
+      <button type="button" class="secondary" onclick="customerRequestReset()">إرسال طلب تغيير الرمز</button>
+    </div>
+  </div>
+  <div id="customerAccountSignedIn" hidden>
+    <strong id="customerAccountName"></strong>
+    <p id="customerAccountPhone"></p>
+    <div style="margin:12px 0;padding:12px;border:1px solid #eee;border-radius:12px"><h3 style="margin:0 0 8px">طلباتي السابقة</h3><p id="customerOrdersStatus" role="status">جار تحميل الطلبات...</p><div id="customerOrdersList"></div></div>
+    <button type="button" class="secondary" onclick="customerRequestAdditional()">طلب حساب إضافي</button>
+    <button type="button" onclick="customerLogout()">تسجيل الخروج</button>
+  </div>
+</section>
+
 
 <main class="container">
   <section class="hero hero-carousel" id="homeCarousel" aria-label="إعلانات SEVEN MARKET">
@@ -1235,6 +1288,10 @@ button,input,select,textarea{font:inherit}
   </section>
 
   <div class="layout" id="shop">
+    <aside class="sidebar shop-category-sidebar" id="shopCategorySidebar" hidden aria-label="أقسام المتجر">
+      <h3>الأقسام</h3>
+      <nav class="categories" id="shopCategoryList"></nav>
+    </aside>
     <section id="productArea" hidden>
       <div class="product-breadcrumb" id="productBreadcrumb">
         <button type="button" onclick="backToCategories()" aria-label="الرجوع إلى الأقسام"><span class="breadcrumb-back-icon" aria-hidden="true">→</span><span>رجوع</span></button>
@@ -1415,6 +1472,30 @@ function categoryProductCount(category) {
   const target = normalizeCategoryKey(category);
   return Object.entries(categoryCounts || {}).reduce((total, [name, count]) =>
     normalizeCategoryKey(name) === target ? total + Number(count || 0) : total, 0);
+}
+
+function renderShopCategorySidebar() {
+  const host = document.getElementById("shopCategoryList");
+  if (!host) return;
+  const names = new Map();
+  [...storefrontCategories.map(category => category.name), ...Object.keys(categoryCounts || {}), ...products.map(product => product.category)]
+    .forEach(value => {
+      const label = String(value || "").trim().replace(/\s+/g, " ");
+      const key = normalizeCategoryKey(label);
+      if (key && key !== "all" && !names.has(key)) names.set(key, label);
+    });
+  const available = [...names.values()]
+    .filter(category => !/^test(?:\s|$)/i.test(String(category || "").trim()) && categoryProductCount(category) > 0)
+    .sort((a,b) => String(a).localeCompare(String(b), "ar"));
+  const featured = featuredCategoryIds.filter(category => available.includes(category));
+  const ordered = [...featured, ...available.filter(category => !featured.includes(category))];
+  host.innerHTML = ordered.map(category => {
+    const imageProduct = products.find(product => normalizeCategoryKey(product.category) === normalizeCategoryKey(category) && product.image);
+    const image = categoryImages[category] || (imageProduct && imageProduct.image) || "";
+    const artwork = image ? '<img src="' + escapeHTML(image) + '" alt="" loading="lazy" decoding="async">' : (icons[category] || "🛍️");
+    const active = selectedCategory === category;
+    return '<button type="button" class="shop-category' + (active ? ' active' : '') + '" data-category="' + escapeHTML(category) + '" aria-pressed="' + (active ? 'true' : 'false') + '" onclick="filterCategory(this.dataset.category,this)"><span class="shop-category-art">' + artwork + '</span><span class="shop-category-name">' + escapeHTML(categoryNames[category] || category) + '</span></button>';
+  }).join("");
 }
 
 function renderCategoryCards() {
@@ -1861,6 +1942,7 @@ async function filterCategory(category, element) {
   selectedSubcategory = "";
   const searchInput = document.getElementById("searchInput");
   if (searchInput) searchInput.value = "";
+  renderShopCategorySidebar();
   document.querySelectorAll(".category-card").forEach(item => {
     const active = item.dataset.category === category;
     item.classList.toggle("active", active);
@@ -1894,6 +1976,9 @@ function renderProducts() {
   const productArea = document.getElementById("productArea");
   const backButton = document.getElementById("backToCategories");
   const browsing = selectedCategory !== "all" || Boolean(search);
+  const shopSidebar = document.getElementById("shopCategorySidebar");
+  if (shopSidebar) shopSidebar.hidden = !browsing;
+  renderShopCategorySidebar();
   setStoreBrowseView(browsing);
   if (productArea) productArea.hidden = !browsing;
   if (backButton) backButton.hidden = !browsing;
@@ -2501,7 +2586,7 @@ window.addEventListener("scroll", () => {
   sidebarScrollTick = true;
   window.requestAnimationFrame(() => {
     const layout = document.getElementById("shop");
-    const sidebar = document.querySelector(".sidebar");
+    const sidebar = document.querySelector("#legacySidebar");
     if (layout && sidebar) {
       const currentY = window.scrollY;
       const scrollingDown = currentY > lastScrollY;
@@ -2599,6 +2684,86 @@ if (heroCarousel) {
   restartHeroSlideTimer();
 }
 
+
+async function customerAccountApi(path,options={}) {
+ const response=await fetch(path,{...options,credentials:"same-origin",headers:{...(options.body?{"Content-Type":"application/json"}:{}),...(options.headers||{})}});
+ const data=await response.json().catch(()=>({}));
+ if(!response.ok)throw new Error(data.error||"تعذر تنفيذ الطلب.");
+ return data;
+}
+function customerAccountMessage(message,isError=false) {
+ const el=document.getElementById("customerAccountStatus");
+ if(el){el.textContent=message;el.style.color=isError?"#b00020":"#176b35";}
+}
+function toggleCustomerAccount(force) {
+ const panel=document.getElementById("customerAccountPanel");
+ if(!panel)return;
+ panel.hidden=typeof force==="boolean"?!force:!panel.hidden;
+ if(!panel.hidden)panel.scrollIntoView({behavior:"smooth",block:"start"});
+}
+function showCustomerSignedIn(customer) {
+ document.getElementById("customerAccountForms").hidden=true;
+ document.getElementById("customerAccountSignedIn").hidden=false;
+ document.getElementById("customerAccountName").textContent="مرحباً، "+customer.customer_name;
+ document.getElementById("customerAccountPhone").textContent=customer.phone;
+ customerAccountMessage("أنت مسجل الدخول. سيبقى الحساب متصلاً على هذا الجهاز حتى انتهاء الجلسة أو تسجيل الخروج.");
+ loadCustomerOrders();
+}
+function showCustomerSignedOut() {
+ document.getElementById("customerAccountForms").hidden=false;
+ document.getElementById("customerAccountSignedIn").hidden=true;
+}
+async function restoreCustomerAccount() {
+ try {const data=await customerAccountApi("/api/customer/session");if(data.authenticated)showCustomerSignedIn(data.customer);}
+ catch {showCustomerSignedOut();}
+}
+async function loadCustomerOrders() {
+ const status=document.getElementById("customerOrdersStatus");
+ const list=document.getElementById("customerOrdersList");
+ if(!status||!list)return;
+ status.textContent="جار تحميل الطلبات...";list.replaceChildren();
+ try {
+  const data=await customerAccountApi("/api/customer/orders");
+  if(!data.orders||!data.orders.length){status.textContent="لا توجد طلبات مرتبطة بهذا الحساب حالياً.";return;}
+  status.textContent="آخر "+data.orders.length+" طلباً";
+  for(const order of data.orders){
+   const card=document.createElement("article");card.style.cssText="padding:10px 0;border-top:1px solid #eee";
+   const title=document.createElement("strong");title.textContent=order.order_number+" · "+(order.status||"قيد المراجعة");
+   const meta=document.createElement("p");meta.style.margin="5px 0";meta.textContent=new Date(order.created_at).toLocaleString("ar-MA")+" · "+Number(order.total||0).toFixed(2)+" درهم";
+   const items=document.createElement("p");items.style.margin="4px 0";items.textContent=(order.items||[]).map(item=>item.product_name+" × "+item.quantity).join("، ");
+   card.append(title,meta,items);list.appendChild(card);
+  }
+ } catch(error) {status.textContent=error.message||"تعذر تحميل الطلبات.";}
+}
+async function customerLogin() {
+ try {
+  const data=await customerAccountApi("/api/customer/login",{method:"POST",body:JSON.stringify({phone:document.getElementById("customerLoginPhone").value.trim(),secret_code:document.getElementById("customerLoginSecret").value})});
+  showCustomerSignedIn(data.customer);
+ } catch(e){customerAccountMessage(e.message,true);}
+}
+async function customerRegister() {
+ try {
+  const data=await customerAccountApi("/api/customer/register",{method:"POST",body:JSON.stringify({customer_name:document.getElementById("customerRegisterName").value.trim(),phone:document.getElementById("customerRegisterPhone").value.trim(),secret_code:document.getElementById("customerRegisterSecret").value})});
+  customerAccountMessage(data.message||"تم إرسال الطلب. انتظر موافقة الإدارة.");
+ } catch(e){customerAccountMessage(e.message,true);}
+}
+async function customerRequestReset() {
+ try {
+  const data=await customerAccountApi("/api/customer/request-reset",{method:"POST",body:JSON.stringify({phone:document.getElementById("customerResetPhone").value.trim(),details:document.getElementById("customerResetDetails").value.trim()})});
+  customerAccountMessage(data.message);
+ } catch(e){customerAccountMessage(e.message,true);}
+}
+async function customerRequestAdditional() {
+ const details=prompt("اكتب اسم الشخص أو توضيح الحساب الإضافي المطلوب (اختياري):")||"";
+ try {const data=await customerAccountApi("/api/customer/request-additional-account",{method:"POST",body:JSON.stringify({details})});customerAccountMessage(data.message);}
+ catch(e){customerAccountMessage(e.message,true);}
+}
+async function customerLogout() {
+ try {await customerAccountApi("/api/customer/logout",{method:"POST"});showCustomerSignedOut();customerAccountMessage("تم تسجيل الخروج.");}
+ catch(e){customerAccountMessage(e.message,true);}
+}
+
+restoreCustomerAccount();
 loadSavedCart();
 loadProducts();
 loadHeroAds();
