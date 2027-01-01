@@ -1654,7 +1654,12 @@ function getSellableProduct(id) {
     if (Number(product.id) === Number(id) && !product.has_variants) return product;
     if (Array.isArray(product.variants)) {
       const variant = product.variants.find(item => Number(item.id) === Number(id));
-      if (variant) return { ...variant, name: product.name, category: product.category, parent_name: product.name };
+      if (variant) {
+        const sharedImage = (typeof product.image === "string" && product.image.trim())
+          ? product.image.trim()
+          : ((product.variants.find(item => typeof item.image === "string" && item.image.trim()) || {}).image || variant.image || "");
+        return { ...variant, image: sharedImage, name: product.name, category: product.category, parent_name: product.name };
+      }
     }
   }
   return cart.find(item => Number(item.id) === Number(id)) || null;
