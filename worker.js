@@ -555,6 +555,16 @@ export default {
           }
           return json({ success: true }, 200, { "Set-Cookie": clearCustomerSessionCookie() });
         }
+        if (path === "/api/customer/request-additional-account" && method === "POST") {
+          const customer = await getCustomerSession(request, env.DB);
+          if (!customer) return json({ error: "سجل الدخول أولاً." }, 401);
+          const body = await request.json();
+          const details = typeof body.details === "string" ? body.details.trim().slice(0, 300) : "";
+          const pending = await env.DB.prepare("SELECT id FROM customer_account_requests WHERE customer_id = ? AND request_type = 'additional_account' AND status = 'pending'").bind(customer.id).first();
+          if (pending) return json({ error: "لديك طلب إضافي ينتظر المراجعة." }, 409);
+          await env.DB.prepare("INSERT INTO customer_account_requests (customer_id, request_type, details) VALUES (?, 'additional_account', ?)").bind(customer.id, details).run();
+          return json({ success: true, message: "تم إرسال طلب الحساب الإضافي إلى الإدارة." }, 201);
+        }
         if (path === "/api/customer/request-reset" && method === "POST") {
           const body = await request.json();
           const phone = typeof body.phone === "string" ? body.phone.replace(/[\\s()-]/g, "") : "";
@@ -568,6 +578,42 @@ export default {
         return json({ error: "المسار غير موجود." }, 404);
       } catch (error) {
         return json({ error: "تعذر تنفيذ طلب الحساب حالياً. حاول مرة أخرى." }, 500);
+      }
+    }
+
+    if (path.startsWith("/api/admin/customer-accounts")) {
+      if (!env.ADMIN_PASSWORD || !(await verifySession(request, env.ADMIN_PASSWORD))) return json({ error: "يلزم تسجيل دخول الإدارة." }, 401);
+      try {
+        await ensureCustomerAccountSchema(env.DB);
+        if (path === "/api/admin/customer-accounts" && method === "GET") {
+          const accounts = await env.DB.prepare("SELECT id, phone, customer_name, status, created_at FROM customer_accounts ORDER BY created_at DESC LIMIT 500").all();
+          const requests = await env.DB.prepare("SELECT r.id, r.customer_id, r.request_type, r.details, r.status, r.created_at, a.customer_name, a.phone FROM customer_account_requests r JOIN customer_accounts a ON a.id = r.customer_id ORDER BY CASE WHEN r.status = 'pending' THEN 0 ELSE 1 END, r.created_at DESC LIMIT 500").all();
+          return json({ accounts: accounts.results || [], requests: requests.results || [] });
+        }
+        if (path === "/api/admin/customer-accounts/review" && method === "POST") {
+          const body = await request.json();
+          const id = Number(body.id);
+          const action = String(body.action || "");
+          if (!Number.isInteger(id) || id < 1 || !["approve","reject","suspend","activate"].includes(action)) return json({ error: "بيانات المراجعة غير صحيحة." }, 400);
+          const status = ({ approve: "active", reject: "suspended", suspend: "suspended", activate: "active" })[action];
+          const result = await env.DB.prepare("UPDATE customer_accounts SET status = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?").bind(status, id).run();
+          if (!result.meta?.changes) return json({ error: "الحساب غير موجود." }, 404);
+          return json({ success: true, status });
+        }
+        if (path === "/api/admin/customer-accounts/request-review" && method === "POST") {
+          const body = await request.json();
+          const id = Number(body.id);
+          const action = String(body.action || "");
+          if (!Number.isInteger(id) || id < 1 || !["approve","reject"].includes(action)) return json({ error: "بيانات المراجعة غير صحيحة." }, 400);
+          const requestRow = await env.DB.prepare("SELECT id, request_type, status FROM customer_account_requests WHERE id = ?").bind(id).first();
+          if (!requestRow) return json({ error: "الطلب غير موجود." }, 404);
+          if (requestRow.status !== "pending") return json({ error: "تمت مراجعة هذا الطلب سابقاً." }, 409);
+          await env.DB.prepare("UPDATE customer_account_requests SET status = ?, reviewed_at = CURRENT_TIMESTAMP WHERE id = ? AND status = 'pending'").bind(action === "approve" ? "approved" : "rejected", id).run();
+          return json({ success: true, request_type: requestRow.request_type, status: action === "approve" ? "approved" : "rejected", note: requestRow.request_type === "secret_reset" ? "تم تسجيل المراجعة فقط؛ يجب التواصل مع الزبون والتحقق من هويته قبل تغيير الرمز السري." : "تم تسجيل نتيجة الطلب." });
+        }
+        return json({ error: "المسار غير موجود." }, 404);
+      } catch (error) {
+        return json({ error: "تعذر تحميل أو تحديث حسابات الزبائن." }, 500);
       }
     }
 
