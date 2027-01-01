@@ -1313,7 +1313,7 @@ button,input,select,textarea{font:inherit}
 <button type="button" class="details-back" onclick="closeProductDetails()">← رجوع إلى المنتجات</button>
 <div class="details-image" id="detailsImage"></div>
 <h2 id="detailsName"></h2>
-<div class="price" id="detailsPrice"></div>
+<div class="price" id="detailsPrice" aria-live="polite"></div>
 <p class="details-description" id="detailsDescription"></p>
 <div id="detailsVariants" class="details-variants" style="display:none"></div>
 <button class="add-button" id="detailsAddButton">أضف إلى السلة +</button>
@@ -1461,9 +1461,12 @@ function renderCategoryCards() {
     });
 
   const availableCategories = [...categoryNamesByKey.values()]
-    // Keep configured categories visible even when no products are assigned yet.
-    // Hide temporary test categories from the customer-facing storefront.
-    .filter(category => !/^test(?:\s|$)/i.test(String(category || "").trim()))
+    // Customer storefront shows only categories with at least one sellable product.
+    // Empty categories remain configured in the database and admin dashboard.
+    .filter(category =>
+      !/^test(?:\s|$)/i.test(String(category || "").trim()) &&
+      categoryProductCount(category) > 0
+    )
     .sort((a,b) => String(a).localeCompare(String(b), "ar"));
 
   const featured = featuredCategoryIds.filter(category => availableCategories.includes(category));
@@ -1935,7 +1938,10 @@ function renderProducts() {
   if (!products.length) { container.innerHTML = '<div class="empty">لا توجد منتجات مطابقة حالياً ❤️</div>'; return; }
   container.innerHTML = '<div class="group-products search-products">' + products.map(productCard).join("") + '</div>';
 }
+let productDetailsScrollY = 0;
+
 function openProductDetails(id) {
+  productDetailsScrollY = window.scrollY || window.pageYOffset || 0;
   const product = [...products, ...recentProducts, ...offerProducts]
     .find(item => Number(item.id) === Number(id));
   if (!product) return;
@@ -1980,7 +1986,8 @@ function openProductDetails(id) {
         button.setAttribute("aria-pressed", selected ? "true" : "false");
       });
       document.getElementById("detailsPrice").textContent =
-        getProductPrice(variant).toFixed(2) + " درهم";
+        "السعر النهائي: " + getProductPrice(variant).toFixed(2) + " درهم";
+      document.getElementById("detailsPrice").setAttribute("aria-live", "polite");
       document.getElementById("detailsVariantStock").textContent =
         isAvailable(variant) ? "✓ متوفر ويمكنك إضافته إلى السلة" : "هذا النوع غير متوفر حالياً";
       addButton.disabled = !isAvailable(variant);
@@ -2027,6 +2034,9 @@ function closeProductDetails(event) {
 
   document.getElementById("detailsOverlay")
     .classList.remove("show");
+  // Restore the exact catalog position after closing the product dialog,
+  // including on mobile Safari where focus can otherwise shift the viewport.
+  requestAnimationFrame(() => window.scrollTo(0, productDetailsScrollY));
 }
 
 function saveCart() {
