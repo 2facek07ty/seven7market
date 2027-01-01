@@ -8,6 +8,83 @@ async function ensureClubTables(db) {
   await db.prepare("CREATE TABLE IF NOT EXISTS club_transactions (id INTEGER PRIMARY KEY AUTOINCREMENT, member_id INTEGER NOT NULL, branch_id INTEGER NOT NULL, invoice_ref TEXT NOT NULL, amount_cents INTEGER NOT NULL DEFAULT 0, points_earned INTEGER NOT NULL DEFAULT 0, points_redeemed INTEGER NOT NULL DEFAULT 0, transaction_type TEXT NOT NULL DEFAULT 'purchase', staff_name TEXT NOT NULL DEFAULT '', note TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, FOREIGN KEY(member_id) REFERENCES club_members(id), FOREIGN KEY(branch_id) REFERENCES branches(id), UNIQUE(branch_id, invoice_ref))").run();
   await db.prepare("CREATE INDEX IF NOT EXISTS idx_club_transactions_member_date ON club_transactions(member_id, created_at)").run();
 }
+
+async function ensureCustomerAccountSchema(db) {
+  await db.prepare(`CREATE TABLE IF NOT EXISTS customer_accounts (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    phone TEXT NOT NULL UNIQUE,
+    customer_name TEXT NOT NULL,
+    secret_salt TEXT NOT NULL,
+    secret_hash TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'pending' CHECK(status IN ('pending','active','suspended')),
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+  )`).run();
+  await db.prepare(`CREATE TABLE IF NOT EXISTS customer_sessions (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    customer_id INTEGER NOT NULL,
+    token_hash TEXT NOT NULL UNIQUE,
+    expires_at TEXT NOT NULL,
+    revoked_at TEXT,
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY(customer_id) REFERENCES customer_accounts(id)
+  )`).run();
+  await db.prepare(`CREATE TABLE IF NOT EXISTS customer_account_requests (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    customer_id INTEGER NOT NULL,
+    request_type TEXT NOT NULL CHECK(request_type IN ('additional_account','secret_reset')),
+    details TEXT NOT NULL DEFAULT '',
+    status TEXT NOT NULL DEFAULT 'pending' CHECK(status IN ('pending','approved','rejected')),
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    reviewed_at TEXT,
+    FOREIGN KEY(customer_id) REFERENCES customer_accounts(id)
+  )`).run();
+}
+
+async function hashCustomerSecret(secret, saltHex) {
+  const salt = saltHex
+    ? Uint8Array.from(saltHex.match(/.{1,2}/g).map(byte => parseInt(byte, 16)))
+    : crypto.getRandomValues(new Uint8Array(16));
+  const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(secret), "PBKDF2", false, ["deriveBits"]);
+  const bits = await crypto.subtle.deriveBits({ name: "PBKDF2", salt, iterations: 210000, hash: "SHA-256" }, key, 256);
+  const hex = value => Array.from(new Uint8Array(value), byte => byte.toString(16).padStart(2, "0")).join("");
+  return { salt: hex(salt), hash: hex(bits) };
+}
+
+const CUSTOMER_SESSION_COOKIE = "seven_customer_session";
+const CUSTOMER_SESSION_SECONDS = 60 * 60 * 24 * 30;
+
+function clearCustomerSessionCookie() {
+  return CUSTOMER_SESSION_COOKIE + "=; HttpOnly; Secure; SameSite=Lax; Path=/api/customer; Max-Age=0";
+}
+
+async function getCustomerSession(request, db) {
+  const cookie = request.headers.get("Cookie") || "";
+  const match = cookie.match(/(?:^|;\\s*)seven_customer_session=([^;]+)/);
+  if (!match) return null;
+  try {
+    const token = decodeURIComponent(match[1]);
+    if (!/^[A-Za-z0-9_-]{40,80}$/.test(token)) return null;
+    const tokenHash = await sha256Hex(token);
+    return await db.prepare(`
+      SELECT a.id, a.phone, a.customer_name, a.status
+      FROM customer_sessions s JOIN customer_accounts a ON a.id = s.customer_id
+      WHERE s.token_hash = ? AND s.revoked_at IS NULL
+        AND s.expires_at > datetime('now') AND a.status = 'active'
+      LIMIT 1
+    `).bind(tokenHash).first();
+  } catch { return null; }
+}
+
+async function issueCustomerSession(customerId, db) {
+  const token = toBase64Url(crypto.getRandomValues(new Uint8Array(32)));
+  const tokenHash = await sha256Hex(token);
+  const expiresAt = new Date(Date.now() + CUSTOMER_SESSION_SECONDS * 1000).toISOString();
+  await db.prepare("INSERT INTO customer_sessions (customer_id, token_hash, expires_at) VALUES (?, ?, ?)")
+    .bind(customerId, tokenHash, expiresAt).run();
+  return CUSTOMER_SESSION_COOKIE + "=" + token + "; HttpOnly; Secure; SameSite=Lax; Path=/api/customer; Max-Age=" + CUSTOMER_SESSION_SECONDS;
+}
+
 const SESSION_COOKIE = "seven_admin_session";
 const SESSION_DURATION = 10 * 60;
 
@@ -425,6 +502,72 @@ export default {
         });
       } catch {
         return json({ error: "تعذر التحقق من الطلب حالياً. حاول مرة أخرى." }, 500);
+      }
+    }
+
+
+    // Customer account endpoints are independent of the admin session.
+    if (path.startsWith("/api/customer/")) {
+      if (["POST","PUT","PATCH","DELETE"].includes(method) && request.headers.get("Origin") !== url.origin) {
+        return json({ error: "طلب غير مسموح" }, 403);
+      }
+      try {
+        await ensureCustomerAccountSchema(env.DB);
+        if (path === "/api/customer/register" && method === "POST") {
+          const body = await request.json();
+          const name = typeof body.customer_name === "string" ? body.customer_name.trim() : "";
+          const phone = typeof body.phone === "string" ? body.phone.replace(/[\\s()-]/g, "") : "";
+          const secret = typeof body.secret_code === "string" ? body.secret_code : "";
+          if (name.length < 2 || name.length > 100 || !/^\\+?[0-9]{8,15}$/.test(phone) || secret.length < 8 || secret.length > 128) {
+            return json({ error: "أدخل اسماً صحيحاً ورقم هاتف صالحاً ورمزاً سرياً من 8 أحرف أو أرقام على الأقل." }, 400);
+          }
+          const existing = await env.DB.prepare("SELECT id FROM customer_accounts WHERE phone = ?").bind(phone).first();
+          if (existing) return json({ error: "يوجد حساب بهذا الرقم أو طلب تسجيل سابق. تواصل مع المتجر للمساعدة." }, 409);
+          const hashed = await hashCustomerSecret(secret);
+          await env.DB.prepare("INSERT INTO customer_accounts (phone, customer_name, secret_salt, secret_hash, status) VALUES (?, ?, ?, ?, 'pending')")
+            .bind(phone, name, hashed.salt, hashed.hash).run();
+          return json({ success: true, status: "pending", message: "تم إرسال طلب إنشاء الحساب إلى إدارة المتجر للموافقة." }, 201);
+        }
+        if (path === "/api/customer/login" && method === "POST") {
+          const body = await request.json();
+          const phone = typeof body.phone === "string" ? body.phone.replace(/[\\s()-]/g, "") : "";
+          const secret = typeof body.secret_code === "string" ? body.secret_code : "";
+          if (!/^\\+?[0-9]{8,15}$/.test(phone) || secret.length < 1 || secret.length > 128) return json({ error: "تحقق من رقم الهاتف والرمز السري." }, 400);
+          const account = await env.DB.prepare("SELECT id, customer_name, phone, secret_salt, secret_hash, status FROM customer_accounts WHERE phone = ? LIMIT 1").bind(phone).first();
+          if (!account) return json({ error: "بيانات الدخول غير صحيحة." }, 401);
+          const hashed = await hashCustomerSecret(secret, account.secret_salt);
+          if (hashed.hash !== account.secret_hash) return json({ error: "بيانات الدخول غير صحيحة." }, 401);
+          if (account.status !== "active") return json({ error: account.status === "pending" ? "حسابك ينتظر موافقة إدارة المتجر." : "الحساب موقوف. تواصل مع إدارة المتجر." }, 403);
+          const cookie = await issueCustomerSession(account.id, env.DB);
+          return json({ success: true, customer: { id: account.id, customer_name: account.customer_name, phone: account.phone } }, 200, { "Set-Cookie": cookie });
+        }
+        if (path === "/api/customer/session" && method === "GET") {
+          const customer = await getCustomerSession(request, env.DB);
+          if (!customer) return json({ authenticated: false }, 401);
+          return json({ authenticated: true, customer: { id: customer.id, customer_name: customer.customer_name, phone: customer.phone } });
+        }
+        if (path === "/api/customer/logout" && method === "POST") {
+          const cookie = request.headers.get("Cookie") || "";
+          const match = cookie.match(/(?:^|;\\s*)seven_customer_session=([^;]+)/);
+          if (match) {
+            const tokenHash = await sha256Hex(decodeURIComponent(match[1]));
+            await env.DB.prepare("UPDATE customer_sessions SET revoked_at = CURRENT_TIMESTAMP WHERE token_hash = ? AND revoked_at IS NULL").bind(tokenHash).run();
+          }
+          return json({ success: true }, 200, { "Set-Cookie": clearCustomerSessionCookie() });
+        }
+        if (path === "/api/customer/request-reset" && method === "POST") {
+          const body = await request.json();
+          const phone = typeof body.phone === "string" ? body.phone.replace(/[\\s()-]/g, "") : "";
+          const details = typeof body.details === "string" ? body.details.trim().slice(0, 300) : "";
+          if (!/^\\+?[0-9]{8,15}$/.test(phone)) return json({ error: "أدخل رقم الهاتف المسجل بالحساب." }, 400);
+          const account = await env.DB.prepare("SELECT id FROM customer_accounts WHERE phone = ?").bind(phone).first();
+          if (!account) return json({ success: true, message: "إذا كان الرقم مسجلاً، فسيصل طلبك إلى الإدارة." });
+          await env.DB.prepare("INSERT INTO customer_account_requests (customer_id, request_type, details) VALUES (?, 'secret_reset', ?)").bind(account.id, details).run();
+          return json({ success: true, message: "تم إرسال طلب تغيير الرمز السري إلى إدارة المتجر." });
+        }
+        return json({ error: "المسار غير موجود." }, 404);
+      } catch (error) {
+        return json({ error: "تعذر تنفيذ طلب الحساب حالياً. حاول مرة أخرى." }, 500);
       }
     }
 
