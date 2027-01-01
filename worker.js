@@ -62,7 +62,7 @@ const CUSTOMER_SESSION_COOKIE = "seven_customer_session";
 const CUSTOMER_SESSION_SECONDS = 60 * 60 * 24 * 30;
 
 function clearCustomerSessionCookie() {
-  return CUSTOMER_SESSION_COOKIE + "=; HttpOnly; Secure; SameSite=Lax; Path=/api/customer; Max-Age=0";
+  return CUSTOMER_SESSION_COOKIE + "=; HttpOnly; Secure; SameSite=Lax; Path=/api; Max-Age=0";
 }
 
 async function getCustomerSession(request, db) {
@@ -89,7 +89,7 @@ async function issueCustomerSession(customerId, db) {
   const expiresAt = new Date(Date.now() + CUSTOMER_SESSION_SECONDS * 1000).toISOString();
   await db.prepare("INSERT INTO customer_sessions (customer_id, token_hash, expires_at) VALUES (?, ?, ?)")
     .bind(customerId, tokenHash, expiresAt).run();
-  return CUSTOMER_SESSION_COOKIE + "=" + token + "; HttpOnly; Secure; SameSite=Lax; Path=/api/customer; Max-Age=" + CUSTOMER_SESSION_SECONDS;
+  return CUSTOMER_SESSION_COOKIE + "=" + token + "; HttpOnly; Secure; SameSite=Lax; Path=/api; Max-Age=" + CUSTOMER_SESSION_SECONDS;
 }
 
 const SESSION_COOKIE = "seven_admin_session";
