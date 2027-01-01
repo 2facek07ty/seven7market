@@ -41,6 +41,13 @@ async function ensureCustomerAccountSchema(db) {
   )`).run();
 }
 
+async function ensureCustomerOrderSchema(db) {
+  const columns = await db.prepare("PRAGMA table_info(orders)").all();
+  const names = new Set((columns.results || []).map(column => column.name));
+  if (!names.has("customer_account_id")) await db.prepare("ALTER TABLE orders ADD COLUMN customer_account_id INTEGER").run();
+  await db.prepare("CREATE INDEX IF NOT EXISTS idx_orders_customer_account ON orders(customer_account_id, id DESC)").run();
+}
+
 async function hashCustomerSecret(secret, saltHex) {
   const salt = saltHex
     ? Uint8Array.from(saltHex.match(/.{1,2}/g).map(byte => parseInt(byte, 16)))
@@ -545,6 +552,18 @@ export default {
           const customer = await getCustomerSession(request, env.DB);
           if (!customer) return json({ authenticated: false }, 401);
           return json({ authenticated: true, customer: { id: customer.id, customer_name: customer.customer_name, phone: customer.phone } });
+        }
+        if (path === "/api/customer/orders" && method === "GET") {
+          const customer = await getCustomerSession(request, env.DB);
+          if (!customer) return json({ error: "سجل الدخول أولاً." }, 401);
+          await ensureCustomerOrderSchema(env.DB);
+          const orders = await env.DB.prepare("SELECT id, order_number, status, delivery_method, subtotal, delivery_fee, total, created_at FROM orders WHERE customer_account_id = ? ORDER BY id DESC LIMIT 50").bind(customer.id).all();
+          const result = [];
+          for (const order of (orders.results || [])) {
+            const items = await env.DB.prepare("SELECT product_name, quantity, unit_price, line_total FROM order_items WHERE order_id = ? ORDER BY id").bind(order.id).all();
+            result.push({ ...order, items: items.results || [] });
+          }
+          return json({ orders: result });
         }
         if (path === "/api/customer/logout" && method === "POST") {
           const cookie = request.headers.get("Cookie") || "";
@@ -1572,6 +1591,9 @@ export default {
 
         try {
           await ensureOrderDeliveryReviewSchema(env.DB);
+          await ensureCustomerAccountSchema(env.DB);
+          await ensureCustomerOrderSchema(env.DB);
+          const customerSession = await getCustomerSession(request, env.DB);
           const data = await request.json();
 
           const customerName = typeof data.customer_name === "string"
@@ -1762,9 +1784,10 @@ export default {
               delivery_fee,
               total,
               delivery_review_required,
-              delivery_distance_km
+              delivery_distance_km,
+              customer_account_id
             )
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
           `).bind(
             orderNumber,
             branch.id,
@@ -1777,7 +1800,8 @@ export default {
             deliveryFee,
             total,
             deliveryReviewRequired,
-            deliveryDistanceKm
+            deliveryDistanceKm,
+            customerSession ? customerSession.id : null
           ).run();
 
           createdOrderId = orderResult.meta.last_row_id;
