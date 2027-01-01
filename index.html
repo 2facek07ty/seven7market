@@ -1097,6 +1097,28 @@ button,input,select,textarea{font:inherit}
 .tracking-cancelled{margin-top:14px;padding:12px;border-radius:10px;background:#fff1f2;color:#a9001e;font-size:13px;font-weight:800}
 @media(max-width:420px){.tracking-progress{padding:12px 8px}.tracking-steps{gap:3px}.tracking-step{font-size:9px}.tracking-step:before{width:22px;height:22px}.tracking-progress-note{font-size:11px}}
 
+
+/* SEVEN MARKET — category sidebar beside products */
+#shop.layout{display:grid!important;grid-template-columns:112px minmax(0,1fr)!important;gap:12px!important;direction:ltr;align-items:start}
+#shop>#productArea{direction:rtl;min-width:0}
+#shop .shop-category-sidebar{direction:rtl;position:sticky;top:76px;max-height:calc(100vh - 90px);overflow-y:auto;padding:8px 5px;border-radius:14px}
+#shop .shop-category-sidebar h3{font-size:13px;text-align:center;margin:4px 0 9px}
+#shop .shop-category-sidebar .categories{gap:5px}
+#shop .shop-category-sidebar .shop-category{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;width:100%;padding:7px 3px;border:1px solid transparent;border-radius:12px;background:transparent;color:#555;text-align:center;font-size:11px;line-height:1.35;cursor:pointer}
+#shop .shop-category-sidebar .shop-category.active{background:#fff0f3;border-color:#efc5ce;color:#b00020;font-weight:900}
+#shop .shop-category-art{display:grid;place-items:center;width:48px;height:48px;border-radius:50%;overflow:hidden;background:#f7f2f3;font-size:23px}
+#shop .shop-category-art img{width:100%;height:100%;object-fit:cover}
+#shop .shop-category-name{display:block;max-width:100%;overflow-wrap:anywhere}
+@media(max-width:760px){
+ #shop.layout{grid-template-columns:88px minmax(0,1fr)!important;gap:8px!important;margin-top:12px!important}
+ #shop .shop-category-sidebar{top:66px;padding:6px 3px;max-height:calc(100vh - 76px)}
+ #shop .shop-category-sidebar h3{font-size:11px;margin:3px 0 7px}
+ #shop .shop-category-art{width:42px;height:42px;font-size:20px}
+ #shop .shop-category-sidebar .shop-category{font-size:10px;padding:6px 2px;border-radius:10px}
+ #shop #productArea .products{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+}
+@media(max-width:360px){#shop.layout{grid-template-columns:76px minmax(0,1fr)!important;gap:6px!important}#shop .shop-category-art{width:36px;height:36px}}
+
 </style>
 </head>
 
@@ -1266,6 +1288,10 @@ button,input,select,textarea{font:inherit}
   </section>
 
   <div class="layout" id="shop">
+    <aside class="sidebar shop-category-sidebar" id="shopCategorySidebar" hidden aria-label="أقسام المتجر">
+      <h3>الأقسام</h3>
+      <nav class="categories" id="shopCategoryList"></nav>
+    </aside>
     <section id="productArea" hidden>
       <div class="product-breadcrumb" id="productBreadcrumb">
         <button type="button" onclick="backToCategories()" aria-label="الرجوع إلى الأقسام"><span class="breadcrumb-back-icon" aria-hidden="true">→</span><span>رجوع</span></button>
@@ -1446,6 +1472,30 @@ function categoryProductCount(category) {
   const target = normalizeCategoryKey(category);
   return Object.entries(categoryCounts || {}).reduce((total, [name, count]) =>
     normalizeCategoryKey(name) === target ? total + Number(count || 0) : total, 0);
+}
+
+function renderShopCategorySidebar() {
+  const host = document.getElementById("shopCategoryList");
+  if (!host) return;
+  const names = new Map();
+  [...storefrontCategories.map(category => category.name), ...Object.keys(categoryCounts || {}), ...products.map(product => product.category)]
+    .forEach(value => {
+      const label = String(value || "").trim().replace(/\\s+/g, " ");
+      const key = normalizeCategoryKey(label);
+      if (key && key !== "all" && !names.has(key)) names.set(key, label);
+    });
+  const available = [...names.values()]
+    .filter(category => !/^test(?:\\s|$)/i.test(String(category || "").trim()) && categoryProductCount(category) > 0)
+    .sort((a,b) => String(a).localeCompare(String(b), "ar"));
+  const featured = featuredCategoryIds.filter(category => available.includes(category));
+  const ordered = [...featured, ...available.filter(category => !featured.includes(category))];
+  host.innerHTML = ordered.map(category => {
+    const imageProduct = products.find(product => normalizeCategoryKey(product.category) === normalizeCategoryKey(category) && product.image);
+    const image = categoryImages[category] || (imageProduct && imageProduct.image) || "";
+    const artwork = image ? '<img src="' + escapeHTML(image) + '" alt="" loading="lazy" decoding="async">' : (icons[category] || "🛍️");
+    const active = selectedCategory === category;
+    return '<button type="button" class="shop-category' + (active ? ' active' : '') + '" data-category="' + escapeHTML(category) + '" aria-pressed="' + (active ? 'true' : 'false') + '" onclick="filterCategory(this.dataset.category,this)"><span class="shop-category-art">' + artwork + '</span><span class="shop-category-name">' + escapeHTML(categoryNames[category] || category) + '</span></button>';
+  }).join("");
 }
 
 function renderCategoryCards() {
@@ -1892,6 +1942,7 @@ async function filterCategory(category, element) {
   selectedSubcategory = "";
   const searchInput = document.getElementById("searchInput");
   if (searchInput) searchInput.value = "";
+  renderShopCategorySidebar();
   document.querySelectorAll(".category-card").forEach(item => {
     const active = item.dataset.category === category;
     item.classList.toggle("active", active);
@@ -1925,6 +1976,9 @@ function renderProducts() {
   const productArea = document.getElementById("productArea");
   const backButton = document.getElementById("backToCategories");
   const browsing = selectedCategory !== "all" || Boolean(search);
+  const shopSidebar = document.getElementById("shopCategorySidebar");
+  if (shopSidebar) shopSidebar.hidden = !browsing;
+  renderShopCategorySidebar();
   setStoreBrowseView(browsing);
   if (productArea) productArea.hidden = !browsing;
   if (backButton) backButton.hidden = !browsing;
@@ -2532,7 +2586,7 @@ window.addEventListener("scroll", () => {
   sidebarScrollTick = true;
   window.requestAnimationFrame(() => {
     const layout = document.getElementById("shop");
-    const sidebar = document.querySelector(".sidebar");
+    const sidebar = document.querySelector("#legacySidebar");
     if (layout && sidebar) {
       const currentY = window.scrollY;
       const scrollingDown = currentY > lastScrollY;
