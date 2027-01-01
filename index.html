@@ -1140,6 +1140,7 @@ button,input,select,textarea{font:inherit}
   <div id="customerAccountSignedIn" hidden>
     <strong id="customerAccountName"></strong>
     <p id="customerAccountPhone"></p>
+    <div style="margin:12px 0;padding:12px;border:1px solid #eee;border-radius:12px"><h3 style="margin:0 0 8px">طلباتي السابقة</h3><p id="customerOrdersStatus" role="status">جار تحميل الطلبات...</p><div id="customerOrdersList"></div></div>
     <button type="button" class="secondary" onclick="customerRequestAdditional()">طلب حساب إضافي</button>
     <button type="button" onclick="customerLogout()">تسجيل الخروج</button>
   </div>
@@ -2652,6 +2653,7 @@ function showCustomerSignedIn(customer) {
  document.getElementById("customerAccountName").textContent="مرحباً، "+customer.customer_name;
  document.getElementById("customerAccountPhone").textContent=customer.phone;
  customerAccountMessage("أنت مسجل الدخول. سيبقى الحساب متصلاً على هذا الجهاز حتى انتهاء الجلسة أو تسجيل الخروج.");
+ loadCustomerOrders();
 }
 function showCustomerSignedOut() {
  document.getElementById("customerAccountForms").hidden=false;
@@ -2660,6 +2662,24 @@ function showCustomerSignedOut() {
 async function restoreCustomerAccount() {
  try {const data=await customerAccountApi("/api/customer/session");if(data.authenticated)showCustomerSignedIn(data.customer);}
  catch {showCustomerSignedOut();}
+}
+async function loadCustomerOrders() {
+ const status=document.getElementById("customerOrdersStatus");
+ const list=document.getElementById("customerOrdersList");
+ if(!status||!list)return;
+ status.textContent="جار تحميل الطلبات...";list.replaceChildren();
+ try {
+  const data=await customerAccountApi("/api/customer/orders");
+  if(!data.orders||!data.orders.length){status.textContent="لا توجد طلبات مرتبطة بهذا الحساب حالياً.";return;}
+  status.textContent="آخر "+data.orders.length+" طلباً";
+  for(const order of data.orders){
+   const card=document.createElement("article");card.style.cssText="padding:10px 0;border-top:1px solid #eee";
+   const title=document.createElement("strong");title.textContent=order.order_number+" · "+(order.status||"قيد المراجعة");
+   const meta=document.createElement("p");meta.style.margin="5px 0";meta.textContent=new Date(order.created_at).toLocaleString("ar-MA")+" · "+Number(order.total||0).toFixed(2)+" درهم";
+   const items=document.createElement("p");items.style.margin="4px 0";items.textContent=(order.items||[]).map(item=>item.product_name+" × "+item.quantity).join("، ");
+   card.append(title,meta,items);list.appendChild(card);
+  }
+ } catch(error) {status.textContent=error.message||"تعذر تحميل الطلبات.";}
 }
 async function customerLogin() {
  try {
