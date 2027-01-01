@@ -1480,12 +1480,12 @@ function renderShopCategorySidebar() {
   const names = new Map();
   [...storefrontCategories.map(category => category.name), ...Object.keys(categoryCounts || {}), ...products.map(product => product.category)]
     .forEach(value => {
-      const label = String(value || "").trim().replace(/\\s+/g, " ");
+      const label = String(value || "").trim().replace(/\s+/g, " ");
       const key = normalizeCategoryKey(label);
       if (key && key !== "all" && !names.has(key)) names.set(key, label);
     });
   const available = [...names.values()]
-    .filter(category => !/^test(?:\\s|$)/i.test(String(category || "").trim()) && categoryProductCount(category) > 0)
+    .filter(category => !/^test(?:\s|$)/i.test(String(category || "").trim()) && categoryProductCount(category) > 0)
     .sort((a,b) => String(a).localeCompare(String(b), "ar"));
   const featured = featuredCategoryIds.filter(category => available.includes(category));
   const ordered = [...featured, ...available.filter(category => !featured.includes(category))];
