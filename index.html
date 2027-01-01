@@ -1112,9 +1112,39 @@ button,input,select,textarea{font:inherit}
   </div>
   <div class="header-actions">
     <span class="header-note">مرحبا بكم في متجرنا</span>
+    <button type="button" class="secondary" onclick="toggleCustomerAccount()">حسابي</button>
     <button class="cart-button" onclick="openCart()">🛒 السلة (<span id="cartCount">0</span>)</button>
   </div>
 </header>
+
+<section id="customerAccountPanel" hidden style="max-width:720px;margin:14px auto;padding:16px;background:#fff;border:1px solid #eee;border-radius:16px;box-shadow:0 8px 24px #0000000d">
+  <div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><h2 style="margin:0">حساب الزبون</h2><button type="button" class="secondary" onclick="toggleCustomerAccount(false)">إغلاق</button></div>
+  <p id="customerAccountStatus" role="status" aria-live="polite">سجل الدخول أو أنشئ حساباً جديداً.</p>
+  <div id="customerAccountForms">
+    <div style="display:grid;gap:8px">
+      <h3>تسجيل الدخول</h3>
+      <input id="customerLoginPhone" type="tel" autocomplete="tel" placeholder="رقم الهاتف">
+      <input id="customerLoginSecret" type="password" autocomplete="current-password" placeholder="الرمز السري">
+      <button type="button" onclick="customerLogin()">دخول</button>
+      <h3>إنشاء حساب جديد</h3>
+      <input id="customerRegisterName" autocomplete="name" placeholder="الاسم الكامل">
+      <input id="customerRegisterPhone" type="tel" autocomplete="tel" placeholder="رقم الهاتف">
+      <input id="customerRegisterSecret" type="password" autocomplete="new-password" minlength="8" placeholder="اختر رمزاً سرياً (8 أحرف على الأقل)">
+      <button type="button" onclick="customerRegister()">إرسال طلب إنشاء الحساب</button>
+      <h3>نسيت الرمز السري؟</h3>
+      <input id="customerResetPhone" type="tel" placeholder="رقم الهاتف المسجل">
+      <textarea id="customerResetDetails" rows="2" placeholder="ملاحظة للإدارة (اختياري)"></textarea>
+      <button type="button" class="secondary" onclick="customerRequestReset()">إرسال طلب تغيير الرمز</button>
+    </div>
+  </div>
+  <div id="customerAccountSignedIn" hidden>
+    <strong id="customerAccountName"></strong>
+    <p id="customerAccountPhone"></p>
+    <button type="button" class="secondary" onclick="customerRequestAdditional()">طلب حساب إضافي</button>
+    <button type="button" onclick="customerLogout()">تسجيل الخروج</button>
+  </div>
+</section>
+
 
 <main class="container">
   <section class="hero hero-carousel" id="homeCarousel" aria-label="إعلانات SEVEN MARKET">
@@ -2587,6 +2617,67 @@ if (heroCarousel) {
   restartHeroSlideTimer();
 }
 
+
+async function customerAccountApi(path,options={}) {
+ const response=await fetch(path,{...options,credentials:"same-origin",headers:{...(options.body?{"Content-Type":"application/json"}:{}),...(options.headers||{})}});
+ const data=await response.json().catch(()=>({}));
+ if(!response.ok)throw new Error(data.error||"تعذر تنفيذ الطلب.");
+ return data;
+}
+function customerAccountMessage(message,isError=false) {
+ const el=document.getElementById("customerAccountStatus");
+ if(el){el.textContent=message;el.style.color=isError?"#b00020":"#176b35";}
+}
+function toggleCustomerAccount(force) {
+ const panel=document.getElementById("customerAccountPanel");
+ if(!panel)return;
+ panel.hidden=typeof force==="boolean"?!force:!panel.hidden;
+ if(!panel.hidden)panel.scrollIntoView({behavior:"smooth",block:"start"});
+}
+function showCustomerSignedIn(customer) {
+ document.getElementById("customerAccountForms").hidden=true;
+ document.getElementById("customerAccountSignedIn").hidden=false;
+ document.getElementById("customerAccountName").textContent="مرحباً، "+customer.customer_name;
+ document.getElementById("customerAccountPhone").textContent=customer.phone;
+ customerAccountMessage("أنت مسجل الدخول. سيبقى الحساب متصلاً على هذا الجهاز حتى انتهاء الجلسة أو تسجيل الخروج.");
+}
+function showCustomerSignedOut() {
+ document.getElementById("customerAccountForms").hidden=false;
+ document.getElementById("customerAccountSignedIn").hidden=true;
+}
+async function restoreCustomerAccount() {
+ try {const data=await customerAccountApi("/api/customer/session");if(data.authenticated)showCustomerSignedIn(data.customer);}
+ catch {showCustomerSignedOut();}
+}
+async function customerLogin() {
+ try {
+  const data=await customerAccountApi("/api/customer/login",{method:"POST",body:JSON.stringify({phone:document.getElementById("customerLoginPhone").value.trim(),secret_code:document.getElementById("customerLoginSecret").value})});
+  showCustomerSignedIn(data.customer);
+ } catch(e){customerAccountMessage(e.message,true);}
+}
+async function customerRegister() {
+ try {
+  const data=await customerAccountApi("/api/customer/register",{method:"POST",body:JSON.stringify({customer_name:document.getElementById("customerRegisterName").value.trim(),phone:document.getElementById("customerRegisterPhone").value.trim(),secret_code:document.getElementById("customerRegisterSecret").value})});
+  customerAccountMessage(data.message||"تم إرسال الطلب. انتظر موافقة الإدارة.");
+ } catch(e){customerAccountMessage(e.message,true);}
+}
+async function customerRequestReset() {
+ try {
+  const data=await customerAccountApi("/api/customer/request-reset",{method:"POST",body:JSON.stringify({phone:document.getElementById("customerResetPhone").value.trim(),details:document.getElementById("customerResetDetails").value.trim()})});
+  customerAccountMessage(data.message);
+ } catch(e){customerAccountMessage(e.message,true);}
+}
+async function customerRequestAdditional() {
+ const details=prompt("اكتب اسم الشخص أو توضيح الحساب الإضافي المطلوب (اختياري):")||"";
+ try {const data=await customerAccountApi("/api/customer/request-additional-account",{method:"POST",body:JSON.stringify({details})});customerAccountMessage(data.message);}
+ catch(e){customerAccountMessage(e.message,true);}
+}
+async function customerLogout() {
+ try {await customerAccountApi("/api/customer/logout",{method:"POST"});showCustomerSignedOut();customerAccountMessage("تم تسجيل الخروج.");}
+ catch(e){customerAccountMessage(e.message,true);}
+}
+
+restoreCustomerAccount();
 loadSavedCart();
 loadProducts();
 loadHeroAds();
